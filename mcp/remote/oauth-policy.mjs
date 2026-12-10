@@ -4,10 +4,13 @@ export const resource = origin + '/mcp';
 export const metadata = origin + '/.well-known/oauth-protected-resource/mcp';
 export const chatgptClient = 'https://chatgpt.com/oauth/client.json';
 export const chatgptRedirect = 'https://chatgpt.com/connector_platform_oauth_redirect';
+export const claudeRedirect = 'https://claude.ai/api/mcp/auth_callback';
 export const localClientRedirect = 'http://127.0.0.1:8765/callback';
 export const read = 'praxis:opportunities:read';
 export const write = 'praxis:opportunities:write';
 export const scopes = [read, write, applicationRead, applicationWrite, applicationMerge, opportunityManage];
+export const connectionScopes = [read, applicationRead, applicationWrite].join(' ');
+const registeredRedirects = [chatgptRedirect, claudeRedirect, localClientRedirect];
 export const toolScopes = new Map([
   ['praxis_list_opportunities', read],
   ['praxis_get_feed_status', read],
@@ -23,8 +26,10 @@ export const validClientId = value => typeof value === 'string' &&
 export const one = (params, key) => params.getAll(key).length === 1 ? params.get(key) : null;
 
 export function validRedirect(clientId, redirect, env) {
-  return validClientId(clientId) && (redirect === chatgptRedirect ||
-    (clientId !== chatgptClient && env.PRAXIS_MCP_LOOPBACK_CLIENT === 'true' && redirect === localClientRedirect));
+  if (!validClientId(clientId)) return false;
+  if (clientId === chatgptClient) return redirect === chatgptRedirect;
+  return registeredRedirects.includes(redirect) &&
+    (redirect !== localClientRedirect || env.PRAXIS_MCP_LOOPBACK_CLIENT === 'true');
 }
 
 export async function boundedText(request, max) {
@@ -55,7 +60,7 @@ export async function boundedForm(request, max) {
 
 export function registrationPolicy({ clientMetadata: client }) {
   const redirects = client.redirect_uris;
-  if (!Array.isArray(redirects) || redirects.length !== 1 || ![chatgptRedirect, localClientRedirect].includes(redirects[0])) {
+  if (!Array.isArray(redirects) || redirects.length !== 1 || !registeredRedirects.includes(redirects[0])) {
     return { code: 'invalid_redirect_uri', description: 'The callback must match a Praxis configured client redirect.' };
   }
   if (redirects[0] === localClientRedirect && client.token_endpoint_auth_method !== 'none') {

@@ -10,12 +10,12 @@ import { consentError, consentPageHeaders } from './consent-page.mjs';
 import { resolveAccount, validAccountId } from '../../src/accounts.mjs';
 
 import {
-  origin, resource, read, write, scopes, chatgptClient, epoch, one,
+  origin, resource, read, write, scopes, connectionScopes, chatgptClient, epoch, one,
   validClientId, validRedirect, boundedForm, boundedText, registrationPolicy, toolScopes, bearerChallenge, oauthJSON,
 } from './oauth-policy.mjs';
 export { PraxisOAuthReplay } from './replay.mjs';
 
-const version = '2.0.0';
+const version = '2.0.1';
 const statusTool = {
   name:'praxis_connection_status',
   description:'Check the authenticated Praxis connection: the account role, the granted scopes and whether the application store is ready. Returns no records or credentials.',
@@ -268,7 +268,15 @@ export function createWorker({ identify = accessIdentity, tools = createPraxisTo
       }
       if ((url.pathname === '/authorize' || url.pathname === '/register') && request.method === 'POST' &&
           Number(request.headers.get('Content-Length')) > 16384) return url.pathname === '/authorize' ? consentError(413, 'form') : deny(413);
-      return provider.fetch(request, env, ctx);
+      const response = await provider.fetch(request, env, ctx);
+      if (url.pathname === '/mcp' && response.status === 401 && !request.headers.has('Authorization')) {
+        // Claude uses the initial 401 to select scopes. Application permissions
+        // still require the corresponding checkboxes on the consent page.
+        const headers = new Headers(response.headers);
+        headers.set('WWW-Authenticate', bearerChallenge(connectionScopes));
+        return new Response(response.body, {status:401, headers});
+      }
+      return response;
     },
   };
 }

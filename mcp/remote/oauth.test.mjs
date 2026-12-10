@@ -6,7 +6,7 @@ import { unstable_splitSqlQuery } from 'wrangler';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { chatgptRedirect, localClientRedirect, origin, resource, read, write } from './oauth-policy.mjs';
+import { chatgptClient, chatgptRedirect, claudeRedirect, localClientRedirect, origin, resource, read, write } from './oauth-policy.mjs';
 import { applicationRead, applicationWrite, applicationMerge, opportunityManage } from '../application-tools.mjs';
 import { onRequest as shareApplications } from '../../web/share/functions/api/praxis/v1/[[path]].js';
 import { onRequest as shareOpportunities } from '../../web/share/functions/api/praxis-opportunities/v1/[[path]].js';
@@ -66,11 +66,14 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
     assert.equal((await (await fetch('/.well-known/oauth-protected-resource/mcp')).json()).resource,resource);
     const challenge=await fetch('/mcp'); await status(challenge,401);
     assert.match(challenge.headers.get('WWW-Authenticate'), /oauth-protected-resource\/mcp/);
+    const connectionScopes = challenge.headers.get('WWW-Authenticate').match(/scope="([^"]+)"/)[1];
+    assert.equal(connectionScopes, [read,applicationRead,applicationWrite].join(' '));
     await status(await fetch('/authorize'),403);
     const register = (redirect, method = 'client_secret_post') => fetch('/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
       redirect_uris:[redirect],grant_types:['authorization_code','refresh_token'],response_types:['code'],token_endpoint_auth_method:method,
     })});
     await status(await register('https://chatgpt.com/other'),400);
+    await status(await register(claudeRedirect + '?next=/'),400);
     const registered=await register(chatgptRedirect); await status(registered,201);
     const {client_id,client_secret}=await registered.json();
     const client={client_id,client_secret};
@@ -121,6 +124,25 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
       body:JSON.stringify({jsonrpc:'2.0',id:1,method,params}),
     });
     const rpc=async (...args)=>{const r=await mcp(...args);await status(r,200);const d=await r.json();assert.ok(d.result,JSON.stringify(d.error));return d.result;};
+    await start(read, false, 'allow', {redirect_uri:claudeRedirect});
+    const claudeRegistration = await register(claudeRedirect, 'none');
+    await status(claudeRegistration,201);
+    const claudeClient = {client_id:(await claudeRegistration.json()).client_id};
+    const mismatchedConsent = await fetch('/authorize?' + new URLSearchParams({
+      client_id:chatgptClient, redirect_uri:claudeRedirect,
+    }), {headers:{'X-Test-Owner':'true'},redirect:'manual'});
+    await status(mismatchedConsent,400);
+    const claudeCode = await start(connectionScopes + ' offline_access', {application_read:'on'}, 'allow', {}, claudeClient, claudeRedirect);
+    const claudeGrant = await fetch('/token',form(claudeCode));
+    await status(claudeGrant,200);
+    const claudeTokens = await claudeGrant.json();
+    assert.equal(claudeTokens.scope, [read,applicationRead,'offline_access'].join(' '));
+    const claudeRenewal = await fetch('/token',form({...claudeClient,grant_type:'refresh_token',refresh_token:claudeTokens.refresh_token,resource}));
+    await status(claudeRenewal,200);
+    const claudeAccess = (await claudeRenewal.json()).access_token;
+    assert.deepEqual((await rpc('tools/call',{name:'praxis_list_applications',arguments:{}},claudeAccess)).structuredContent,{items:[],next:null});
+    assert.deepEqual((await rpc('tools/call',{name:'praxis_upsert_application',arguments:{}},claudeAccess)).structuredContent,
+      {error:'insufficient_scope',required_scope:applicationWrite});
     const handshake=await rpc('initialize',{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'local-test',version:'1'}});
     assert.equal(handshake.serverInfo.name,'praxis-mcp');
     const {tools}=await rpc('tools/list',{});
@@ -189,7 +211,7 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
       return sdk;
     };
     let sdk = await connect();
-    assert.equal(sdk.getServerVersion().version,'2.0.0');
+    assert.equal(sdk.getServerVersion().version,'2.0.1');
     const catalog = await sdk.listTools();
     assert.ok(!catalog.nextCursor && catalog.tools.some(tool => tool.name === 'praxis_preview_merge'));
     assert.equal((await sdk.callTool({name:'praxis_connection_status'})).structuredContent.application_storage,'empty');
