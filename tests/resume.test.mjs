@@ -147,3 +147,15 @@ test('résumé routes exist only on the standalone site and for signed-in writer
   }, { standalone: true });
   assert.equal(reader.status, 403);
 });
+
+test('draft suggestions prefer the résumé summary and the skills named in the job title', async () => {
+  const { suggestDraft } = await import('../src/draft-suggestions.mjs');
+  const { saveResume } = await import('../src/resume.mjs');
+  const { db, member } = await fixture();
+  await saveResume(db, member, { revision: 0, resume: { summary: 'Redator técnico com foco em documentação clara.',
+    skills: [{ name: 'Figma', level: 4 }, { name: 'Markdown', level: 2 }] } });
+  const result = await suggestDraft(db, member, { role: 'Technical writer (Markdown)' });
+  assert.equal(result.method, 'profile');
+  assert.equal(result.suggestion.introduction, 'Redator técnico com foco em documentação clara.');
+  assert.deepEqual(result.suggestion.skills, ['Markdown', 'Figma']);
+});

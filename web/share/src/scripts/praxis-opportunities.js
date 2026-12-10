@@ -4,6 +4,8 @@ import { enter, settle } from './praxis-motion.js';
 import { facts, row, salaryRange } from './praxis-format.js';
 import { captureView, dateLabel, describeRefresh, describeSync, idsOf, radarDay, radarTime } from './praxis-refresh.js';
 import indeedLogo from '../assets/indeed.svg?inline';
+import { canMatch, matchOpportunity } from './praxis-match.js';
+import { experienceMonths } from './praxis-resume-assist.js';
 const api = '/api/praxis-opportunities/v1/';
 const showHandled = new URLSearchParams(location.search).get('history') === '1';
 const states = {new:'Nova',evaluating:'Em análise',favorite:'Favoritada',selected:'Selecionada',submitted:'Candidatura enviada',discarded:'Descartada',closed:'Encerrada',archived:'Arquivada'};
@@ -14,6 +16,34 @@ const link = (parent,text,url) => { const node=el(parent,'a',text); node.href=ur
 const displayDate = value => dateLabel(value) || 'Não informada';
 const valueLabel = (field,value) => field === 'manual_state' ? states[value] || value : field === 'availability' ? availability[value] || value : value;
 const salary = item => salaryRange(item.salary_min, item.salary_max, item.currency, item.salary_period);
+
+// The signed-in person's résumé, when this site offers one. Share has no résumé
+// route, so the feed simply shows no match there.
+async function careerProfile() {
+  try {
+    const [saved, profile] = await Promise.all([
+      requestShare('/api/praxis/v1/me/resume'),
+      requestShare('/api/praxis/v1/me/profile').catch(() => ({ details:{} })),
+    ]);
+    const details = profile.details ?? {};
+    return { resume:saved.resume, details, months:experienceMonths(saved.resume), ready:canMatch(saved.resume, details) };
+  } catch { return null; }
+}
+
+function matchBlock(parent,match) {
+  if(!match) return;
+  const box=el(parent,'div',null,'praxis-match'+(match.fit?'':' praxis-match--off'));
+  const head=el(box,'p',null,'praxis-match__head');
+  const bar=el(head,'span',null,'praxis-match__bar');
+  bar.setAttribute('aria-hidden','true');
+  el(bar,'span',null,'praxis-match__fill').style.width=match.score+'%';
+  el(head,'span',match.level+' · '+match.score+'%');
+  const notes=[...match.reasons.slice(0,3).map(text=>[text,'']),...match.gaps.slice(0,2).map(text=>[text,'is-gap'])];
+  if(!notes.length) return;
+  const list=el(box,'ul',null,'praxis-match__notes');
+  list.setAttribute('aria-label','Por que combina e o que falta');
+  for(const [text,cls] of notes) el(list,'li',(cls?'Atenção: ':'')+text,cls);
+}
 function safeLink(parent, title, address) {
   try { const url=new URL(address); if(['http:','https:'].includes(url.protocol) && !url.username && !url.password) link(parent,title,url.href).rel='noreferrer'; } catch {}
 }
@@ -47,7 +77,7 @@ function discardReason(parent) {
   el(parent,'p','O descarte é uma decisão pessoal, não uma rejeição pelo empregador.','praxis-feedback');
   return reason;
 }
-function card(parent,item,status) {
+function card(parent,item,status,match) {
   const node=el(parent,'article',null,'praxis-item opportunity-card');
   row(node,{
     href:'?view=opportunities&opportunity='+encodeURIComponent(item.id),
@@ -60,6 +90,7 @@ function card(parent,item,status) {
     highlight:item.relevance >= 80,
   });
   const extra=el(node,'div',null,'praxis-offer__extra');
+  matchBlock(extra,match);
   if(item.summary) el(extra,'p',item.summary,'praxis-opportunity-summary');
   // Without write access the single notice above the list explains it; disabled buttons on every card add nothing.
   if(status.ownerWrite) {
@@ -134,7 +165,7 @@ function syncMetrics(parent,items,runs) {
   }
 }
 export async function feed(parent,message,previousRefresh,kept=null) {
-  const [first,status]=await Promise.all([requestShare(api+'opportunities'+(showHandled?'?history=1':'')),requestShare(api+'status')]);
+  const [first,status,career]=await Promise.all([requestShare(api+'opportunities'+(showHandled?'?history=1':'')),requestShare(api+'status'),careerProfile()]);
   if(status.ownerWrite) document.querySelector('[data-praxis-mode]').textContent='Sessão autenticada · edição de oportunidades habilitada';
   const items=[...first.items];
   let next=first.next;
@@ -144,7 +175,8 @@ export async function feed(parent,message,previousRefresh,kept=null) {
   }
   const selected=new URLSearchParams(location.search).get('opportunity');
   message.textContent='';
-  if(selected) return detail(parent,selected,status);
+  if(selected) return detail(parent,selected,status,career);
+  const matches=new Map(career?.ready ? items.map(item=>[item.id,matchOpportunity(item,career.resume,career.details,career.months)]) : []);
   const content=document.createDocumentFragment();
   if(next !== null) el(content,'p','O feed atingiu o limite de consulta desta visualização.','control-hint');
   heading(content,'Oportunidades');
@@ -213,8 +245,21 @@ export async function feed(parent,message,previousRefresh,kept=null) {
   for(const [value,label] of [['','Todas'],['high','Alta · 80–100'],['medium','Média · 50–79'],['low','Baixa · 0–49'],['unknown','Não informada']]) el(relevance,'option',label).value=value;
   const from=el(el(controls,'label','Descobertas a partir de'),'input'); from.type='date';
   const sort=el(el(controls,'label','Ordenar por'),'select');
+  if(matches.size) el(sort,'option','Compatibilidade com meu perfil').value='match';
   for(const [value,label] of [['relevance','Relevância'],['published_at','Publicação'],['discovered_at','Descoberta'],['company','Empresa'],['salary','Remuneração']]) el(sort,'option',label).value=value;
+  const fitOnly=el(el(controls,'label',null,'praxis-check'),'input');
+  fitOnly.type='checkbox';
+  fitOnly.parentElement.append('Só vagas na minha modalidade e região');
+  fitOnly.parentElement.hidden=!matches.size;
   const clear=el(advanced,'button','Limpar filtros','praxis-button'); clear.type='button';
+  if(career && !career.ready) {
+    const hint=el(content,'p','Preencha cargos, experiências ou competências no ','control-hint');
+    link(hint,'seu currículo','?view=resume');
+    hint.append(' para a Praxis ordenar as vagas pelo que combina com você.');
+  } else if(matches.size) {
+    const hint=el(content,'p','Ordenadas pelo que combina com o seu currículo e as vagas que você busca. ','control-hint');
+    link(hint,'Ajustar preferências','?view=resume&secao=preferencias');
+  }
   const count=el(content,'p','','praxis-count'); count.setAttribute('role','status');
   const grid=el(content,'div',null,'praxis-list');
   const fold=s=>String(s||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
@@ -225,9 +270,11 @@ export async function feed(parent,message,previousRefresh,kept=null) {
       && (!selectedPlatform || (item.platforms?.length ? item.platforms : [item.platform]).includes(selectedPlatform))
       && Object.entries(filters).every(([key,select])=>!select.value || item[key]===select.value)
       && (!from.value || radarDay(item.discovered_at)>=from.value)
+      && (!fitOnly.checked || matches.get(item.id)?.fit !== false)
       && (!relevance.value || (relevance.value==='unknown' ? item.relevance == null :
         item.relevance != null && (relevance.value==='high' ? item.relevance>=80 : relevance.value==='medium' ? item.relevance>=50 && item.relevance<80 : item.relevance<50))));
     selectedItems.sort((a,b)=>{
+      if(sort.value==='match') return (matches.get(b.id)?.score ?? -1)-(matches.get(a.id)?.score ?? -1) || b.discovered_at.localeCompare(a.discovered_at);
       let x=sort.value==='salary'?a.salary_max??a.salary_min:a[sort.value];
       let y=sort.value==='salary'?b.salary_max??b.salary_min:b[sort.value];
       if(x==null && y!=null)return 1; if(y==null && x!=null)return -1;
@@ -235,20 +282,20 @@ export async function feed(parent,message,previousRefresh,kept=null) {
         typeof x==='number' && typeof y==='number'?y-x:String(y||'').localeCompare(String(x||''));
       return primary || b.discovered_at.localeCompare(a.discovered_at);
     });
-    for(const item of selectedItems) card(grid,item,status);
-    const active=[search,...Object.values(filters),relevance,from].filter(control=>control.value).length;
+    for(const item of selectedItems) card(grid,item,status,matches.get(item.id));
+    const active=[search,...Object.values(filters),relevance,from].filter(control=>control.value).length+Number(fitOnly.checked);
     summary.textContent='Busca e filtros'+(active?' · '+active+(active===1?' ativo':' ativos'):'');
     clear.disabled=!active;
     count.textContent=selectedItems.length ? selectedItems.length + (selectedItems.length===1?' oportunidade encontrada.':' oportunidades encontradas.') : 'Nenhuma oportunidade encontrada.';
   };
-  for(const control of [search,...Object.values(filters),relevance,from,sort]) control.addEventListener(control===search?'input':'change',render);
-  clear.addEventListener('click',()=>{ for(const control of [search,...Object.values(filters),relevance,from]) control.value=''; render(); });
+  for(const control of [search,...Object.values(filters),relevance,from,sort,fitOnly]) control.addEventListener(control===search?'input':'change',render);
+  clear.addEventListener('click',()=>{ for(const control of [search,...Object.values(filters),relevance,from]) control.value=''; fitOnly.checked=false; render(); });
   const snapshot=()=>captureView({query:search.value,platform:selectedPlatform,
     selects:Object.fromEntries(Object.entries(filters).map(([key,select])=>[key,select.value])),
-    relevance:relevance.value,from:from.value,sort:sort.value,panelOpen:advanced.open});
+    relevance:relevance.value,from:from.value,sort:sort.value,panelOpen:advanced.open,fitOnly:fitOnly.checked});
   if(kept) {
     const view=kept.view;
-    search.value=view.query; relevance.value=view.relevance; from.value=view.from; sort.value=view.sort;
+    search.value=view.query; relevance.value=view.relevance; from.value=view.from; sort.value=view.sort; fitOnly.checked=Boolean(view.fitOnly);
     for(const [key,value] of Object.entries(view.selects)) if(filters[key]) filters[key].value=value;
     if(platformValues.includes(view.platform)) {
       selectedPlatform=view.platform;
@@ -258,17 +305,25 @@ export async function feed(parent,message,previousRefresh,kept=null) {
     feedback.textContent=(kept.sync?describeSync(kept.sync)+' ':'')+describeRefresh({previousIds:kept.ids,items,runs:status.items,configured:status.configured,
       checkedAt:radarTime(new Date())});
   }
+  if(!kept && matches.size) sort.value='match';
   render();
   const restoreFocus=previousRefresh && (document.activeElement===previousRefresh || document.activeElement===document.body);
   parent.replaceChildren(content);
   if(restoreFocus) refresh.focus();
   return {refresh,feedback};
 }
-async function detail(parent,id,status) {
+async function detail(parent,id,status,career) {
   const {item,sources,events}=await requestShare(api+'opportunities/'+encodeURIComponent(id));
   link(parent,'← Oportunidades','?view=opportunities').className='praxis-back';
   heading(parent,item.role); document.title=item.role+' · Praxis';
   facts(parent,[['Empresa',item.company],['Plataforma',item.platform],['Senioridade',item.seniority],['Modalidade',item.work_mode],['Localização',item.location],['Regime',item.employment_type],['Área',item.professional_area],['Remuneração',salary(item)],['Relevância',item.relevance == null ? null : item.relevance+'/100'],['Publicação',displayDate(item.published_at)],['Descoberta',displayDate(item.discovered_at)],['Última verificação',displayDate(item.verified_at)],['Disponibilidade',availability[item.availability]],['Situação',states[item.manual_state]]]);
+  const match=career?.ready ? matchOpportunity(item,career.resume,career.details,career.months) : null;
+  if(match) {
+    el(parent,'h3','Compatibilidade com o seu currículo','praxis-subheading');
+    matchBlock(parent,match);
+    const lists=[['Por que combina',match.reasons],['O que pode pesar',match.gaps]].filter(([,list])=>list.length);
+    for(const [title,list] of lists) { el(parent,'p',title,'praxis-match__title'); const ul=el(parent,'ul',null,'praxis-match__list'); for(const text of list) el(ul,'li',text); }
+  }
   for(const [title,value] of [['Atribuições',item.summary],['Compatibilidade',item.alignment_reason],['Possíveis impeditivos',item.blockers],['Notas pessoais',item.personal_notes]]) if(value){el(parent,'h3',title,'praxis-subheading');el(parent,'p',value,'praxis-answer');}
   el(parent,'h3','Fontes','praxis-subheading');
   const links=el(parent,'div',null,'praxis-actions');

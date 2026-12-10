@@ -1,5 +1,6 @@
 import { requireAccount } from './applications.mjs';
 import { getCareerDetails } from './personal-profile.mjs';
+import { getResume } from './resume.mjs';
 import { redact } from '../web/share/src/scripts/praxis-handoff-core.js';
 
 const model = '@cf/meta/llama-3.1-8b-instruct';
@@ -37,9 +38,15 @@ export async function suggestDraft(db, account, input, ai) {
   if (Object.keys(input).some(key => key !== 'role') || typeof input.role !== 'string'
       || !input.role.trim() || input.role.length > 300) throw new TypeError('Expected a job title');
 
-  const profile = await getCareerDetails(db, account);
-  const introduction = profileIntroduction(profile);
-  const profileSkills = reusableSkills(JSON.stringify(profile.skills));
+  const [profile, { resume }] = await Promise.all([getCareerDetails(db, account), getResume(db, account)]);
+  // The résumé comes first: its summary, then its skills, the ones named in the
+  // job title before the rest and stronger ones before weaker ones.
+  const wanted = String(input.role).normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
+  const named = skill => wanted.includes(skill.name.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase());
+  const resumeSkills = [...resume.skills].sort((a, b) => Number(named(b)) - Number(named(a)) || b.level - a.level)
+    .map(skill => reusableText(skill.name, 160)).filter(Boolean);
+  const introduction = reusableText(resume.summary, 1800) || profileIntroduction(profile);
+  const profileSkills = [...new Set([...resumeSkills, ...reusableSkills(JSON.stringify(profile.skills))])].slice(0, 20);
   if (introduction || profileSkills.length) {
     return { suggestion:{ source:{ type:'profile' }, introduction, skills:profileSkills }, method:'profile' };
   }
