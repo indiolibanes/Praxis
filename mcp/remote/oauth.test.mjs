@@ -1,0 +1,270 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { build } from 'esbuild';
+import { unstable_splitSqlQuery } from 'wrangler';
+import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { chatgptRedirect, localClientRedirect, origin, resource, read, write } from './oauth-policy.mjs';
+import { applicationRead, applicationWrite, applicationMerge, opportunityManage } from '../application-tools.mjs';
+import { onRequest as shareApplications } from '../../web/share/functions/api/praxis/v1/[[path]].js';
+import { onRequest as shareOpportunities } from '../../web/share/functions/api/praxis-opportunities/v1/[[path]].js';
+import { createHash, randomBytes } from 'node:crypto';
+const url = path => origin + path;
+const owner = 'synthetic-owner@example.test';
+const ownerHarness = `
+  import { createWorker } from './worker.mjs';
+  import { createPraxisTools } from '../tools.mjs';
+  export { PraxisOAuthReplay } from './replay.mjs';
+  const realNow = Date.now;
+  let offset = 0;
+  Date.now = () => realNow() + offset;
+  const worker = createWorker({
+    identify: request => request.headers.get('X-Test-Owner') === 'true' ? 'local-owner' : null,
+    tools: env => createPraxisTools(env, async (url, init) => {
+      if (init.headers['CF-Access-Client-Id'] !== 'local-id' || init.headers['CF-Access-Client-Secret'] !== 'local-secret') throw Error();
+      const path = new URL(url);
+      const response = path.pathname.split('/').at(-1);
+      if (response === 'status') return Response.json({items:[]});
+      if (response === 'opportunities') return Response.json({items:[],next:null});
+      if (response === 'ingest' && path.searchParams.get('dry_run') === 'true' && JSON.parse(init.body).items[0]?.company === 'Synthetic'){
+        return Response.json({received:1,created:1,updated:0,duplicates:0,rejected:0,errors:[],replayed:false,dry_run:true});
+      }
+      throw Error('Unexpected upstream path');
+    }),
+  });
+  export default {fetch(request,env,ctx) {
+    if (new URL(request.url).pathname === '/test-expire') { offset = 601000; return new Response(null,{status:204}); }
+    return worker.fetch(request,env,ctx);
+  }};
+`;
+test('OAuth discovery, real provider exchange and MCP authorization', async () => {
+  const { outputFiles } = await build({stdin:{contents:ownerHarness,resolveDir:new URL('.',import.meta.url).pathname},bundle:true,format:'esm',external:['cloudflare:workers'],write:false});
+  const mf = new Miniflare(convertV4MiniflareOptions({
+    modules:[{type:'ESModule',path:'worker.mjs',contents:outputFiles[0].text}],
+    compatibilityDate:'2026-12-02', compatibilityFlags:['global_fetch_strictly_public'],
+    d1Databases:['PRAXIS_APPLICATIONS_DB'],
+    kvNamespaces:['OAUTH_KV'],durableObjects:{OAUTH_REPLAY:{className:'PraxisOAuthReplay',useSQLite:true}},
+    bindings:{ PRAXIS_MCP_OWNER_EMAIL:owner,PRAXIS_MCP_ENVIRONMENT:'production',PRAXIS_CF_ACCESS_CLIENT_ID:'local-id',PRAXIS_CF_ACCESS_CLIENT_SECRET:'local-secret',PRAXIS_MCP_LOOPBACK_CLIENT:'true' },
+  }));
+  const fetch = (path, options) => mf.dispatchFetch(url(path), options);
+  const form = (obj, opts = {}) => ({method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',...opts},body:new URLSearchParams(obj).toString(),redirect:'manual'});
+  const status = async (result, expected) => assert.equal(result.status, expected, result.status === expected ? undefined : await result.text());
+  try {
+    const db = await mf.getD1Database('PRAXIS_APPLICATIONS_DB');
+    for (const filename of ['0001_initial.sql','0002_rate_limits.sql','0003_opportunities.sql','0004_application_lifecycle.sql']) {
+      const sql = readFileSync(new URL('../../migrations/' + filename, import.meta.url),'utf8');
+      await db.batch(unstable_splitSqlQuery(sql).map(statement => db.prepare(statement)));
+    }
+    const discovery = await (await fetch('/.well-known/oauth-authorization-server')).json();
+    assert.equal(discovery.issuer, origin);
+    assert.deepEqual(discovery.code_challenge_methods_supported,['S256']);
+    assert.equal(discovery.client_id_metadata_document_supported,true);
+    assert.ok(discovery.token_endpoint_auth_methods_supported.includes('private_key_jwt'));
+    assert.equal((await (await fetch('/.well-known/oauth-protected-resource/mcp')).json()).resource,resource);
+    const challenge=await fetch('/mcp'); await status(challenge,401);
+    assert.match(challenge.headers.get('WWW-Authenticate'), /oauth-protected-resource\/mcp/);
+    await status(await fetch('/authorize'),403);
+    const register = (redirect, method = 'client_secret_post') => fetch('/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+      redirect_uris:[redirect],grant_types:['authorization_code','refresh_token'],response_types:['code'],token_endpoint_auth_method:method,
+    })});
+    await status(await register('https://chatgpt.com/other'),400);
+    const registered=await register(chatgptRedirect); await status(registered,201);
+    const {client_id,client_secret}=await registered.json();
+    const client={client_id,client_secret};
+    const start = async (scope, checked, decision='allow', extras={}, credentials=client, callbackUrl=chatgptRedirect) => {
+      const code_verifier=randomBytes(32).toString('base64url');
+      const params=new URLSearchParams({client_id:credentials.client_id,scope,response_type:'code',redirect_uri:callbackUrl,resource,
+        code_challenge_method:'S256',code_challenge:createHash('sha256').update(code_verifier).digest('base64url'),
+        state:'local-test-state',...extras});
+      const page=await fetch('/authorize?'+params,{headers:{'X-Test-Owner':'true'},redirect:'manual'});
+      if (extras.redirect_uri) { await status(page,400); return; }
+      if (extras.resource) { assert.notEqual(page.status,200); return; }
+      await status(page,200);
+      assert.equal(page.headers.get('Referrer-Policy'),'strict-origin');
+      assert.ok(page.headers.get('Content-Security-Policy').includes("form-action 'self' " + new URL(callbackUrl).origin + ';'));
+      const html=await page.text(), handle=html.match(/name="handle" value="([^"]+)"/)[1];
+      assert.equal(html.includes('name="write"'),scope.includes(write));
+      const cookie=page.headers.get('Set-Cookie').split(';')[0];
+      const rejected=await fetch('/authorize',form({handle,decision}, {Origin:'null',Cookie:cookie,'X-Test-Owner':'true'}));
+      await status(rejected,403);
+      assert.match(await rejected.text(),/PRAXIS-ORIGIN/);
+      const response=await fetch('/authorize',form({handle,decision,...(checked === true ? {write:'on'} : checked || {})},
+        {Origin:origin,Cookie:cookie,'X-Test-Owner':'true'}));
+      await status(response,303);
+      const callback=new URL(response.headers.get('Location'));
+      assert.equal(callback.href.split('?')[0],callbackUrl);
+      assert.equal(callback.searchParams.get('iss'),origin);
+      assert.equal(callback.searchParams.get('state'),'local-test-state');
+      if(decision==='deny') {assert.equal(callback.searchParams.get('error'),'access_denied');return;}
+      const code=callback.searchParams.get('code'); assert.ok(code);
+      return {...credentials,code,code_verifier,redirect_uri:callbackUrl,resource,grant_type:'authorization_code'};
+    };
+    await start(read,false,'allow',{redirect_uri:'https://chatgpt.com/other'});
+    await start(read,false,'allow',{resource:'https://rhea-mcp.horologiarius.com/mcp'});
+    await start(read,false,'deny');
+    const code=await start(read,true);
+    await status(await fetch('/token',form({...code,code_verifier:'A'.repeat(43)})),400);
+    const results=await Promise.all([fetch('/token',form(code)),fetch('/token',form(code))]);
+    assert.deepEqual(results.map(r=>r.status).sort(),[200,400]);
+    assert.equal((await results.find(r=>r.ok).json()).scope,read);
+    // The provider may revoke the winning grant on a replay. Use a fresh grant for routine renewal.
+    let tokens=await (await fetch('/token',form(await start(read,false)))).json();
+    assert.equal(tokens.scope,read);
+    const refresh = await fetch('/token',form({...client,grant_type:'refresh_token',refresh_token:tokens.refresh_token,resource}));
+    await status(refresh,200); const renewed=await refresh.json();
+    assert.notEqual(renewed.refresh_token,tokens.refresh_token);
+    const mcp = (method, params, token=renewed.access_token) => fetch('/mcp',{
+      method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json',Accept:'application/json, text/event-stream'},
+      body:JSON.stringify({jsonrpc:'2.0',id:1,method,params}),
+    });
+    const rpc=async (...args)=>{const r=await mcp(...args);await status(r,200);const d=await r.json();assert.ok(d.result,JSON.stringify(d.error));return d.result;};
+    const handshake=await rpc('initialize',{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'local-test',version:'1'}});
+    assert.equal(handshake.serverInfo.name,'praxis-mcp');
+    const {tools}=await rpc('tools/list',{});
+    assert.equal(tools.length,16);
+    const listApplications = {name:'praxis_list_applications',arguments:{}};
+    const missingApplicationRead = await rpc('tools/call',listApplications);
+    assert.equal(missingApplicationRead.isError,true);
+    assert.deepEqual(missingApplicationRead.structuredContent,{error:'insufficient_scope',required_scope:applicationRead});
+    const stepUp = missingApplicationRead._meta['mcp/www_authenticate'][0];
+    assert.match(stepUp,/error="insufficient_scope"/);
+    assert.match(stepUp,/error_description="[^"]+"/);
+    const requestedScopes = stepUp.match(/scope="([^"]+)"/)[1];
+    assert.deepEqual(requestedScopes.split(' '),[read,applicationRead]);
+    const scopedCode = await start(requestedScopes,{application_read:'on'});
+    const scopedGrant = await fetch('/token',form(scopedCode)); await status(scopedGrant,200);
+    const scopedTokens = await scopedGrant.json();
+    assert.equal(scopedTokens.scope,requestedScopes);
+    assert.deepEqual((await rpc('tools/call',listApplications,scopedTokens.access_token)).structuredContent,{items:[],next:null});
+    for (const name of ['praxis_get_feed_status','praxis_list_opportunities']) {
+      const info=await rpc('tools/call',{name,arguments:{}},scopedTokens.access_token);assert.deepEqual(info.structuredContent?.items,[]);
+    }
+    const dryRun={name:'praxis_upsert_opportunities',arguments:{run_id:'praxis-oauth-synthetic-001',dry_run:true,items:[{
+      company:'Synthetic',role:'Synthetic',platform:'Synthetic',job_url:'https://example.test/jobs/one',discovered_at:'2026-12-02T00:00:00Z',
+    }]}};
+    const denied=await rpc('tools/call',dryRun,scopedTokens.access_token);
+    assert.equal(denied.isError,true);
+    assert.match(denied._meta['mcp/www_authenticate'][0],/insufficient_scope/);
+    const writeCode=await start(read+' '+write,true);
+    tokens=await (await fetch('/token',form(writeCode))).json();
+    for (const name of ['praxis_list_applications','praxis_get_application','praxis_confirm_application','praxis_merge_duplicates','praxis_decide_opportunity']) {
+      assert.equal((await rpc('tools/call',{name,arguments:{}},tokens.access_token)).isError,true);
+    }
+    const dry=await rpc('tools/call',dryRun,tokens.access_token);
+    assert.equal(dry.structuredContent?.dry_run,true,JSON.stringify(dry));
+    const revoked=await fetch('/token',form({...client,token:tokens.refresh_token}));await status(revoked,200);
+    await status(await fetch('/token',form({...client,grant_type:'refresh_token',refresh_token:tokens.refresh_token,resource})),400);
+    const consented = await start([read, applicationRead, applicationWrite, applicationMerge].join(' '),{application_read:'on'});
+    const appTokens = await (await fetch('/token',form(consented))).json();
+    assert.deepEqual(appTokens.scope.split(' ').sort(),[read,applicationRead].sort());
+    assert.deepEqual((await rpc('tools/call',listApplications,appTokens.access_token)).structuredContent,{items:[],next:null});
+    for (const name of ['praxis_confirm_application','praxis_merge_duplicates']) {
+      const forbidden = await rpc('tools/call',{name,arguments:{}},appTokens.access_token);
+      assert.equal(forbidden.isError,true);
+      assert.match(forbidden._meta['mcp/www_authenticate'][0],/insufficient_scope/);
+      assert.match(forbidden._meta['mcp/www_authenticate'][0],/praxis:applications:read/);
+    }
+    await status(await register('http://127.0.0.1:8766/callback','none'),400);
+    const loopback = await register(localClientRedirect,'none');
+    await status(loopback,201);
+    const publicClient = {client_id:(await loopback.json()).client_id};
+    const codeForSdk = await start([read,applicationRead,applicationWrite,opportunityManage].join(' '),
+      {application_read:'on',application_write:'on',opportunity_manage:'on'},'allow',{},publicClient,localClientRedirect);
+    const exchange = await fetch('/token',form(codeForSdk)); await status(exchange,200);
+    const token = (await exchange.json()).access_token;
+    const messages = [];
+    const connect = async () => {
+      const sdk = new Client({name:'praxis-independent',version:'1'});
+      const transport = new StreamableHTTPClientTransport(new URL(resource),{
+        requestInit:{headers:{Authorization:'Bearer ' + token}},
+        fetch:async (url, options) => {
+          if (options?.body) messages.push(JSON.parse(options.body).method);
+          return mf.dispatchFetch(String(url), options);
+        },
+      });
+      await sdk.connect(transport);
+      return sdk;
+    };
+    let sdk = await connect();
+    assert.equal(sdk.getServerVersion().version,'1.2.2');
+    const catalog = await sdk.listTools();
+    assert.ok(!catalog.nextCursor && catalog.tools.some(tool => tool.name === 'praxis_preview_merge'));
+    assert.equal((await sdk.callTool({name:'praxis_connection_status'})).structuredContent.application_storage,'empty');
+    const submission = {key:'sdk-test-confirm-001',confirmed:true,company:'Synthetic',role:'Isolated SDK',platform:'Example',
+      job_url:'https://example.test/jobs/sdk',submitted_at:'2026-12-03',
+      answers:[{question:'Original question',state:'submitted',content:'  Exact answer\nPreserve spacing.  '}]};
+    const call = (name, args) => sdk.callTool({name,arguments:args});
+    const created = (await call('praxis_confirm_application',submission)).structuredContent;
+    assert.ok(created.receipt_id);
+    assert.deepEqual((await call('praxis_confirm_application',submission)).structuredContent,created);
+    const detail = (await call('praxis_get_application',{id:created.id})).structuredContent;
+    const byReference = {name:'praxis_get_application',arguments:{reference_number:detail.item.reference_number}};
+    assert.equal((await rpc('tools/call',byReference,appTokens.access_token)).structuredContent.item.id,created.id);
+    assert.equal(detail.questions[0].versions[0].content,submission.answers[0].content);
+    const edit = await call('praxis_save_application_answers',{key:'sdk-test-edit-answer',id:created.id,revision:1,answers:[
+      {question_id:detail.questions[0].id,expected_version_id:detail.questions[0].current_version_id,state:'draft',content:'A later draft.'},
+    ]});
+    assert.equal(edit.structuredContent.revision,2);
+    await sdk.close();
+    sdk = await connect();
+    const history = await call('praxis_get_answer_history',{question_id:detail.questions[0].id});
+    assert.equal(history.structuredContent.items[0].verification_status,'draft');
+    assert.equal(history.structuredContent.items[1].content,submission.answers[0].content);
+    assert.equal((await call('praxis_list_applications',{query:'isolated SDK'})).structuredContent.items.length,1);
+    assert.equal((await call('praxis_get_application_history',{id:created.id})).structuredContent.items.length,2);
+    const testShare = (handler, path, json, role = 'owner') => handler({
+      request:new Request('https://share.horologiarius.com/', json ? {
+        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(json),
+      } : undefined),
+      params:{path},data:{share:{role},cloudflareAccess:{JWT:{payload:{sub:'local-owner'}}}},
+      env:{PRAXIS_DB:db,PRAXIS_APPLICATIONS_OWNER_WRITE:'true',PRAXIS_OPPORTUNITIES_OWNER_WRITE:'true'},
+    });
+    const draft = {tool:'praxis_upsert_application',arguments:{
+      key:'share-past-draft-001',company:'Synthetic',role:'Historic direct submission',status:'preparing',
+      answers:[{question:'Historic question',state:'draft',content:'Historic draft'}],
+    }};
+    assert.equal((await testShare(shareApplications,['lifecycle'],draft,'reader')).status,403);
+    const draftResponse = await testShare(shareApplications,['lifecycle'],draft);
+    assert.equal(draftResponse.status,200);
+    const historicId = (await draftResponse.json()).id;
+    const historic = (await call('praxis_get_application',{id:historicId})).structuredContent;
+    const question = historic.questions[0];
+    assert.equal(historic.item.status,'preparing');
+    assert.equal(question.versions[0].content,'Historic draft');
+    const retro = await call('praxis_confirm_application',{
+      key:'sdk-historic-confirm',id:historicId,revision:1,confirmed:true,submitted_at:'2021-02-17',
+      answers:[{question_id:question.id,expected_version_id:question.current_version_id,state:'unverified',content:'Unverified historical version'}],
+    });
+    assert.ok(retro.structuredContent.receipt_id);
+    const onShare = await (await testShare(shareApplications,['applications',historicId])).json();
+    assert.equal(onShare.item.submitted_at,'2021-02-17');
+    assert.equal(onShare.questions[0].submitted_version_id,null);
+    assert.deepEqual(onShare.questions[0].versions.map(v=>v.verification_status),['unknown','draft']);
+    await db.prepare(`INSERT INTO praxis_opportunities(id,canonical_url,company,role,discovered_at,created_at,updated_at)
+      VALUES('sdk-opportunity','https://example.test/jobs/discard','Synthetic','Disposable feed fixture','2026-12-03','2026-12-03','2026-12-03')`).run();
+    const decision = {key:'sdk-confirm-discard',id:'sdk-opportunity',revision:1,confirmed:true,decision:'discard',reason:'No longer accepting applications'};
+    const discarded = (await call('praxis_decide_opportunity',decision)).structuredContent;
+    assert.equal(discarded.state,'discarded');
+    assert.deepEqual((await call('praxis_decide_opportunity',decision)).structuredContent,discarded);
+    const removed = await (await testShare(shareOpportunities,['opportunities'])).json();
+    assert.deepEqual(removed.items,[]);
+    const restored = await testShare(shareOpportunities,['opportunities','sdk-opportunity','decision'],{
+      key:'share-restore-opp-01',revision:2,confirmed:true,decision:'restore',
+    });
+    assert.equal(restored.status,200);
+    const available = await (await testShare(shareOpportunities,['opportunities'])).json();
+    assert.equal(available.items[0].manual_state,'evaluating');
+    assert.equal(available.items[0].application_id,null);
+    assert.ok(messages.includes('initialize') && messages.includes('notifications/initialized') &&
+      messages.includes('tools/list') && messages.includes('tools/call'));
+    await sdk.close();
+    const oversized = await fetch('/mcp',{method:'POST',headers:{Authorization:'Bearer ' + token,'Content-Type':'application/json'},
+      body:' '.repeat(160 * 1024 + 1)});
+    await status(oversized,413);
+    await status(await mcp('tools/list',{},'synthetic-relay-grant'),401);
+    await status(await fetch('/test-expire'),204);
+    await status(await mcp('tools/list',{},appTokens.access_token),401);
+  } finally { await mf.dispose(); }
+});

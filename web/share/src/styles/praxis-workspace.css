@@ -1,0 +1,286 @@
+/* Praxis: a banking-app layout for the career records. A solid purple header, a flat white (or near-black)
+   sheet below it, round shortcuts, plain lists with rules and pill buttons. Both vault themes apply.
+   Everything is scoped to pages that contain .praxis-workspace. */
+html[data-mode="autoral"]:has(.praxis-workspace) {
+  color-scheme: dark;
+  --nx-purple: #7a12c4;
+  --nx-purple-strong: #610c9e;
+  --nx-bg: #121214;
+  --nx-soft: #222227;
+  --nx-soft-hover: #2d2d34;
+  --nx-ink: #f5f5f7;
+  --nx-muted: #b6b5bf;
+  --nx-rule: #313138;
+  --nx-link: #cfa2f7;
+  --color-bg: var(--nx-bg);
+  --color-surface: var(--nx-bg);
+  --color-surface-container-high: var(--nx-soft);
+  --color-text-primary: var(--nx-ink);
+  --color-text-heading: var(--nx-ink);
+  --color-text-muted: var(--nx-muted);
+  --color-accent: var(--nx-link);
+  --color-accent-hover: var(--nx-link);
+  --color-rule: var(--nx-rule);
+  --color-rule-strong: var(--nx-rule);
+  --material-fill-strong: var(--nx-soft);
+  --focus-ring-color: var(--nx-link);
+}
+html[data-mode="autoral"][data-theme="light"]:has(.praxis-workspace) {
+  color-scheme: light;
+  --nx-bg: #ffffff;
+  --nx-soft: #f0f1f5;
+  --nx-soft-hover: #e4e5ec;
+  --nx-ink: #17151a;
+  --nx-muted: #5d5a66;
+  --nx-rule: #e6e6ec;
+  --nx-link: #7a12c4;
+}
+html[data-mode="autoral"]:has(.praxis-workspace)::before { display: none; }
+html[data-mode="autoral"]:has(.praxis-workspace) body { background: var(--nx-bg); }
+html:has(.praxis-workspace) .main { padding: 0 0 2rem; }
+html:has(.praxis-workspace) .vault-footer { width: min(100% - 2.5rem, 52rem); margin-inline: auto; }
+
+/* Site header joins the purple header of the page. */
+html[data-mode="autoral"]:has(.praxis-workspace) .sidebar.vault-header {
+  --color-text-primary: #ffffff;
+  --color-text-heading: #ffffff;
+  --color-text-muted: #efe0fb;
+  --color-accent: #ffffff;
+  --color-accent-hover: #ffffff;
+  --color-rule-strong: transparent;
+  --state-selected: rgb(255 255 255 / .18);
+  --focus-ring-color: #ffffff;
+  background: var(--nx-purple);
+  border: 0;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html:has(.praxis-workspace) .vault-header .appearance__panel { --color-text-primary: var(--nx-ink); --color-accent: var(--nx-link); --color-rule-strong: var(--nx-rule); --focus-ring-color: var(--nx-link); color: var(--nx-ink); }
+/* Praxis has a single purple, so the dark palette swatches would do nothing here. */
+html:has(.praxis-workspace) .palette-picker { display: none; }
+
+.praxis-workspace { --praxis-column: max(1.25rem, calc((100% - 52rem) / 2)); color: var(--nx-ink); font-family: var(--font-reading); }
+.praxis-hero { padding: 1.25rem var(--praxis-column) 1.5rem; background: var(--nx-purple); color: #fff; }
+.praxis-hero .overline { margin: 0; color: #efe0fb; }
+.praxis-workspace .praxis-hero h1 { margin: .1em 0; color: #fff; font: 700 clamp(2rem, 7vw, 2.75rem)/1.15 var(--font-reading); letter-spacing: -.02em; }
+.praxis-hero p[data-praxis-mode] { margin: 0; color: #efe0fb; font: .85rem/1.5 var(--font-reading); }
+.praxis-body { padding: 0 var(--praxis-column); }
+.praxis-workspace a { color: var(--nx-link); }
+.praxis-workspace :is(h2, h3, h4) { color: var(--nx-ink); font-family: var(--font-reading); font-weight: 700; letter-spacing: -.01em; }
+.praxis-workspace :focus-visible { outline: 3px solid var(--nx-link); outline-offset: 2px; }
+.praxis-hero :focus-visible { outline-color: #fff; }
+
+/* Round shortcuts. */
+.praxis-workspace [data-praxis-nav] { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem .25rem; margin: 0; padding: 1.25rem 0 1.5rem; border-bottom: 1px solid var(--nx-rule); }
+.praxis-workspace [data-praxis-nav] a { flex-direction: column; justify-content: flex-start; gap: .5rem; padding: 0; border: 0; background: transparent; color: var(--nx-ink); font: 700 .8rem/1.3 var(--font-reading); }
+.praxis-workspace [data-praxis-nav] a span { overflow-wrap: normal; }
+.praxis-workspace [data-praxis-nav] svg { box-sizing: content-box; padding: 1.1rem; border-radius: var(--radius-full); background: var(--nx-soft); color: var(--nx-ink); }
+.praxis-workspace [data-praxis-nav] a:hover svg { background: var(--nx-soft-hover); }
+.praxis-workspace [data-praxis-nav] a[aria-current] { color: var(--nx-link); background: transparent; }
+.praxis-workspace [data-praxis-nav] a[aria-current] svg { background: var(--nx-purple); color: #fff; }
+.praxis-workspace [data-praxis-nav] a[aria-current]::after { display: none; }
+@media (min-width: 40rem) { .praxis-workspace [data-praxis-nav] { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+
+.praxis-workspace [data-praxis-message] { margin: 1.25rem 0 0; color: var(--nx-muted); font: .95rem/1.5 var(--font-reading); }
+.praxis-workspace [data-praxis-message]:empty { display: none; }
+.praxis-workspace [data-praxis-results] { display: block; border: 0; }
+.praxis-workspace .control-hint { color: var(--nx-muted); font: .85rem/1.55 var(--font-reading); }
+.praxis-workspace .praxis-heading { margin: 1.5rem 0 1rem; font-size: 1.5rem; line-height: 1.25; text-wrap: balance; overflow-wrap: anywhere; }
+.praxis-workspace .praxis-subheading { margin: 1.75rem -1.25rem .75rem; padding: 1.5rem 1.25rem 0; border-top: .4rem solid var(--nx-soft); font-size: 1.2rem; line-height: 1.35; }
+.praxis-count { margin: .75rem 0 0; color: var(--nx-muted); font: .85rem/1.5 var(--font-reading); }
+
+/* Headline figure and soft tiles. */
+.praxis-balance { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 1rem; padding-block: 1.5rem 1rem; text-decoration: none; }
+.praxis-workspace a.praxis-balance { color: var(--nx-ink); }
+.praxis-balance__title { font: 700 1.15rem/1.35 var(--font-reading); }
+.praxis-balance__value { grid-column: 1; margin-top: .35rem; font: 700 2.5rem/1.15 var(--font-reading); font-variant-numeric: tabular-nums; }
+.praxis-balance__hint { grid-column: 1; color: var(--nx-muted); font: .9rem/1.5 var(--font-reading); }
+.praxis-balance::after, .praxis-row::after { content: ''; width: .55rem; height: .55rem; border-top: 2px solid var(--nx-muted); border-right: 2px solid var(--nx-muted); transform: rotate(45deg); }
+.praxis-balance::after { grid-column: 2; grid-row: 1; }
+.praxis-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin: 0 0 1rem; }
+.praxis-metrics--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.praxis-metric { min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: .35rem; padding: .85rem; border-radius: var(--radius-panel); background: var(--nx-soft); }
+.praxis-metric dt { color: var(--nx-muted); font: .8rem/1.4 var(--font-reading); }
+.praxis-metric dd { margin: 0; font: 700 1.35rem/1.3 var(--font-reading); font-variant-numeric: tabular-nums; }
+@media (min-width: 48rem) { .praxis-metrics:not(.praxis-metrics--three) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* Record lists: one touchable row per item, separated by rules. */
+.praxis-list { margin: .5rem 0 0; }
+.praxis-item { border-bottom: 1px solid var(--nx-rule); }
+.praxis-row { display: grid; grid-template-columns: 3rem minmax(0, 1fr) auto; align-items: center; gap: .9rem; padding-block: 1rem; text-decoration: none; }
+.praxis-workspace a.praxis-row { color: var(--nx-ink); }
+.praxis-row:hover .praxis-row__title { text-decoration: underline; text-underline-offset: .2em; }
+.praxis-avatar { align-self: start; display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: var(--radius-full); background: var(--nx-soft); font: 700 .9rem/1 var(--font-reading); }
+.praxis-row__main { display: grid; justify-items: start; gap: .15rem; min-width: 0; overflow-wrap: anywhere; }
+.praxis-row__title { font: 700 1rem/1.35 var(--font-reading); }
+.praxis-row__text { font: .9rem/1.45 var(--font-reading); }
+.praxis-row__meta { color: var(--nx-muted); font: .8rem/1.5 var(--font-reading); }
+.praxis-chip { display: inline-block; margin-top: .35rem; padding: .2rem .65rem; border-radius: var(--radius-full); background: var(--nx-soft); color: var(--nx-link); font: 700 .75rem/1.5 var(--font-reading); }
+.praxis-offer__extra { padding: 0 0 1rem 3.9rem; }
+.praxis-offer__extra:empty { display: none; }
+.praxis-opportunity-summary { display: -webkit-box; overflow: hidden; margin: 0 0 .75rem; color: var(--nx-muted); font: .9rem/1.55 var(--font-reading); -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+
+/* Statement-style facts: label on the left, value on the right. */
+.praxis-facts { margin: .5rem 0 1rem; }
+.praxis-facts > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 1rem; padding-block: .75rem; border-bottom: 1px solid var(--nx-rule); }
+.praxis-facts dt { color: var(--nx-muted); font: .9rem/1.5 var(--font-reading); }
+.praxis-facts dd { margin: 0; text-align: right; font: 700 .95rem/1.5 var(--font-reading); overflow-wrap: anywhere; }
+
+/* Pill buttons. */
+.praxis-actions, .opportunity-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-block: 1rem; }
+.opportunity-actions { margin: 0; }
+.praxis-button, .opportunity-action { display: inline-flex; align-items: center; justify-content: center; min-height: var(--control-prominent-size); padding: .6rem 1.25rem; border: 0; border-radius: var(--radius-full); background: var(--nx-soft); color: var(--nx-ink); font: 700 .9rem/1.3 var(--font-reading); text-align: center; text-decoration: none; cursor: pointer; }
+.praxis-workspace a.praxis-button { color: var(--nx-ink); }
+.praxis-button:not(:disabled):hover, .opportunity-action:not(:disabled):hover { background: var(--nx-soft-hover); }
+.praxis-workspace .praxis-button--primary, .praxis-workspace a.praxis-button--primary, .praxis-workspace .opportunity-action--primary { background: var(--nx-purple); color: #fff; }
+.praxis-workspace .praxis-button--primary:not(:disabled):hover, .praxis-workspace .opportunity-action--primary:not(:disabled):hover { background: var(--nx-purple-strong); }
+.praxis-button:disabled, .opportunity-action:disabled { opacity: .5; cursor: not-allowed; }
+.praxis-back, .praxis-workspace [data-praxis-actions] a { display: inline-flex; align-items: center; min-height: var(--control-min-size); font: 700 .9rem/1.4 var(--font-reading); }
+.praxis-back { margin-top: .75rem; text-decoration: none; }
+
+/* Search and filters. */
+.praxis-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin-block: .25rem .75rem; }
+.praxis-filters label:has(input[type='search']) { grid-column: 1 / -1; }
+.praxis-search, .praxis-form { display: grid; gap: .85rem; }
+.praxis-search { grid-template-columns: minmax(0, 1fr) auto; align-items: end; margin-bottom: 1rem; }
+.praxis-workspace :is(.praxis-filters, .praxis-search, .praxis-form) label { display: grid; align-content: end; gap: .35rem; min-width: 0; color: var(--nx-muted); font: .8rem/1.4 var(--font-reading); }
+.praxis-workspace :is(.praxis-filters, .praxis-search, .praxis-form) :is(input, select, textarea) { box-sizing: border-box; width: 100%; min-width: 0; min-height: var(--control-prominent-size); padding: .6rem .9rem; border: 1px solid transparent; border-radius: var(--radius-control); background: var(--nx-soft); color: var(--nx-ink); font: 1rem/1.4 var(--font-reading); }
+.praxis-workspace :is(.praxis-filters, .praxis-search) input[type='search'] { border-radius: var(--radius-full); padding-inline: 1.15rem; }
+.praxis-workspace input::placeholder { color: var(--nx-muted); opacity: 1; }
+.praxis-workspace option { background: var(--nx-soft); color: var(--nx-ink); }
+.praxis-workspace .vault-combo .vault-combo-trigger { min-block-size: var(--control-prominent-size); padding: .6rem .9rem; border-color: transparent; background: var(--nx-soft); color: var(--nx-ink); font: 1rem/1.35 var(--font-reading); }
+.praxis-workspace .vault-combo .vault-combo-trigger:hover:not(:disabled), .praxis-workspace .vault-combo[data-open='true'] .vault-combo-trigger { background: var(--nx-soft-hover); border-color: var(--nx-link); }
+.praxis-workspace .vault-combo-list { background: var(--nx-soft); border-color: var(--nx-rule); color: var(--nx-ink); font-family: var(--font-reading); }
+.praxis-workspace .vault-combo-option[data-active='true'] { background: var(--nx-soft-hover); }
+.praxis-workspace .vault-combo-option[aria-selected='true'] { background: color-mix(in srgb, var(--nx-purple) 38%, var(--nx-soft)); color: var(--nx-ink); }
+.praxis-form textarea { resize: vertical; }
+.praxis-form > .praxis-button { justify-self: stretch; }
+.opportunity-platforms { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .5rem; }
+.opportunity-platform { display: inline-flex; align-items: center; gap: .5rem; min-height: var(--control-min-size); padding: .4rem 1rem .4rem .5rem; border: 0; border-radius: var(--radius-full); background: var(--nx-soft); color: var(--nx-ink); font: 700 .85rem/1.3 var(--font-reading); cursor: pointer; }
+.opportunity-platform[aria-pressed='true'] { background: var(--nx-purple); color: #fff; }
+.opportunity-platform__mark { display: grid; place-items: center; flex: 0 0 1.75rem; width: 1.75rem; height: 1.75rem; border-radius: var(--radius-full); background: #fff; color: #451078; font: 700 .8rem/1 var(--font-reading); }
+.opportunity-platform__mark img { display: block; width: 18px; height: 18px; object-fit: contain; }
+.praxis-workspace summary { min-height: var(--control-min-size); padding-block: .6rem; cursor: pointer; }
+.opportunity-filter-panel summary { color: var(--nx-link); font: 700 .9rem/1.6 var(--font-reading); }
+
+/* Answers, versions and timelines. */
+.praxis-entry { padding-block: 1.25rem; border-bottom: 1px solid var(--nx-rule); }
+.praxis-workspace .praxis-entry :is(h3, h4) { margin: 0 0 .5rem; font-size: 1.05rem; line-height: 1.4; }
+.praxis-workspace .praxis-answer { max-width: 68ch; white-space: pre-line; overflow-wrap: anywhere; font-size: 1rem; line-height: 1.65; }
+.praxis-feedback { margin: 0; color: var(--nx-muted); font: .9rem/1.5 var(--font-reading); }
+.praxis-feedback:empty { display: none; }
+.praxis-timeline { margin: .75rem 0; padding: 0; list-style: none; }
+.praxis-timeline li { position: relative; display: grid; gap: .1rem; padding: 0 0 1.25rem 1.5rem; font: .95rem/1.5 var(--font-reading); }
+.praxis-timeline li::before { content: ''; position: absolute; top: .45rem; left: 0; width: .65rem; height: .65rem; border-radius: 50%; background: var(--nx-link); }
+.praxis-timeline li:not(:last-child)::after { content: ''; position: absolute; top: 1.35rem; bottom: .1rem; left: calc(.325rem - 1px); width: 2px; border-radius: 2px; background: var(--nx-rule); }
+.praxis-timeline a { display: flex; align-items: center; min-height: var(--control-min-size); }
+
+@media (min-width: 56rem) { .praxis-workspace .praxis-subheading { margin-inline: 0; padding-inline: 0; } }
+@media (max-width: 560px) {
+  .praxis-search { grid-template-columns: minmax(0, 1fr); }
+  .praxis-actions > .praxis-button, .opportunity-actions > button { flex: 1 1 10rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .praxis-button, .opportunity-action, .opportunity-platform, .praxis-workspace [data-praxis-nav] svg { transition: background-color var(--duration-fast) var(--motion-standard), color var(--duration-fast) var(--motion-standard); }
+}
+@media (forced-colors: active) {
+  .praxis-metric, .praxis-button, .opportunity-action, .opportunity-platform, .praxis-chip, .praxis-avatar, .praxis-workspace [data-praxis-nav] svg { border: 1px solid CanvasText; }
+  .opportunity-platform[aria-pressed='true'], .praxis-workspace [data-praxis-nav] a[aria-current] svg { outline: 2px solid Highlight; }
+}
+
+/* Gold details. Gold is ornament on both themes; where it carries text, the ink under it is dark. */
+html[data-mode="autoral"]:has(.praxis-workspace) { --nx-gold: #f4c95d; --nx-gold-light: #ffe9a8; --nx-gold-deep: #b8860b; --nx-gold-ink: #2b1d00; }
+.praxis-workspace { --nx-foil: linear-gradient(100deg, var(--nx-gold-deep), var(--nx-gold) 30%, var(--nx-gold-light) 50%, var(--nx-gold) 70%, var(--nx-gold-deep)); }
+html[data-mode="autoral"]:has(.praxis-workspace) .vault-header .vault-tabs a[aria-current] { color: var(--nx-gold-light); }
+html:has(.praxis-workspace) .vault-header .brand__mark { border-radius: 50%; box-shadow: 0 0 0 2px #f4c95d; }
+.praxis-hero { position: relative; isolation: isolate; overflow: hidden; background: radial-gradient(28rem 14rem at 88% 0%, rgb(244 201 93 / .22), transparent 70%), var(--nx-purple); }
+.praxis-hero::before, .praxis-hero::after { content: ''; position: absolute; z-index: -1; border-radius: 50%; pointer-events: none; }
+/* A watch face and its inner ring, half outside the header. */
+.praxis-hero::before { width: 13rem; height: 13rem; right: -4.5rem; top: -3rem; background: repeating-conic-gradient(var(--nx-gold) 0 1deg, transparent 1deg 15deg); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 12px), #000 calc(100% - 11px)); mask: radial-gradient(farthest-side, transparent calc(100% - 12px), #000 calc(100% - 11px)); opacity: .65; }
+.praxis-hero::after { width: 8.5rem; height: 8.5rem; right: -2.25rem; top: -.75rem; border: 2px dashed var(--nx-gold); opacity: .4; }
+.praxis-hero .overline { color: var(--nx-gold-light); }
+.praxis-workspace .praxis-hero h1 { width: max-content; max-width: 100%; padding-bottom: .12em; color: transparent; background: linear-gradient(100deg, #fff 40%, var(--nx-gold-light) 47%, var(--nx-gold) 50%, var(--nx-gold-light) 53%, #fff 60%) 100% 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; }
+.praxis-hero h1::after { content: ''; display: block; width: 3.5rem; height: 3px; margin-top: .15em; border-radius: 2px; background: var(--nx-foil); }
+.praxis-body { position: relative; }
+.praxis-body::before { content: ''; position: absolute; inset: 0 0 auto; height: 3px; background: var(--nx-foil); background-size: 200% 100%; }
+.praxis-workspace [data-praxis-nav] svg { box-shadow: 0 0 0 1px color-mix(in srgb, var(--nx-gold) 55%, transparent); }
+.praxis-workspace [data-praxis-nav] a[aria-current] svg { color: var(--nx-gold-light); box-shadow: 0 0 0 2px var(--nx-bg), 0 0 0 4px var(--nx-gold), 0 6px 18px rgb(122 18 196 / .35); }
+.praxis-workspace [data-praxis-nav] a:hover svg { box-shadow: 0 0 0 2px var(--nx-gold), 0 8px 18px rgb(184 134 11 / .28); }
+.praxis-balance__value { position: relative; justify-self: start; padding-bottom: .15em; }
+.praxis-balance__value::after { content: ''; position: absolute; inset: auto 0 0; min-width: 2rem; height: 4px; border-radius: 2px; background: var(--nx-foil); }
+.praxis-balance__hint { margin-top: .4rem; }
+.praxis-balance::after, .praxis-row::after { border-color: var(--nx-gold-deep); }
+.praxis-metric { position: relative; overflow: hidden; }
+.praxis-metric::before { content: ''; position: absolute; inset: 0 0 auto; height: 3px; background: var(--nx-foil); }
+.praxis-workspace .praxis-heading::after, .praxis-workspace .praxis-subheading::after { content: ''; display: block; width: 2.5rem; height: 3px; margin-top: .45rem; border-radius: 2px; background: var(--nx-foil); }
+.praxis-avatar { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--nx-gold) 70%, transparent); }
+.praxis-chip--gold { background: var(--nx-gold-light); color: var(--nx-gold-ink); }
+.praxis-workspace .praxis-button--primary, .praxis-workspace .opportunity-action--primary { position: relative; overflow: hidden; box-shadow: inset 0 0 0 1.5px var(--nx-gold); }
+.opportunity-platform[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--nx-gold); }
+.praxis-timeline li::before { background: var(--nx-gold); box-shadow: 0 0 0 2px color-mix(in srgb, var(--nx-purple) 70%, transparent); }
+.praxis-workspace :is(.praxis-filters, .praxis-search, .praxis-form) :is(input, select, textarea):focus-visible { border-color: var(--nx-gold-deep); }
+
+/* Motion. Timings are multiples of the vault tokens; nothing moves under reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .praxis-hero::before { animation: praxis-turn var(--duration-ambient) linear infinite; }
+  .praxis-hero::after { animation: praxis-turn calc(var(--duration-ambient) / 2) linear infinite reverse; }
+  .praxis-workspace .praxis-hero h1 { animation: praxis-shine var(--duration-pulse) var(--motion-standard) infinite; }
+  .praxis-hero h1::after { transform-origin: left; animation: praxis-draw var(--duration-reveal) var(--motion-emphasized) var(--duration-slow) backwards; }
+  .praxis-body::before { animation: praxis-flow var(--duration-pulse) linear infinite; }
+  .praxis-workspace [data-praxis-nav] a { animation: praxis-pop var(--duration-reveal) var(--motion-emphasized) backwards; }
+  .praxis-workspace [data-praxis-nav] a:nth-child(2) { animation-delay: var(--duration-stagger); }
+  .praxis-workspace [data-praxis-nav] a:nth-child(3) { animation-delay: calc(var(--duration-stagger) * 2); }
+  .praxis-workspace [data-praxis-nav] a:nth-child(4) { animation-delay: calc(var(--duration-stagger) * 3); }
+  .praxis-workspace [data-praxis-nav] a:nth-child(5) { animation-delay: calc(var(--duration-stagger) * 4); }
+  .praxis-workspace [data-praxis-nav] a:nth-child(6) { animation-delay: calc(var(--duration-stagger) * 5); }
+  .praxis-workspace [data-praxis-nav] svg { transition: transform var(--duration-slow) var(--motion-emphasized), box-shadow var(--duration-slow) var(--motion-standard), background-color var(--duration-fast) var(--motion-standard); }
+  .praxis-workspace [data-praxis-nav] a:hover svg { transform: translateY(-4px) rotate(-6deg); }
+  .praxis-workspace [data-praxis-nav] a:active svg { transform: scale(.92); }
+
+  .praxis-enter > *, .praxis-enter .praxis-item, .praxis-enter.praxis-list > *, .praxis-enter .praxis-metric, .praxis-enter .praxis-facts > div, .praxis-enter .praxis-timeline li { animation: praxis-rise var(--duration-reveal) var(--motion-emphasized) backwards; }
+  .praxis-enter > :nth-child(2), .praxis-enter :is(.praxis-item, .praxis-metric, .praxis-facts > div, li):nth-child(2) { animation-delay: var(--duration-stagger); }
+  .praxis-enter > :nth-child(3), .praxis-enter :is(.praxis-item, .praxis-metric, .praxis-facts > div, li):nth-child(3) { animation-delay: calc(var(--duration-stagger) * 2); }
+  .praxis-enter > :nth-child(4), .praxis-enter :is(.praxis-item, .praxis-metric, .praxis-facts > div, li):nth-child(4) { animation-delay: calc(var(--duration-stagger) * 3); }
+  .praxis-enter > :nth-child(5), .praxis-enter :is(.praxis-item, .praxis-metric, .praxis-facts > div, li):nth-child(5) { animation-delay: calc(var(--duration-stagger) * 4); }
+  .praxis-enter > :nth-child(n + 6), .praxis-enter :is(.praxis-item, .praxis-metric, .praxis-facts > div, li):nth-child(n + 6) { animation-delay: calc(var(--duration-stagger) * 5); }
+  .praxis-enter .praxis-balance__value::after, .praxis-enter .praxis-heading::after, .praxis-enter .praxis-subheading::after { transform-origin: left; animation: praxis-draw var(--duration-draw) var(--motion-emphasized) var(--duration-slow) backwards; }
+  .praxis-enter .praxis-chip--gold { animation: praxis-glint var(--duration-draw) var(--motion-standard) var(--duration-reveal); }
+
+  .praxis-avatar { transition: transform var(--duration-slow) var(--motion-emphasized), box-shadow var(--duration-slow) var(--motion-standard); }
+  .praxis-row::after, .praxis-balance::after { transition: translate var(--duration-slow) var(--motion-emphasized); }
+  .praxis-row:is(:hover, :focus-visible) .praxis-avatar { transform: scale(1.08) rotate(-4deg); box-shadow: inset 0 0 0 2px var(--nx-gold), 0 0 0 4px color-mix(in srgb, var(--nx-gold) 25%, transparent); }
+  .praxis-row:is(:hover, :focus-visible)::after, .praxis-balance:is(:hover, :focus-visible)::after { translate: .35rem 0; }
+  .praxis-metric { transition: translate var(--duration-slow) var(--motion-emphasized); }
+  .praxis-metric:hover { translate: 0 -3px; }
+  .praxis-button, .opportunity-action, .opportunity-platform { transition: background-color var(--duration-fast) var(--motion-standard), color var(--duration-fast) var(--motion-standard), scale var(--duration-fast) var(--motion-standard), box-shadow var(--duration-fast) var(--motion-standard); }
+  :is(.praxis-button, .opportunity-action, .opportunity-platform):not(:disabled):active { scale: .96; }
+  :is(.praxis-button--primary, .opportunity-action--primary)::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(110deg, transparent 35%, rgb(255 233 168 / .45) 50%, transparent 65%); translate: -110% 0; }
+  :is(.praxis-button--primary, .opportunity-action--primary):not(:disabled):is(:hover, :focus-visible)::after { translate: 110% 0; transition: translate var(--duration-reveal) var(--motion-standard); }
+  .opportunity-filter-panel[open] > :not(summary) { animation: praxis-rise var(--duration-reveal) var(--motion-emphasized) backwards; }
+  .praxis-entry details[open] > :not(summary) { animation: praxis-rise var(--duration-slow) var(--motion-emphasized) backwards; }
+
+  /* Loading: a gold ring while the first answer is on its way. */
+  .praxis-body:has([data-praxis-actions][hidden]):has([data-praxis-results]:empty) [data-praxis-message]:not(:empty)::before { content: ''; display: inline-block; width: 1rem; height: 1rem; margin-right: .6rem; vertical-align: -.15rem; border: 2px solid color-mix(in srgb, var(--nx-gold) 30%, transparent); border-top-color: var(--nx-gold-deep); border-radius: 50%; animation: praxis-turn calc(var(--duration-reveal) * 1.5) linear infinite; }
+}
+/* Moving between sections cross-fades the sheet while header and shortcuts stay put (where supported). */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  .praxis-hero { view-transition-name: praxis-hero; }
+  .praxis-workspace [data-praxis-nav] { view-transition-name: praxis-nav; }
+  ::view-transition-old(root) { animation: praxis-leave var(--duration-slow) var(--motion-standard) both; }
+  ::view-transition-new(root) { animation: praxis-rise var(--duration-reveal) var(--motion-emphasized) both; }
+}
+@keyframes praxis-turn { to { transform: rotate(360deg); } }
+@keyframes praxis-shine { 0%, 15% { background-position: 100% 0; } 60%, 100% { background-position: 0 0; } }
+@keyframes praxis-flow { to { background-position: -200% 0; } }
+@keyframes praxis-draw { from { transform: scaleX(0); } }
+@keyframes praxis-pop { from { opacity: 0; transform: translateY(.75rem) scale(.85); } }
+@keyframes praxis-rise { from { opacity: 0; transform: translateY(.9rem); } }
+@keyframes praxis-leave { to { opacity: 0; transform: translateY(-.5rem); } }
+@keyframes praxis-glint { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--nx-gold) 35%, transparent); } }
+@media (forced-colors: active) {
+  .praxis-hero::before, .praxis-hero::after, .praxis-body::before { display: none; }
+  .praxis-workspace .praxis-hero h1 { color: CanvasText; background: none; }
+}
+@media print { .praxis-hero::before, .praxis-hero::after { display: none; } .praxis-workspace .praxis-hero h1 { color: #000; background: none; } }

@@ -1,0 +1,106 @@
+import { createApplication, getApplication, listApplications, updateApplication } from '../../../../../../src/applications.mjs';
+import { applicationMarkdown } from '../../../../../../src/markdown-export.mjs';
+import {createQuestion,listQuestions,saveAnswer,answerHistory,confirmSubmittedAnswer,createKnowledge,reviseKnowledge,searchKnowledge,knowledgeHistory,linkKnowledgeAnswer,linkKnowledgeTag,listKnowledgeReferences} from '../../../../../../src/knowledge-service.mjs';
+
+import { runApplicationTool } from '../../../../../../mcp/application-tools.mjs';
+
+const headers={'Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow','Referrer-Policy':'no-referrer'};
+const json=(data,status=200)=>Response.json(data,{status,headers});
+const identifier=s=>typeof s==='string' && /^[a-zA-Z0-9_-]{1,128}$/.test(s);
+async function body(request){
+  if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type')||'')) throw new TypeError('Expected JSON');
+  if(Number(request.headers.get('Content-Length')||0)>32768) throw new TypeError('Body too large');
+  const reader=request.body?.getReader(); if(!reader) throw new TypeError('Missing body');
+  let total=0,parts=[];for(;;){const {value,done}=await reader.read();if(done)break;total+=value.byteLength;if(total>32768){await reader.cancel();throw new TypeError('Body too large')}parts.push(value)}
+  const bytes=new Uint8Array(total);let offset=0;for(const part of parts){bytes.set(part,offset);offset+=part.length}
+  let data;try{data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))}catch{throw new TypeError('Invalid JSON')}
+  if(!data || typeof data!=='object' || Array.isArray(data))throw new TypeError('Expected object');return data;
+}
+export async function onRequest({request,env,params,data}){
+  const db=env.PRAXIS_DB, parts=params.path||[], method=request.method;
+  if(!Array.isArray(parts) || parts.some(p=>!identifier(p)))return json({error:'invalid_path'},400);
+  try {
+    if (parts.length === 1 && parts[0] === 'lifecycle') {
+      const enabled = data.share.role === 'owner' && env.PRAXIS_APPLICATIONS_OWNER_WRITE === 'true';
+      if (method === 'GET') return json({ enabled });
+      if (method !== 'POST' || !enabled) return json({ error:'write_denied' }, 403);
+      const payload = await body(request);
+      if (Object.keys(payload).some(key => !['tool','arguments'].includes(key))) throw new TypeError('Unexpected field');
+      if (payload.tool === 'praxis_decide_opportunity' && env.PRAXIS_OPPORTUNITIES_OWNER_WRITE !== 'true') {
+        return json({error:'write_denied'},403);
+      }
+      const result = await runApplicationTool(db, data.cloudflareAccess.JWT.payload.sub, payload.tool, payload.arguments);
+      return json(result, result.error === 'not_found' ? 404 : result.error ? 409 : 200);
+    }
+    if (method === 'GET' && parts.length === 1 && parts[0] === 'diagnostics') {
+      if (data.share.role !== 'owner') return json({error:'collection_denied'},403);
+      const result = await db.prepare('SELECT COUNT(*) AS count FROM applications').first();
+      return json({ database: 'available', applications: result.count, readOnly: data.share.readOnly });
+    }
+    if (parts.length === 1 && parts[0] === 'applications') {
+      if (method === 'GET') {
+        const offset = Number(new URL(request.url).searchParams.get('offset') || 0);
+        if (!Number.isSafeInteger(offset) || offset < 0 || offset > 100000) throw new TypeError('Invalid offset');
+        return json(await listApplications(db, offset));
+      }
+      if (method === 'POST') {
+        const key = request.headers.get('Idempotency-Key');
+        const result = await createApplication(db, data.cloudflareAccess.JWT.payload.sub, key, await body(request));
+        return json(result,result.error ? 409 : 201);
+      }
+    }
+    if (method === 'GET' && parts.length === 3 && parts[0] === 'applications' && parts[2] === 'markdown') {
+      const result = await getApplication(db, parts[1]);
+      if (!result) return json({error:'not_found'},404);
+      if (result.truncated) return json({error:'export_incomplete'},409);
+      return new Response(applicationMarkdown(result), {headers: {
+        ...headers,
+        'Content-Type': 'text/markdown; charset=utf-8',
+        'Content-Disposition': 'attachment; filename="praxis-' + String(result.item.reference_number).padStart(3, '0') + '.md"',
+      }});
+    }
+    if (parts.length === 2 && parts[0] === 'applications') {
+      if (method === 'GET') {
+        const result = await getApplication(db,parts[1]);
+        return result ? json(result) : json({error:'not_found'},404);
+      }
+      if (method === 'PATCH') {
+        const result = await updateApplication(db,parts[1],await body(request));
+        return json(result,result.error === 'not_found' ? 404 : result.error ? 409 : 200);
+      }
+    }
+    if(parts[0]==='applications' && identifier(parts[1]) && parts[2]==='questions' && parts.length===3){
+      if(method==='GET')return json({items:await listQuestions(db,parts[1])});
+      if(method==='POST')return json(await createQuestion(db,{...await body(request),application_id:parts[1]}),201);
+    }
+    if(parts[0]==='applications' && identifier(parts[1]) && parts[2]==='events' && parts.length===3 && method==='GET'){
+      const x=await db.prepare('SELECT * FROM application_events WHERE application_id=? ORDER BY event_at,id LIMIT 200').bind(parts[1]).all();return json({items:x.results});
+    }
+    if(parts[0]==='answers' && identifier(parts[1]) && parts[2]==='versions' && parts.length===3){
+      if(method==='GET')return json({items:await answerHistory(db,parts[1])});
+      if(method==='POST'){const result=await saveAnswer(db,parts[1],await body(request));return json(result,result.error?409:201)}
+    }
+    if(parts[0]==='answers' && identifier(parts[1]) && parts[2]==='confirm' && parts.length===3 && method==='POST'){
+      const result=await confirmSubmittedAnswer(db,parts[1],await body(request));return json(result,result.error?409:201);
+    }
+    if(parts[0]==='knowledge' && parts.length===1){
+      if(method==='GET')return json({items:await searchKnowledge(db,new URL(request.url).searchParams.get('q')||'')});
+      if(method==='POST')return json(await createKnowledge(db,await body(request)),201);
+    }
+    if(parts[0]==='knowledge' && identifier(parts[1]) && parts.length===2 && method==='PATCH'){
+      const result=await reviseKnowledge(db,parts[1],await body(request));return json(result,result.error?409:200);
+    }
+    if(parts[0]==='knowledge' && identifier(parts[1]) && parts[2]==='versions' && parts.length===3 && method==='GET')return json({items:await knowledgeHistory(db,parts[1])});
+    if(parts[0]==='knowledge' && identifier(parts[1]) && parts[2]==='answers' && parts.length===3 && method==='POST'){
+      const input=await body(request);await linkKnowledgeAnswer(db,parts[1],input.answer_id);return json({ok:true},201);
+    }
+    if(parts[0]==='knowledge' && identifier(parts[1]) && parts[2]==='references' && parts.length===3 && method==='GET')return json(await listKnowledgeReferences(db,parts[1]));
+    if(parts[0]==='knowledge' && identifier(parts[1]) && parts[2]==='tags' && parts.length===3 && method==='POST'){const input=await body(request);await linkKnowledgeTag(db,parts[1],input.name);return json({ok:true},201)}
+    return json({error:'not_found'},404);
+  } catch (error) {
+    if (error instanceof TypeError) return json({error:'invalid_input'},400);
+    if (/UNIQUE constraint failed/.test(error?.message || '')) return json({error:'duplicate'},409);
+    return json({error:'operation_failed'},500);
+  }
+}
+
