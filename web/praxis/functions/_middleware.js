@@ -5,6 +5,7 @@ import { onRequest as applications } from '../../share/functions/api/praxis/v1/[
 import { onRequest as opportunities } from '../../share/functions/api/praxis-opportunities/v1/[[path]].js';
 import { syncRecentBatches } from '../sync.mjs';
 import { personalRadarEnabled, radarApi } from '../radar-api.mjs';
+import { mailApi } from '../mail-api.mjs';
 
 const policies = {
   'Content-Security-Policy': "default-src 'none'; manifest-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'",
@@ -14,7 +15,7 @@ const policies = {
 export async function onRequest(context) {
   const { request, env } = context;
   const url = new URL(request.url);
-  const apiRoute = /^\/api\/(praxis|praxis-opportunities|praxis-radar)\/v1\/([a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*)\/?$/.exec(url.pathname);
+  const apiRoute = /^\/api\/(praxis|praxis-opportunities|praxis-radar|praxis-mail)\/v1\/([a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*)\/?$/.exec(url.pathname);
   const api = url.pathname.startsWith('/api/');
   const response = await guardShare({
     ...context,
@@ -23,6 +24,7 @@ export async function onRequest(context) {
         if (!apiRoute) return denied(404, 'not_found');
         const [, area, path] = apiRoute;
         if (area === 'praxis-radar') return radarApi(request, env, context.data.share, path);
+        if (area === 'praxis-mail') return mailApi(request, env, context.data.share, path);
         if (area === 'praxis' && path === 'session' && request.method === 'GET') {
           const { roles, readOnly, role, accountEmail } = context.data.share;
           return feedJson({ roles, readOnly, account: { role, email: accountEmail },
