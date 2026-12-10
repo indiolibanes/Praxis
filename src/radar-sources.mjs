@@ -1,5 +1,6 @@
 import { normalizedLabel } from './job-identity.mjs';
-import { radarDay, states } from './radar-profile.mjs';
+import { radarDay, states, pilotStates } from './radar-profile.mjs';
+import { stateNames } from './brazilian-states.mjs';
 import { canonicalizeJobUrl } from './validation.mjs';
 
 const day = 86_400_000;
@@ -131,10 +132,11 @@ async function normalize(raw, source, now) {
 function employerPlace(value) {
   const location = plain(value, 170);
   if (!location || /[;|]/.test(location)) return { uf:null, city:null };
-  const match = /^(?:(.*?)\s*[,/–-]\s*)?(MS|SP|Mato Grosso do Sul|S[aã]o Paulo)(?:\s*,\s*(?:Brasil|Brazil|BR))?$/i.exec(location);
-  if (!match) return { uf:null, city:null };
-  const state = normalizedLabel(match[2]);
-  return { uf: ['ms','mato grosso do sul'].includes(state) ? 'MS' : 'SP', city: match[1] || null };
+  const parts = location.replace(/,\s*(?:Brasil|Brazil|BR)$/i, '').split(/\s*[,/–]\s*|\s+-\s+|\s*-\s*(?=[A-Z]{2}$)/);
+  const region = parts.pop().trim();
+  const uf = states.includes(region.toUpperCase()) ? region.toUpperCase()
+    : states.find(code => normalizedLabel(stateNames[code]) === normalizedLabel(region));
+  return uf && parts.length <= 1 ? { uf, city:parts[0]?.trim() || null } : { uf:null, city:null };
 }
 
 async function employerFeed(source, fetcher) {
@@ -260,13 +262,13 @@ async function partnerFeed(source, fetcher, now) {
   return { items:payload.items, complete:payload.complete && radarDay(new Date(observed)) === radarDay(now), checkedAt:observed };
 }
 
-export function radarSources(env) {
+export function radarSources(env, regions = pilotStates) {
   const configs = JSON.parse(env.PRAXIS_RADAR_SOURCES || '[]');
   if (!Array.isArray(configs) || configs.length > 12) throw new TypeError('Invalid radar sources');
-  const output = states.map(uf => ({ id:'pncp-' + uf.toLowerCase(), label:'PNCP · ' + uf, uf, kind:'pncp' }));
+  const output = regions.map(uf => ({ id:'pncp-' + uf.toLowerCase(), label:'PNCP · ' + uf, uf, kind:'pncp' }));
   for (const value of configs) {
     if (!boardName.test(value?.id || '') || !plain(value.label, 85) || value.label.length > 85 ||
-        output.some(source => source.id === value.id)) throw new TypeError('Invalid radar source');
+        /^pncp-/.test(value.id) || output.some(source => source.id === value.id)) throw new TypeError('Invalid radar source');
     const {id, label, kind} = value;
     const token = /^[A-Z][A-Z0-9_]{2,63}$/.test(value.tokenBinding || '') && env[value.tokenBinding];
     if (['greenhouse','lever'].includes(kind) && boardName.test(value.board || '')) {

@@ -1,14 +1,31 @@
 import { normalizedLabel } from './job-identity.mjs';
+import { brazilianStates } from './brazilian-states.mjs';
 
 const pilotRoles = ['eletricista', 'técnico em eletrotécnica', 'eletrotécnico'];
-export const states = ['MS', 'SP'];
+export const states = brazilianStates;
+export const pilotStates = ['MS', 'SP'];
 export const contracts = ['clt', 'pj', 'gig'];
-export const timezones = ['America/Campo_Grande', 'America/Sao_Paulo'];
+export const timezones = ['America/Campo_Grande', 'America/Sao_Paulo', 'America/Manaus', 'America/Rio_Branco', 'America/Noronha'];
 
 export const pilotProfile = {
-  roles: pilotRoles, states, cities: [], contracts, skills: [],
+  roles: pilotRoles, states:pilotStates, cities: [], contracts, skills: [],
   timezone: 'America/Campo_Grande', hour: 8, email: false,
 };
+
+export function radarRoleEnabled(env, role) {
+  return env.PRAXIS_PERSONAL_RADAR === 'true'
+    && (role === 'member' || (role === 'owner' && env.PRAXIS_RADAR_OWNER_ENABLED === 'true'));
+}
+
+export function radarResumeDefaults(resume) {
+  const { preferences } = resume;
+  return {
+    roles:resume.target_roles.filter(role => normalizedLabel(role) && !/[\u0000-\u001f\u007f]/.test(role)),
+    skills:resume.skills.map(skill => skill.name).filter(name => normalizedLabel(name) && !/[\u0000-\u001f\u007f]/.test(name)).slice(0, 20),
+    states:preferences.states,
+    cities:preferences.cities.filter(city => normalizedLabel(city) && !/[\u0000-\u001f\u007f]/.test(city)),
+  };
+}
 
 function labels(input, limit, length, required = false) {
   if (!Array.isArray(input) || input.length > limit || (required && !input.length) ||
@@ -50,15 +67,15 @@ export async function readRadarProfile(db, account) {
     : { ...pilotProfile, revision: 0 };
 }
 
-export async function saveRadarProfile(db, account, input, now = new Date()) {
+export async function saveRadarProfile(db, account, input, now = new Date(), allowOwner = false) {
   const { email, ...settings } = parseProfile(input);
   const result = await db.prepare(`INSERT INTO praxis_radar_profiles(account_id,settings,email_enabled,updated_at)
-    SELECT id,?,?,? FROM praxis_accounts WHERE id=? AND role='member' AND status='active'
+    SELECT id,?,?,? FROM praxis_accounts WHERE id=? AND (role='member' OR (? AND role='owner')) AND status='active'
       AND (?=0 OR EXISTS (SELECT 1 FROM praxis_radar_profiles WHERE account_id=?))
     ON CONFLICT(account_id) DO UPDATE SET settings=excluded.settings, email_enabled=excluded.email_enabled,
       revision=praxis_radar_profiles.revision+1, updated_at=excluded.updated_at
     WHERE praxis_radar_profiles.revision=? RETURNING revision`)
-    .bind(JSON.stringify(settings), Number(email), now.toISOString(), account, input.revision, account, input.revision).all();
+    .bind(JSON.stringify(settings), Number(email), now.toISOString(), account, Number(allowOwner), input.revision, account, input.revision).all();
   return result.results[0] ? { ...settings, email, revision: result.results[0].revision } : null;
 }
 

@@ -91,11 +91,20 @@ test('standalone accounts: the owner claims the bootstrap account, invitees acti
     assert.equal(await run('friend@example.test', { method:'PUT', path, browserOrigin:prod }), 403);
     assert.equal(await run('friend@example.test', { method:'POST', path }), 405);
   }
+  assert.equal(await run('friend@example.test', { method:'PUT', path:'/api/praxis/v1/me/resume' }), 200);
+  const radar = { method:'PUT', path:'/api/praxis-radar/v1/profile',
+    bindings:{ PRAXIS_PERSONAL_RADAR:'true', PRAXIS_RADAR_RESUMES:{} } };
+  assert.equal(await run('friend@example.test', radar), 200);
+  assert.equal(await run('friend@example.test', { ...radar, browserOrigin:prod }), 403);
+  assert.equal(await run('owner@example.test', radar), 405);
+  assert.equal(await run('owner@example.test', { ...radar,
+    bindings:{ ...radar.bindings, PRAXIS_RADAR_OWNER_ENABLED:'true' } }), 200);
   assert.equal(await run('friend@example.test', { method: 'POST', path: '/api/praxis/v1/accounts' }), 405);
   assert.equal(await run('owner@example.test', { method: 'POST', path: '/api/praxis/v1/accounts' }), 200);
   await setAccountStatus(db, account.id, { status: 'disabled' });
   assert.equal(await run('friend@example.test'), 403);
   assert.equal(await run('friend@example.test', suggestion), 403);
+  assert.equal(await run('friend@example.test', radar), 403);
   await assert.rejects(setAccountStatus(db, 'acct_owner', { status: 'disabled' }), /Invalid account/);
 });
 

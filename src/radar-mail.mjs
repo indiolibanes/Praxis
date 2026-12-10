@@ -1,12 +1,13 @@
 import { normalizeEmail } from './accounts.mjs';
-import { radarMatches } from './radar-catalog.mjs';
+import { radarMatches, regionalRadarStatus } from './radar-catalog.mjs';
 import { currentRadarDay, localSchedule } from './radar-profile.mjs';
 
 export const radarOrigin = 'https://praxis.indiolibanes.dev';
 const hour = 3_600_000;
 const typeLabels = {clt:'CLT', pj:'PJ', gig:'Serviço avulso'};
 
-async function queueDigest(db, profile, status, now, day, from) {
+async function queueDigest(db, profile, status, now, day, mail) {
+  status = regionalRadarStatus(status.sources, now, profile.states);
   const items = (await radarMatches(db, profile, now, profile.account_id)).slice(0, 10);
   const lines = [
     items.length ? 'Novas oportunidades para a sua busca' : 'Nenhuma oportunidade nova verificada para a sua busca.',
@@ -31,14 +32,15 @@ async function queueDigest(db, profile, status, now, day, from) {
     lines.push(item.url, '');
   }
   lines.push('Abrir o Radar Pessoal ou pausar estes e-mails: ' + radarOrigin + '/?view=radar');
-  const body = {from, to:[profile.email], subject:'Seu Radar Pessoal da Praxis', text:lines.join('\n')};
+  const body = {from:mail.from, to:[profile.email], subject:'Seu Radar Pessoal da Praxis', text:lines.join('\n')};
   const payload = JSON.stringify({body, identities:items.map(item => item.identity)});
   await db.prepare(`INSERT INTO praxis_radar_deliveries(account_id,day,revision,state,payload,created_at)
     SELECT p.account_id,?,p.revision,'queued',?,? FROM praxis_radar_profiles p
     JOIN praxis_accounts a ON a.id=p.account_id
-    WHERE p.account_id=? AND p.revision=? AND p.email_enabled=1 AND a.role='member' AND a.status='active'
+    WHERE p.account_id=? AND p.revision=? AND p.email_enabled=1
+      AND (a.role='member' OR (? AND a.role='owner')) AND a.status='active'
     ON CONFLICT(account_id,day) DO NOTHING`)
-    .bind(day, payload, now.toISOString(), profile.account_id, profile.revision).run();
+    .bind(day, payload, now.toISOString(), profile.account_id, profile.revision, Number(Boolean(mail.allowOwner))).run();
 }
 
 export async function sendRadarDigest(db, profile, status, now, mail, fetcher = fetch) {
@@ -51,7 +53,7 @@ export async function sendRadarDigest(db, profile, status, now, mail, fetcher = 
     .bind(profile.account_id, day).first();
   let delivery = await current();
   if (!delivery) {
-    await queueDigest(db, profile, status, now, day, mail.from);
+    await queueDigest(db, profile, status, now, day, mail);
     delivery = await current();
   }
   if (delivery?.state !== 'queued') return 'skipped';
@@ -64,7 +66,7 @@ export async function sendRadarDigest(db, profile, status, now, mail, fetcher = 
     .bind(currentRadarDay(now), now.toISOString(), JSON.stringify(identities)).first();
   delivery = await current();
   if (delivery?.state !== 'queued') return 'skipped';
-  if (delivery.status !== 'active' || delivery.role !== 'member' || !delivery.email_enabled ||
+  if (delivery.status !== 'active' || (delivery.role !== 'member' && !(mail.allowOwner && delivery.role === 'owner')) || !delivery.email_enabled ||
       delivery.current_revision !== delivery.revision || body.to[0] !== delivery.email ||
       active.total !== identities.length || now.getTime() - Date.parse(delivery.created_at) > 12 * hour) {
     await db.prepare(`UPDATE praxis_radar_deliveries SET state='abandoned',payload=NULL,finished_at=?
@@ -94,7 +96,8 @@ export async function deliverRadar(db, status, now, mail, fetcher) {
   if (!mail.key || !mail.from) return;
   const {results} = await db.prepare(`SELECT p.account_id,p.settings,p.revision,a.email FROM praxis_radar_profiles p
     JOIN praxis_accounts a ON a.id=p.account_id
-    WHERE p.email_enabled=1 AND a.role='member' AND a.status='active' ORDER BY p.account_id`).all();
+    WHERE p.email_enabled=1 AND (a.role='member' OR (? AND a.role='owner')) AND a.status='active' ORDER BY p.account_id`)
+    .bind(Number(Boolean(mail.allowOwner))).all();
   for (const row of results) {
     try {
       await sendRadarDigest(db, { ...JSON.parse(row.settings), ...row }, status, now, mail, fetcher);

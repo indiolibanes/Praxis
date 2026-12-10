@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import { zipSync } from 'fflate';
 import { inviteAccount, resolveAccount, setAccountStatus } from '../src/accounts.mjs';
-import { radarMatches, radarStatus, scanRadarSource } from '../src/radar-catalog.mjs';
+import { radarMatches, radarStatus, regionalRadarStatus, scanRadarSource } from '../src/radar-catalog.mjs';
+import { saveResume } from '../src/resume.mjs';
 import { sendRadarDigest } from '../src/radar-mail.mjs';
 import { currentRadarDay, localSchedule, pilotProfile, readRadarProfile, saveRadarProfile } from '../src/radar-profile.mjs';
 import { collectRadarSource, radarSources } from '../src/radar-sources.mjs';
 import { radarApi } from '../web/praxis/radar-api.mjs';
 import { runPersonalRadar } from '../web/radar/worker.mjs';
-import { d1 } from './sqlite-d1.mjs';
+import { d1, migrations } from './sqlite-d1.mjs';
 
 const now = new Date('2026-12-10T12:15:00Z');
 const tomorrow = new Date('2026-12-11T12:15:00Z');
@@ -77,7 +79,7 @@ test('reconciliation removes confirmed closure, expiration and authoritative abs
 test('expired, unsupported location, ambiguous employment and missing data are handled without fabricated metadata', async () => {
   const data = await collectRadarSource(partner, now, feed([
     posting('alternate', {uf:'SP', city:'São Paulo', contract:'Full time', compensation:null, published_at:'2026-02-31'}),
-    posting('unresolved', {uf:'MT'}), posting('expired',{ends_at:'2026-12-09'}),
+    posting('unresolved', {uf:'XX'}), posting('expired',{ends_at:'2026-12-09'}),
     posting('uncertain', {status:'unknown'}),
   ]));
   assert.deepEqual(data.items.slice(1), [
@@ -124,12 +126,15 @@ test('career boards infer neither CLT from full-time nor a UF from an unqualifie
     return Response.json([
       {id:'one', text:'Eletricista', hostedUrl:'https://jobs.lever.co/example/one', categories:{location:'Campinas, SP',commitment:'Full-time'}},
       {id:'two', text:'Eletricista', hostedUrl:'https://jobs.lever.co/example/two', categories:{location:'Campinas'}},
+      {id:'three', text:'Analista', hostedUrl:'https://jobs.lever.co/example/three', categories:{location:'Porto Alegre, Rio Grande do Sul, Brasil'}},
     ]);
   });
   assert.equal(result.items[0].uf,'SP');
   assert.equal(result.items[0].city,'Campinas');
   assert.equal(result.items[0].contract,null);
   assert.equal(result.items[1].unknown,true);
+  assert.equal(result.items[2].uf,'RS');
+  assert.equal(result.items[2].city,'Porto Alegre');
 });
 
 test('a stale collector cannot overwrite a replacement run after losing its lease', async () => {
@@ -244,6 +249,63 @@ test('resume upload, private download, replacement and deletion are scoped to th
   assert.equal((await radarApi(request('PUT','%PDF-1.7\n', 'resume.pdf', 'application/pdf'),env,identity,'resume')).status,200);
   assert.equal((await radarApi(request('DELETE'),env,identity,'resume')).status,200);
   assert.equal((await radarApi(request(),env,identity,'resume')).status,404);
+});
+
+test('new jurisdictions are scanned in bounded batches and visible only as regional coverage', async () => {
+  const db = d1();
+  const {id} = await member(db, 'national@example.test');
+  const regions = ['AC','AM','BA','DF','MG','PE','RS'];
+  await saveRadarProfile(db, id, { ...pilotProfile, states:regions, revision:0 }, now);
+  const env = {PRAXIS_DB:db, PRAXIS_PERSONAL_RADAR:'true'};
+  const calls = [];
+  const fetcher = async url => {
+    calls.push(new URL(url).searchParams.get('uf'));
+    return new Response(null, {status:204});
+  };
+  await runPersonalRadar(env, now, fetcher);
+  assert.equal(calls.length, 7);
+  let status = regionalRadarStatus((await radarStatus(db,now)).sources, now, regions);
+  assert.equal(status.counts.pending, 2);
+  assert.equal(status.counts.complete, 5);
+  assert.equal(status.sources.some(item => item.id === 'pncp-sp'), false);
+  const later = new Date(now.getTime() + 3_600_000);
+  await runPersonalRadar(env, later, fetcher);
+  status = regionalRadarStatus((await radarStatus(db,later)).sources, later, regions);
+  assert.equal(status.counts.complete, 7);
+  assert.deepEqual([...new Set(calls)].sort(), [...regions,'MS','SP'].sort());
+  const outside = {...posting('southern', {uf:'RS', city:'Porto Alegre'}), title:'Eletricista'};
+  await scanRadarSource(db, partner, later, feed([outside], later));
+  assert.equal((await radarMatches(db, {...pilotProfile,states:['RS']}, later))[0].uf, 'RS');
+});
+
+test('national migration preserves an existing catalog and its relationships', async () => {
+  const db = d1(migrations.slice(0, -1));
+  await scanRadarSource(db, partner, now, feed([posting('existing')]));
+  db.sql.exec(readFileSync(new URL('../migrations/0009_radar_regions.sql', import.meta.url), 'utf8'));
+  assert.equal((await radarMatches(db, pilotProfile, now))[0].external_id,'existing');
+  assert.deepEqual(db.sql.prepare('PRAGMA foreign_key_check').all(), []);
+  assert.equal(db.sql.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name LIKE 'praxis_radar_postings_%'").get().n,3);
+});
+
+test('owner radar is explicitly enabled and imports only eligible résumé fields', async () => {
+  const db = d1();
+  await resolveAccount(db, owner, owner);
+  await saveResume(db,'acct_owner',{revision:0,resume:{
+    target_roles:['Farmacêutico'], summary:'Private personal narrative',
+    preferences:{states:['BA'], cities:['Salvador']},
+  }});
+  const identity = {role:'owner', account:'acct_owner'};
+  const env = {PRAXIS_DB:db, PRAXIS_PERSONAL_RADAR:'true', PRAXIS_RADAR_RESUMES:{head:async () => null}};
+  const get = new Request('https://praxis.example.test/');
+  assert.equal((await radarApi(get,env,identity,'profile',now)).status,404);
+  env.PRAXIS_RADAR_OWNER_ENABLED = 'true';
+  const result = await (await radarApi(get,env,identity,'profile',now)).json();
+  assert.deepEqual(result.resumeDefaults,{roles:['Farmacêutico'], skills:[], states:['BA'], cities:['Salvador']});
+  assert.equal(result.profile.email,false);
+  assert.equal(JSON.stringify(result).includes('Private personal narrative'),false);
+  const put = new Request(get,{method:'PUT',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({...pilotProfile, revision:0, states:['BA']})});
+  assert.equal((await radarApi(put,env,identity,'profile',now)).status,200);
 });
 
 test('Gupy selects external published jobs, preserves application deadlines and excludes talent pools', async () => {

@@ -1,12 +1,13 @@
 import { getVaultSession } from './session.js';
 import { messages, requestPraxis } from './http.js';
+import { stateNames } from '../../src/brazilian-states.mjs';
 
 const root = document.querySelector('[data-praxis-results]');
 const status = document.querySelector('[data-praxis-message]');
 const api = '/api/praxis-radar/v1/';
 const types = {clt:'CLT', pj:'PJ', gig:'Bicos e serviços avulsos'};
 const unavailable = 'O Radar Pessoal está indisponível no momento.';
-const sourceStates = {complete:'Conferida', partial:'Consulta parcial', failed:'Falha de consulta', running:'Conferindo'};
+const sourceStates = {complete:'Conferida', partial:'Consulta parcial', failed:'Falha de consulta', running:'Conferindo', pending:'Aguardando primeira consulta'};
 
 function add(parent, tag, text) {
   const node = document.createElement(tag);
@@ -40,7 +41,10 @@ function choose(parent, title, options, values) {
     wrapper.append(' ' + label);
     return control;
   });
-  return () => controls.filter(control => control.checked).map(control => control.value);
+  return {
+    get:() => controls.filter(control => control.checked).map(control => control.value),
+    set:values => { for (const control of controls) control.checked = values.includes(control.value); },
+  };
 }
 
 function action(parent, label, run) {
@@ -78,15 +82,17 @@ function renderJobs(parent, data) {
   if (total > items.length) add(parent, 'p', 'Mostrando as primeiras ' + items.length + '. Ajuste os filtros para restringir a busca.');
   const details = add(parent, 'details');
   add(details, 'summary', 'Fontes e última consulta');
+  add(details, 'p', 'O PNCP reúne contratações de serviços elétricos. Vagas de emprego dependem das páginas de carreira e dos parceiros configurados.');
   const sourceList = add(details, 'ul');
   for (const source of sources) {
-    add(sourceList, 'li', source.label + ' · ' + sourceStates[source.state] + ' · ' + formatDate(source.checked_at,profile.timezone));
+    add(sourceList, 'li', [source.label, sourceStates[source.state],
+      source.checked_at && formatDate(source.checked_at,profile.timezone)].filter(Boolean).join(' · '));
   }
   if (!careersConfigured) add(sourceList, 'li', 'Páginas de carreira · Coleta aguardando configuração');
   for (const name of marketplacePending) add(sourceList, 'li', name + ' · Integração pendente');
-  anchor(details, 'Buscar no Indeed', 'https://br.indeed.com/jobs?q=eletricista+eletrot%C3%A9cnica');
+  anchor(details, 'Buscar no Indeed', 'https://br.indeed.com/');
   details.append(' · ');
-  anchor(details, 'Buscar no InfoJobs', 'https://www.infojobs.com.br/vagas-de-emprego-eletricista.aspx');
+  anchor(details, 'Buscar no InfoJobs', 'https://www.infojobs.com.br/');
   details.append(' · ');
   anchor(details, 'Abrir Contrata+Brasil', 'https://contratamaisbrasil.sistema.gov.br/oportunidades/');
   for (const item of items) {
@@ -122,10 +128,21 @@ function render(data, email) {
   const form = add(root, 'form');
   add(form, 'h3', 'Minha busca');
   const roles = input(form, 'Cargos, separados por vírgula', profile.roles.join(', '), {required:true,maxLength:810});
-  const states = choose(form, 'Onde buscar', {MS:'Mato Grosso do Sul', SP:'São Paulo'}, profile.states);
+  const states = choose(form, 'Onde buscar', Object.fromEntries(Object.entries(stateNames).map(([uf, name]) =>
+    [uf, uf + ' · ' + name])), profile.states);
   const cities = input(form, 'Cidades, se quiser limitar a busca', profile.cities.join(', '), {maxLength:1620});
   const contracts = choose(form, 'Tipo de trabalho', types, profile.contracts);
   const skills = input(form, 'Competências para priorizar, separadas por vírgula', profile.skills.join(', '), {maxLength:1620});
+  const defaults = data.resumeDefaults;
+  if (defaults && Object.values(defaults).some(values => values.length)) {
+    action(form, 'Usar dados do currículo', () => {
+      if (defaults.roles.length) roles.value = defaults.roles.join(', ');
+      if (defaults.states.length) states.set(defaults.states);
+      if (defaults.states.length || defaults.cities.length) cities.value = defaults.cities.join(', ');
+      if (defaults.skills.length) skills.value = defaults.skills.join(', ');
+      feedback.textContent = 'Dados do currículo preenchidos. Confira os filtros e salve a busca.';
+    });
+  }
   const notify = input(form, 'Receber resumo diário em ' + email, '', {type:'checkbox', checked:profile.email});
   const hour = input(form, 'Hora do resumo', profile.hour, {type:'number', min:7, max:22, required:true});
   const timezoneLabel = add(form, 'label', 'Fuso horário');
@@ -133,6 +150,9 @@ function render(data, email) {
   const timezone = add(timezoneLabel, 'select');
   add(timezone, 'option', 'Mato Grosso do Sul').value = 'America/Campo_Grande';
   add(timezone, 'option', 'São Paulo').value = 'America/Sao_Paulo';
+  add(timezone, 'option', 'Manaus').value = 'America/Manaus';
+  add(timezone, 'option', 'Rio Branco').value = 'America/Rio_Branco';
+  add(timezone, 'option', 'Fernando de Noronha').value = 'America/Noronha';
   timezone.value = profile.timezone;
   const save = action(form, 'Salvar busca e alertas');
   save.type = 'submit';
@@ -191,13 +211,13 @@ function render(data, email) {
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    if (!split(roles.value).length || !states().length || !contracts().length) {
+    if (!split(roles.value).length || !states.get().length || !contracts.get().length) {
       feedback.textContent = 'Informe um cargo, um estado e um tipo de trabalho.';
       return;
     }
     save.disabled = true;
     try {
-      const values = {roles:split(roles.value), states:states(), cities:split(cities.value), contracts:contracts(),
+      const values = {roles:split(roles.value), states:states.get(), cities:split(cities.value), contracts:contracts.get(),
         skills:split(skills.value), email:notify.checked, hour:Number(hour.value), timezone:timezone.value, revision:profile.revision};
       ({profile} = await requestPraxis(api + 'profile', {method:'PUT', body:JSON.stringify(values),
         headers:{'Content-Type':'application/json'}}));
@@ -212,7 +232,7 @@ function render(data, email) {
 try {
   const session = await getVaultSession();
   if (!session.personalRadar) {
-    status.textContent = 'O Radar Pessoal está disponível para contas convidadas no piloto.';
+    status.textContent = 'O Radar Pessoal ainda não está habilitado para sua conta.';
     anchor(root, 'Voltar para a Praxis', '/');
   } else {
     document.title = 'Radar Pessoal · Praxis';

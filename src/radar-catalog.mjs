@@ -1,5 +1,5 @@
 import { collectRadarSource, marketplaceNames } from './radar-sources.mjs';
-import { currentRadarDay, radarDay, rankRadarPostings } from './radar-profile.mjs';
+import { currentRadarDay, radarDay, rankRadarPostings, states, pilotStates } from './radar-profile.mjs';
 
 const day = 86_400_000;
 const columns = [
@@ -72,6 +72,16 @@ export async function purgeExpiredRadar(db, now) {
 
 export async function radarStatus(db, now) {
   const {results} = await db.prepare(`SELECT id,label,kind,state,scan_day,checked_at FROM praxis_radar_sources ORDER BY label`).all();
+  return regionalRadarStatus(results, now);
+}
+
+export function regionalRadarStatus(results, now, regions) {
+  if (regions) {
+    const requested = new Set(regions.map(uf => 'pncp-' + uf.toLowerCase()));
+    results = results.filter(source => source.kind !== 'pncp' || requested.has(source.id));
+    for (const source of results) requested.delete(source.id);
+    for (const id of requested) results.push({ id, label:'PNCP · ' + id.slice(-2).toUpperCase(), kind:'pncp', state:'pending' });
+  }
   const today = currentRadarDay(now);
   const counts = {complete:0, partial:0, failed:0, pending:0};
   for (const row of results) counts[row.scan_day !== today || row.state === 'running' ? 'pending' : row.state]++;
@@ -79,6 +89,14 @@ export async function radarStatus(db, now) {
     counts, sources:results, careersConfigured:results.some(row => row.kind !== 'pncp'),
     marketplacePending:marketplaceNames.filter(name => !results.some(row => row.label.toLowerCase() === name.toLowerCase())),
   };
+}
+
+export async function requestedRadarStates(db, allowOwner) {
+  const {results} = await db.prepare(`SELECT DISTINCT region.value AS uf
+    FROM praxis_radar_profiles p JOIN praxis_accounts a ON a.id=p.account_id
+    JOIN json_each(p.settings, '$.states') region
+    WHERE a.status='active' AND (a.role='member' OR (? AND a.role='owner'))`).bind(Number(allowOwner)).all();
+  return [...new Set([...pilotStates, ...results.map(row => row.uf).filter(uf => states.includes(uf))])];
 }
 
 export async function radarMatches(db, profile, now, account) {

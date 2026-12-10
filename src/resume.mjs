@@ -2,6 +2,7 @@
 // address, photo) stay in the personal profile; this record holds the career
 // history and the job-search preferences the radar and the matcher read.
 import { requireAccount } from './applications.mjs';
+import { brazilianStates } from './brazilian-states.mjs';
 import { experienceMonths } from '../web/share/src/scripts/praxis-resume-assist.js';
 
 export { experienceMonths };
@@ -14,8 +15,7 @@ export const experienceKinds = ['employment', 'freelance', 'internship', 'volunt
 export const educationLevels = ['fundamental', 'medio', 'tecnico', 'graduacao', 'pos', 'mestrado', 'doutorado', 'outro'];
 export const educationStatus = ['completed', 'in_progress', 'paused'];
 export const languageLevels = ['basic', 'intermediate', 'advanced', 'fluent', 'native'];
-export const brazilianStates = ['AC','AL','AM','AP','BA','CE','DF','ES','GO','MA','MG','MS','MT','PA','PB','PE','PI','PR',
-  'RJ','RN','RO','RR','RS','SC','SE','SP','TO'];
+export { brazilianStates };
 
 const limits = { experiences:30, education:15, courses:40, skills:50, languages:15, target_roles:10, item_skills:15, cities:20 };
 const topLevel = ['headline', 'summary', 'target_roles', 'experiences', 'education', 'courses', 'skills', 'languages', 'preferences'];
