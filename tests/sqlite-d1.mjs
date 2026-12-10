@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 
-export const migrations = ['0001_initial.sql', '0002_rate_limits.sql', '0003_opportunities.sql', '0004_application_lifecycle.sql', '0005_accounts.sql', '0006_personal_radar.sql'];
+export const migrations = ['0001_initial.sql', '0002_rate_limits.sql', '0003_opportunities.sql', '0004_application_lifecycle.sql', '0005_accounts.sql', '0006_personal_radar.sql', '0007_personal_profiles.sql'];
 
 export function d1() {
   const sql = new DatabaseSync(':memory:');

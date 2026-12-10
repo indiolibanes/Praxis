@@ -5,6 +5,7 @@ import {createQuestion,listQuestions,saveAnswer,answerHistory,confirmSubmittedAn
 import { runApplicationTool } from '../../../../../../mcp/application-tools.mjs';
 import { getAccount, inviteAccount, listAccounts, setAccountStatus } from '../../../../../../src/accounts.mjs';
 import { suggestDraft } from '../../../../../../src/draft-suggestions.mjs';
+import { getPersonalProfile, getProfilePhoto, savePersonalProfile, saveProfilePhoto } from '../../../../../../src/personal-profile.mjs';
 
 const headers={'Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow','Referrer-Policy':'no-referrer'};
 const json=(data,status=200)=>Response.json(data,{status,headers});
@@ -26,6 +27,16 @@ export async function onRequest({request,env,params,data}, { standalone = false 
   const writer=owner || data.share?.role==='member';
   if(!account)return json({error:'account_required'},403);
   try {
+    if (standalone && parts.length === 2 && parts[0] === 'me' && ['profile', 'photo'].includes(parts[1])) {
+      if (!writer) return json({error:'account_required'},403);
+      const secret = env.PRAXIS_PROFILE_PRIVATE_KEY;
+      const photo = parts[1] === 'photo';
+      if (method === 'GET') return json(await (photo ? getProfilePhoto(db, account) : getPersonalProfile(db, account, secret)));
+      if (method !== 'PUT') return json({error:'method_not_allowed'},405);
+      const input = await body(request);
+      const result = await (photo ? saveProfilePhoto(db, account, input) : savePersonalProfile(db, account, input, secret));
+      return json(result, { profile_conflict:409, private_fields_unavailable:503, account_required:403 }[result.error] ?? 200);
+    }
     if (standalone && parts.length === 1 && parts[0] === 'draft-suggestion') {
       const enabled = writer && env.PRAXIS_APPLICATIONS_OWNER_WRITE === 'true';
       const ai = env.PRAXIS_DRAFT_AI_ENABLED === 'true' ? env.PRAXIS_DRAFT_AI : undefined;
