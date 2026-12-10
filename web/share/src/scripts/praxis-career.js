@@ -4,6 +4,7 @@ import { getVaultSession } from './vault-collections.js';
 import { countUp, enter, settle } from './praxis-motion.js';
 import { facts, money, row } from './praxis-format.js';
 import { feed as opportunityFeed, integration as feedIntegration } from './praxis-opportunities.js';
+import { handoff } from './praxis-handoff.js';
 
 const results = document.querySelector('[data-praxis-results]');
 const message = document.querySelector('[data-praxis-message]');
@@ -285,6 +286,7 @@ function overview(items) {
   const more = add(results, 'div', null, 'praxis-actions');
   link(more, 'Ver todas as candidaturas', '?view=applications').className = 'praxis-button praxis-button--primary';
   link(more, 'Histórico de candidaturas', '?view=history').className = 'praxis-button';
+  link(more, 'Abrir com o Gemini', '?view=handoff').className = 'praxis-button';
 }
 
 async function knowledge() {
@@ -334,6 +336,22 @@ async function history() {
     link(row, label(item), '?view=applications&app=' + encodeURIComponent(item.id));
   }
 }
+function roadmap() {
+  add(results, 'h3', 'O que vem por aí', 'praxis-subheading');
+  const list = add(results, 'ul', null, 'praxis-roadmap');
+  for (const [title, text] of [
+    ['Abrir com o Gemini', 'Disponível: pacote único com arquivos e pedido, sem segredos.'],
+    ['Correio', 'Leitura do histórico completo, respostas ligadas às candidaturas e rascunhos.'],
+    ['Perfil e currículos', 'Um perfil-mestre que gera currículos e cartas por trilha, em português, inglês e italiano.'],
+    ['Radar de vagas', 'Vagas criativas de software, design, animação, QA, escrita e roteiro, com nota de aderência.'],
+    ['Burocracia', 'Documentos, prazos, conversões de arquivo e cadastros preenchidos.'],
+    ['Recreio', 'Conquistas, pequenas animações e microjogos para desestressar, com modo sério para desligar.'],
+  ]) {
+    const item = add(list, 'li');
+    add(item, 'strong', title);
+    item.append(text);
+  }
+}
 async function load() {
   enter(results);
   for (const element of document.querySelectorAll('[data-praxis-nav] a')) {
@@ -356,11 +374,20 @@ async function load() {
   if (view === 'opportunities') return opportunityFeed(results,message);
   if (view === 'knowledge') return knowledge();
   if (view === 'history') return history();
+  if (view === 'handoff') return handoff(results);
+  if (view === 'mail') {
+    add(results, 'h2', 'Correio', 'praxis-heading');
+    add(results, 'p', 'A Praxis vai ler as caixas de e-mail profissionais, ligar respostas de recrutadores às candidaturas e preparar rascunhos de resposta e de follow-up.');
+    add(results, 'p', 'Nada será enviado sem a sua aprovação. A leitura ainda está em preparação.', 'control-hint');
+    roadmap();
+    return;
+  }
   if (view === 'documents') {
     add(results, 'h2', 'Documentos', 'praxis-heading');
-    add(results, 'p', 'Espaço previsto para currículos, cartas e materiais associados às candidaturas.');
+    add(results, 'p', 'Espaço previsto para currículos por trilha, cartas, certidões e prazos de renovação, com lembretes antes de vencer.');
     add(results, 'p', 'O envio e a consulta de arquivos ainda estão em preparação.', 'control-hint');
     link(add(results, 'div', null, 'praxis-actions'), 'Abrir candidaturas', '?view=applications').className = 'praxis-button';
+    roadmap();
     return;
   }
   if (view === 'integrations') {

@@ -18,7 +18,8 @@ Praxis is moving out of the Horologiarius Share workspace into this repository.
 | Career core (applications, opportunities, answers, knowledge) | `share.horologiarius.com/career/` | In production behind Cloudflare Access |
 | Remote MCP server | `praxis-mcp.horologiarius.com` | In production, OAuth with separate read/write scopes |
 | Interface | Mirrored inside Share ([`web/share/`](web/share/README.md)) | Final design; moves to `praxis.indiolibanes.dev` later |
-| Open with Gemini, mail, paperwork, playground | — | Planned, see [roadmap](docs/roadmap.md) |
+| Open with Gemini | Share, `/career/?view=handoff` | Packs files and a request in the browser; nothing is uploaded |
+| Mail, paperwork, playground | — | Planned, see [roadmap](docs/roadmap.md) |
 
 Until the move to `praxis.indiolibanes.dev`, the Share deployment is the running
 copy and this repository is the canonical public source. Changes land here first
