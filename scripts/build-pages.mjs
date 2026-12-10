@@ -34,6 +34,10 @@ await Promise.all([
   }),
   copyFile(resolve(root, 'node_modules/pdfjs-dist/build/pdf.worker.min.mjs'), resolve(output, 'assets/radar-pdf.mjs')),
   copyFile(resolve(site, 'radar.webmanifest'), resolve(output, 'assets/radar.webmanifest')),
+  ...[192, 512].map(size => {
+    const name = 'praxis-' + size + '.png';
+    return copyFile(resolve(site, 'icons', name), resolve(output, 'assets', name));
+  }),
   copyFile(resolve(site, 'standalone.js'), resolve(output, 'assets/standalone.js')),
   copyFile(resolve(site, 'index.html'), resolve(output, 'index.html')),
   copyFile(resolve(site, '404.html'), resolve(output, '404.html')),
