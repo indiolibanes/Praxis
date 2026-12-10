@@ -55,3 +55,24 @@ test('every tool is described, and none of the new ones accepts an account argum
     assert.equal(Object.hasOwn(tool.inputSchema.properties, 'account_id'), false, tool.name);
   }
 });
+
+test('the search profile is per account and carries no personal identifiers', async () => {
+  const { savePersonalProfile } = await import('../src/personal-profile.mjs');
+  const { saveResume } = await import('../src/resume.mjs');
+  const db = d1();
+  await resolveAccount(db, 'owner@example.test', 'owner@example.test');
+  const { account: friend } = await inviteAccount(db, OWNER, { email: 'friend@example.test' });
+  await resolveAccount(db, 'friend@example.test', 'owner@example.test');
+  assert.equal((await run(db, OWNER, 'get_search_profile', {})).empty, true);
+  await savePersonalProfile(db, OWNER, { revision: 0, details: { name: 'Pessoa Exemplo', contact_email: 'contact@example.test', phone: '+55 67 90000-0000', profession: 'Documentação', city: 'Campo Grande', region: 'MS' } });
+  await saveResume(db, OWNER, { revision: 0, resume: { target_roles: ['Redator técnico'], skills: [{ name: 'Markdown', level: 4 }],
+    preferences: { work_modes: ['remote'], states: ['MS'] } } });
+  const brief = await run(db, OWNER, 'get_search_profile', {});
+  assert.equal(brief.empty, false);
+  assert.deepEqual(brief.profile.target_roles, ['Redator técnico']);
+  assert.deepEqual(brief.profile.preferences.work_modes, ['remote']);
+  assert.equal(brief.profile.home_region, 'Campo Grande, MS');
+  assert.doesNotMatch(JSON.stringify(brief), /Pessoa Exemplo|contact@example|90000/);
+  assert.equal((await run(db, friend.id, 'get_search_profile', {})).empty, true);
+  await assert.rejects(run(db, OWNER, 'get_search_profile', { account: friend.id }), /Invalid arguments/);
+});
