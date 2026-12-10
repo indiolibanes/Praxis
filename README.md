@@ -1,86 +1,188 @@
-# Praxis
+<p align="center">
+  <img src="docs/assets/praxis-banner.svg" alt="Praxis. Open-source professional automation. The tedious part is on me. The decisions stay yours." width="100%">
+</p>
+
+<p align="center">
+  <b><a href="#the-idea">The idea</a></b> &nbsp;·&nbsp;
+  <b><a href="#whats-inside">What’s inside</a></b> &nbsp;·&nbsp;
+  <b><a href="#open-with-gemini">Open with Gemini</a></b> &nbsp;·&nbsp;
+  <b><a href="#how-it-fits-together">Architecture</a></b> &nbsp;·&nbsp;
+  <b><a href="#principles">Principles</a></b> &nbsp;·&nbsp;
+  <b><a href="#try-it">Try it</a></b> &nbsp;·&nbsp;
+  <b><a href="docs/roadmap.md">Roadmap</a></b>
+</p>
+
+<p align="center">
+  <sub>GNU AGPL-3.0 &nbsp;·&nbsp; Node.js 22+ &nbsp;·&nbsp; Cloudflare Pages, Workers &amp; D1 &nbsp;·&nbsp; interface in Português (Brasil), English and Italiano</sub>
+</p>
+
+<br>
 
 > *A creative, clever lazy person is far more dangerous than an average hard worker.*
+>
+> — the project’s motto &nbsp;·&nbsp; <sub>*Um preguiçoso criativo e com QI é muito mais perigoso do que um esforçado na média.*</sub>
 
-Praxis takes over the tedious, draining work of everyday life — job applications,
-forms, paperwork, file conversions, professional email — and leaves only the
-decisions to you.
+<br>
 
-It is open source under the [GNU AGPL v3](LICENSE). Code is public; personal data
-never enters this repository.
+## The idea
 
-## Status
+**praxis** *(n.)* — from Greek πρᾶξις, “action, practice”. The step where an idea stops being an idea and gets done.
 
-Praxis is moving out of the Horologiarius Share workspace into this repository.
+Most of a working life is not the work. It is the application form that asks for your
+résumé *and* the same résumé typed into fourteen boxes, the inbox nobody has triaged in
+a month, the document that must be converted, renamed and re-sent, the deadline you
+only remember because of a calendar. None of it is hard. All of it is draining.
 
-| Part | Where it runs today | State |
-| --- | --- | --- |
-| Career core (applications, opportunities, answers, knowledge) | `share.horologiarius.com/career/` | In production behind Cloudflare Access |
-| Remote MCP server | `praxis-mcp.horologiarius.com` | In production, OAuth with separate read/write scopes |
-| Interface | Mirrored inside Share ([`web/share/`](web/share/README.md)) | Final design; moves to `praxis.indiolibanes.dev` later |
-| Open with Gemini | Share, `/career/?view=handoff` | Packs files and a request in the browser; nothing is uploaded |
-| Mail, paperwork, playground | — | Planned, see [roadmap](docs/roadmap.md) |
+**Praxis takes the tedious part and leaves you the decisions.** It prepares, drafts,
+sorts and remembers. It never submits, sends or confirms anything on your behalf:
+the last click is always a person’s.
 
-Until the move to `praxis.indiolibanes.dev`, the Share deployment is the running
-copy and this repository is the canonical public source. Changes land here first
-and are mirrored into Share.
+<br>
 
-## What Praxis does
+## What’s inside
 
-- **Open with Gemini** — turns a file, a repository, a pull request or a plain
-  request into one package that Gemini (or Claude, or ChatGPT) reads without
-  friction. Secrets are stripped before anything leaves the device.
-- **Applications** — one record per application, with an immutable copy of what
-  was actually submitted, an event history and Markdown export.
-- **Opportunities** — a curated feed of openings; the final "submit" on a
-  third-party site is always one tap by the person, never automatic.
-- **Answers and knowledge** — versioned answers to recurring application
-  questions, searchable and reusable.
-- **MCP** — the same operations exposed to AI clients through a hardened remote
-  MCP server, with per-tool scopes.
+<sub>● built &nbsp;&nbsp; ○ planned</sub>
 
-Planned: professional mail triage over IMAP, paperwork and deadline tracking,
-file conversion recipes, an AI quota lab, and a small playground with
-lightweight gamification that a "serious mode" switch turns off.
+| | Module | What it does |
+| :-: | :-- | :-- |
+| ● | **Open with Gemini** | Turns files, a folder or a plain request into one clean package for Gemini, Claude or ChatGPT. Secrets are stripped on your device first. |
+| ● | **Applications** | One record per application, an immutable copy of what was really submitted, a full event history, Markdown export. |
+| ● | **Opportunities** | A curated feed of openings with relevance, platform tabs, filters and a one-tap decision. A missing listing is never assumed closed. |
+| ● | **Answers & knowledge** | Versioned answers to the questions every form asks, searchable and reusable. |
+| ● | **MCP server** | The same operations for AI clients, through a hardened remote server with separate read and write scopes. |
+| ○ | **Mail** | Professional mail over IMAP, full history: classify, link replies to applications, draft answers. Nothing leaves without approval. |
+| ○ | **Profile master** | One canonical profile that produces tailored CVs in pt-BR, English and Italian. It never invents experience. |
+| ○ | **Job radar** | Public job feeds scored for engineering, design, animation, QA, writing, screenwriting and other creative roles. |
+| ○ | **Assisted apply** | Builds the package and fills the form, then stops at the submit button. |
+| ○ | **Paperwork** | A document vault, renewal reminders, deadline tracking, conversion and automation recipes. |
+| ○ | **Limits lab** | Records each hand-off to compare, with real numbers, what each AI provider lets you do. |
+| ○ | **Recreio** | A small playground: XP without punishment, short mini-games, guided breaks. A **Serious mode** switch removes all of it. |
 
-## Repository layout
+The order, and the reasoning behind it, lives in the [roadmap](docs/roadmap.md): one phase per branch,
+one reviewed pull request per phase.
 
+<br>
+
+## Open with Gemini
+
+The anchor feature: **one tap from “I need a second pair of eyes” to a conversation that already has everything it needs.**
+
+```text
+ request ──┐
+ files   ──┼──▶  strip secrets  ──▶  one Markdown package  ──▶  copy + open
+ folder  ──┘     (on your device)     (size and tokens shown)     Gemini · Claude · ChatGPT
 ```
-src/            core services (D1 access, validation, lifecycle, gates)
-migrations/     D1 schema migrations
-mcp/            MCP tools, stdio entry point and the remote Worker (mcp/remote)
-web/share/      interface and Pages Functions mirrored from the Share workspace
-tests/          unit tests against synthetic data and an in-memory SQLite adapter
-docs/           architecture decisions, lifecycle, roadmap
-scripts/        maintenance scripts (Gemini PR review)
+
+- **Nothing is uploaded and no provider API is called.** Everything happens in the browser; the result goes to your clipboard and a new tab opens on the assistant you already use.
+- **Credential files never enter the package**, whatever their content: `.env*`, `.dev.vars`, private keys, `.npmrc`, `credentials*.json` and friends. Binary files are skipped, and the package says what was left out and why.
+- **Secret-shaped strings are redacted** in everything that does go in: API keys, access tokens, JWTs, `password=…` lines.
+- **Honest sizes.** Each file is capped at 2 MB; the package shows an estimated token count and warns when it is too large for a single conversation.
+- **Request templates** for the common asks: review, explain, debug, translate, summarize, generate tests, or free text. They are written in Portuguese today.
+
+A package is plain Markdown you can read before you send it:
+
+````markdown
+# Pedido
+
+Revise o material abaixo. Aponte problemas concretos com arquivo, trecho e gravidade…
+
+# Arquivos (2)
+
+- `src/session.mjs`
+- `notes/bug.md`
+
+## src/session.mjs
+
+```mjs
+const token = "[REDACTED]";
+…
+```
+````
+
+<br>
+
+## How it fits together
+
+```text
+ you ───────▶ interface ───▶ Pages Functions ──┐
+                              (identity gate)   │
+                                                ▼
+                                                D1 · its own database, never shared
+                                                ▲
+ AI client ─▶ MCP Worker ───▶ machine API ──────┘
+              (OAuth, scoped)  (service token)
 ```
 
-## Running the tests
+- **`src/`** holds the core: applications, opportunities, knowledge, validation and the gates that decide who may do what. It has no framework and no network code, so it is tested against an in-memory SQLite adapter.
+- **`mcp/`** exposes that core as MCP tools, over stdio or as a remote Worker with OAuth and per-tool scopes.
+- **`web/share/`** is the interface and its API routes, currently mirrored from the private workspace where Praxis runs today. It moves to a home of its own later.
 
-Requires Node.js 22 or later.
+<br>
+
+## Principles
+
+1. **The person decides.** Praxis prepares, fills in and drafts. Submitting, sending and merging are explicit human actions, every time.
+2. **Fail closed.** Missing configuration, preview hosts and unknown identities are refused, not tolerated.
+3. **Data stays separate.** Every deployment has its own database and its own access policy. Praxis shares no storage, login or code with any other project.
+4. **Synthetic data only.** The repository contains no personal data, no real identifiers and no secrets. Tests use invented records.
+5. **Calm by default.** Motion respects `prefers-reduced-motion`, and Serious mode removes the playful layer entirely.
+6. **Say what was not verified.** Every change states what could not be checked: visual QA, a real Cloudflare account, a real phone.
+
+<br>
+
+## Try it
+
+You need Node.js 22 or newer. No Cloudflare account and no credentials are required to run the tests.
 
 ```sh
+git clone https://github.com/indiolibanes/Praxis.git
+cd Praxis
 npm install
 npm test
 ```
 
-`npm test` runs the core and MCP tests. The remote Worker has its own
-dependencies: `cd mcp/remote && npm ci && node --test *.test.mjs`.
+The remote Worker has its own dependencies and test suite:
 
-All tests use synthetic records. No test touches Cloudflare or real data.
+```sh
+cd mcp/remote
+npm ci
+node --test *.test.mjs
+```
 
-## Principles
+To deploy your own copy you will need a Cloudflare account, a D1 database and an Access application. The configuration files ship with `REPLACE_WITH_…` placeholders where your own identifiers go; commit none of them.
 
-- **The person decides.** Praxis prepares, fills in and drafts; it never submits,
-  sends or merges on someone's behalf without an explicit confirmation.
-- **Fail closed.** Missing configuration, preview hosts and unknown identities are
-  rejected, not tolerated.
-- **Data stays separate.** Each deployment uses its own D1 database and Access
-  application. Praxis never reads other projects' storage.
-- **Calm by default.** Motion respects `prefers-reduced-motion`; serious mode
-  removes the playful layer entirely.
+<details>
+<summary><b>Repository map</b></summary>
+
+<br>
+
+```text
+src/          core services: lifecycle, applications, opportunities, knowledge, gates
+migrations/   D1 schema migrations
+mcp/          MCP tools, stdio entry point, and the remote Worker (mcp/remote)
+web/share/    interface and Pages Functions, mirrored from the workspace it runs in
+tests/        unit tests on synthetic records, in-memory SQLite
+docs/         decisions, lifecycle, roadmap, brand assets
+scripts/      maintenance scripts, including the Gemini pull-request reviewer
+```
+
+</details>
+
+<br>
+
+## Roadmap
+
+Ten phases, in order, each one reviewed before the next begins. Next up: the **limits lab**, then **mail**. The full plan, with the reasoning, is in [`docs/roadmap.md`](docs/roadmap.md).
+
+<br>
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
-Forks are welcome under the terms of the AGPL.
+Forks are welcome under the AGPL, and so are issues describing a task you would like Praxis to take off your hands. Read [CONTRIBUTING.md](CONTRIBUTING.md) first; vulnerabilities go through [SECURITY.md](SECURITY.md), not a public issue. Everything on GitHub — code, comments, commits, pull requests, docs — is written in English.
+
+<br>
+
+<p align="center">
+  <sub>Released under the <a href="LICENSE">GNU Affero General Public License v3.0</a>.</sub><br>
+  <sub>Set in <a href="https://brailleinstitute.org/freefont">Atkinson Hyperlegible</a>, designed for legibility. Banner lettering is converted to outlines so it renders the same everywhere.</sub>
+</p>
