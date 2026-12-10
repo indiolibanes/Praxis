@@ -1,4 +1,5 @@
 import { createPraxisTools } from '../tools.mjs';
+import { onlyAvailabilityRejections } from '../../src/posting-availability.mjs';
 
 const prefix='batch:';
 const runPattern=/^[a-zA-Z0-9_-]{16,100}$/;
@@ -45,7 +46,9 @@ export async function consumeInbox(env, makeTools=createPraxisTools) {
         if(known?.status==='running'){await receipt('pending',known);continue;}
         const dry=await tools.call('praxis_upsert_opportunities',args);
         const prediction=dry.structuredContent;
-        if(dry.isError){
+        const canCommitVerified = onlyAvailabilityRejections(prediction) &&
+          prediction.created + prediction.updated > 0;
+        if(dry.isError && !canCommitVerified){
           if(prediction?.partial||prediction?.error==='invalid_arguments'){
             await receipt(prediction?.replayed?'partial':'rejected',prediction);
           }else if(prediction?.error==='invalid_input'){
@@ -53,7 +56,7 @@ export async function consumeInbox(env, makeTools=createPraxisTools) {
           }else await receipt('pending');
           continue;
         }
-        if(prediction?.replayed){await receipt('complete',prediction);continue;}
+        if(prediction?.replayed){await receipt(prediction.rejected ? 'partial' : 'complete',prediction);continue;}
         const live=await tools.call('praxis_upsert_opportunities',{...args,dry_run:false});
         const result=live.structuredContent;
         if(!live.isError)await receipt('complete',result);

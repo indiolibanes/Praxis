@@ -1,5 +1,6 @@
 import { applicationCandidates, applicationSent, jobIdentity, matchingApplications, normalizedPlatform, sameJob } from './job-identity.mjs';
 import { canonicalizeJobUrl } from './validation.mjs';
+import { verifyJobPostings } from './posting-availability.mjs';
 
 export const opportunityStates = ['new','evaluating','favorite','selected','submitted','discarded','closed','archived'];
 const optionalText = ['seniority','work_mode','location','professional_area','employment_type','currency','salary_period','summary','alignment_reason','blockers','external_id'];
@@ -93,7 +94,11 @@ export async function getFeedStatus(db, account) {
 }
 const hashText = async value => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))), byte => byte.toString(16).padStart(2, '0')).join('');
 
-export async function ingestOpportunities(db, account, payload, dryRun = false) {
+export function ingestVerifiedOpportunities(db, account, payload, dryRun = false) {
+  return ingestOpportunities(db, account, payload, dryRun, verifyJobPostings);
+}
+
+export async function ingestOpportunities(db, account, payload, dryRun = false, verifyPostings) {
   requireAccount(account);
   if (!payload || typeof payload !== 'object' || Array.isArray(payload) ||
       Object.keys(payload).some(k => !['schema_version','run_id','items'].includes(k)) || payload.schema_version !== 1 ||
@@ -109,6 +114,17 @@ export async function ingestOpportunities(db, account, payload, dryRun = false) 
   }
   const now = new Date().toISOString();
   const result = {received:payload.items.length, created:0, updated:0, duplicates:0, rejected:0, errors:[], replayed:false, dry_run:dryRun};
+  const parsed = [];
+  for (const [index, input] of payload.items.entries()) {
+    try {
+      parsed.push({index,item:validateOpportunity(input)});
+    } catch (error) {
+      result.rejected++;
+      result.errors.push({index,code:'invalid_record',message:error.message});
+    }
+  }
+  const verified = verifyPostings && await verifyPostings(parsed.map(({item}) => item.source_url));
+  const verifiedAt = new Date().toISOString();
   const valid = [];
   const candidates = await applicationCandidates(db, account);
   const { results: sources } = await db.prepare(`SELECT o.canonical_url AS opportunity_url,
@@ -116,9 +132,18 @@ export async function ingestOpportunities(db, account, payload, dryRun = false) 
     JOIN praxis_opportunities o ON o.id=s.opportunity_id WHERE o.account_id=?`).bind(account).all();
   const seen = new Set();
   const planned = new Set();
-  for (let index = 0; index < payload.items.length; index++) {
+  for (const {index,item} of parsed) {
     try {
-      const item = validateOpportunity(payload.items[index]);
+      if (verified) {
+        const availability = verified.get(item.source_url);
+        if (availability !== 'open') {
+          result.rejected++;
+          result.errors.push({index,code:availability === 'inactive_posting' ? availability : 'unverified_posting'});
+          continue;
+        }
+        item.availability = 'open';
+        item.verified_at = verifiedAt;
+      }
       const identity = jobIdentity(item.canonical_url, item.platform, item.external_id);
       const equivalentSources = sources.filter(source =>
         sameJob(identity, jobIdentity(source.canonical_url, source.platform, source.external_id)) ||

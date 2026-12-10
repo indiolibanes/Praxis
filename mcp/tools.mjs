@@ -25,7 +25,7 @@ const itemProperties = {
 export const toolDefinitions = Object.freeze([
   {
     name:'praxis_upsert_opportunities',
-    description:'Validate or ingest a versioned batch of opportunities. Use dry_run first. This never sends an application to an employer. A repeated run_id with the same payload is idempotent.',
+    description:'Verify or ingest a versioned batch of active opportunities. Use direct job URLs from Gupy, Lever or Greenhouse and run dry_run first. Praxis verifies each source before writing and skips closed or unverified postings. Inspect per-item rejection codes. A repeated run_id with the same payload is idempotent.',
     inputSchema:{type:'object',additionalProperties:false,required:['run_id','items','dry_run'],properties:{
       run_id:{type:'string',pattern:'^[a-zA-Z0-9_-]{16,100}$'},
       dry_run:{type:'boolean',description:'True validates without writing. False records the batch.'},
