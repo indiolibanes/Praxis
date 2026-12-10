@@ -30,6 +30,16 @@ database recovery material. If the secret is absent, the rest of the profile
 works and existing encrypted data is preserved. The contact email stays
 separate from the verified Cloudflare Access identity.
 
+Apply `migrations/0008_resumes.sql` before deploying the résumé (`?view=resume`).
+Each account keeps one structured résumé: experiences, education, courses,
+skills with levels, languages and job-search preferences (work mode, schedule,
+shifts, start date, states and cities). Writes are revision-guarded. The
+suggestions in the editor run in the browser on what the person typed; the
+“Revisar com o Gemini” button copies the résumé without name, contact or
+address and opens Gemini, and sends nothing itself. `GET /api/praxis/v1/me/resume/markdown`
+downloads the saved résumé as Markdown. The routes exist only on the
+standalone site, like the profile.
+
 Draft suggestions use the signed-in person's saved professional profile
 first. The profile stays in Praxis. For people with no usable career
 details, suggestions can reuse introductions and skills from their own

@@ -6,6 +6,7 @@ import { facts, money, row } from './praxis-format.js';
 import { feed as opportunityFeed, integration as feedIntegration } from './praxis-opportunities.js';
 import { handoff } from './praxis-handoff.js';
 import { accounts } from './praxis-accounts.js';
+import { resumeView } from './praxis-resume.js';
 
 const results = document.querySelector('[data-praxis-results]');
 const message = document.querySelector('[data-praxis-message]');
@@ -391,6 +392,7 @@ async function load() {
   if (view === 'knowledge') return knowledge();
   if (view === 'history') return history();
   if (view === 'handoff') return handoff(results);
+  if (view === 'resume') return resumeView(results);
   if (view === 'accounts') { document.title = 'Minha conta · Praxis'; return accounts(results); }
   if (view === 'mail') {
     add(results, 'h2', 'Correio', 'praxis-heading');
