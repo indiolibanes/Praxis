@@ -38,6 +38,18 @@ test('dry run exceptions prevent writes',async()=>{
   const h=harness({dry:()=>({isError:true,structuredContent:{partial:true,rejected:1,replayed:false}})});
   await h.run();assert.equal(h.calls.length,2);assert.equal(h.receipt().state,'rejected');
 });
+test('dry run exclusions for unavailable postings still commit confirmed postings',async()=>{
+  const mixed=dry_run=>({isError:true,structuredContent:{
+    ...complete(dry_run),received:2,rejected:1,partial:true,errors:[{index:1,code:'inactive_posting'}],
+  }});
+  const h=harness({payload:{...batch,items:[{company:'Synthetic'},{company:'Expired'}]},
+    dry:()=>mixed(true),live:()=>mixed(false)});
+  await h.run();
+  assert.equal(h.calls.filter(c=>c.args.dry_run===false).length,1);
+  assert.equal(h.receipt().state,'partial');
+  assert.equal(h.receipt().created,1);
+  assert.equal(h.receipt().rejected,1);
+});
 test('unknown commit outcome retries identical run ID and accepts replay',async()=>{
   let fail=true;
   const h=harness({dry:()=>({structuredContent:complete(true,!fail)}),live:()=>{fail=false;return {isError:true,structuredContent:{error:'upstream_timeout'}};}});

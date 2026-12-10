@@ -1,4 +1,4 @@
-import { ingestOpportunities, listOpportunities, getFeedStatus } from '../../../../../../src/opportunities.mjs';
+import { ingestVerifiedOpportunities, listOpportunities, getFeedStatus } from '../../../../../../src/opportunities.mjs';
 import { OWNER_ACCOUNT } from '../../../../../../src/accounts.mjs';
 
 // The machine feed belongs to the curator's radar, which serves the owner account.
@@ -17,7 +17,7 @@ export async function onRequest({request,env,params}) {
       const url = new URL(request.url);
       const dry = url.searchParams.get('dry_run');
       if (dry !== null && !['true','false'].includes(dry)) throw new TypeError('Invalid dry_run');
-      return feedJson(await ingestOpportunities(env.PRAXIS_DB,OWNER_ACCOUNT,await feedBody(request),dry === 'true'));
+      return feedJson(await ingestVerifiedOpportunities(env.PRAXIS_DB,OWNER_ACCOUNT,await feedBody(request),dry === 'true'));
     }
     return feedJson({error:'not_found'},404);
   } catch (error) {

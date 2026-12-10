@@ -1,4 +1,5 @@
-import { ingestOpportunities } from '../../src/opportunities.mjs';
+import { ingestVerifiedOpportunities } from '../../src/opportunities.mjs';
+import { onlyAvailabilityRejections } from '../../src/posting-availability.mjs';
 import { OWNER_ACCOUNT } from '../../src/accounts.mjs';
 
 const dayFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Campo_Grande' });
@@ -47,15 +48,15 @@ export async function syncRecentBatches(db, inbox, now = Date.now()) {
     let payload;
     try {
       payload = parseBatch(raw, target);
-      const preview = await ingestOpportunities(db, OWNER_ACCOUNT, payload, true);
-      if (preview.rejected || preview.errors.length) {
+      const preview = await ingestVerifiedOpportunities(db, OWNER_ACCOUNT, payload, true);
+      if ((preview.rejected || preview.errors.length) &&
+          !(onlyAvailabilityRejections(preview) && preview.created + preview.updated > 0)) {
         report.rejected++;
         continue;
       }
-      const result = await ingestOpportunities(db, OWNER_ACCOUNT, payload);
-      if (result.rejected || result.errors.length) {
-        report.rejected++;
-      } else if (!result.replayed) {
+      const result = await ingestVerifiedOpportunities(db, OWNER_ACCOUNT, payload);
+      if (result.rejected || result.errors.length) report.rejected++;
+      if (!result.replayed && (result.created + result.updated > 0 || !(result.rejected || result.errors.length))) {
         report.applied++;
         report.created += result.created;
         report.updated += result.updated;

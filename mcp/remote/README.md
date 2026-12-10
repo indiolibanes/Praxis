@@ -191,6 +191,14 @@ Connect the existing Praxis endpoint directly as a custom MCP connection only if
 
 ## Daily curation without a new ChatGPT app
 
+Send direct Gupy, Lever or Greenhouse posting URLs. The feed checks the live
+provider during dry-run and again before a write. A submitted availability flag
+or timestamp does not substitute for that check. Closed or missing postings
+return `inactive_posting`. Unsupported sources and inconclusive checks return
+`unverified_posting`. In a mixed batch, only confirmed openings are eligible
+to be saved. For an aggregator listing, use the original posting on a supported
+provider as the job URL.
+
 The existing Cloudflare connector can enqueue JSON v1 batches in the dedicated private Workers KV namespace `praxis-curator-inbox` (ID `REPLACE_WITH_CURATOR_INBOX_KV_ID`). The independent OAuth MCP remains optional and its routes are unchanged. Never use the OAuth KV namespace for curation. The automation must not write directly to D1 or change Access policies.
 
 - Input key: `batch:<run_id>`. Value: the immutable JSON object `{schema_version:1,run_id,items}` using the existing Feed API contract. Use unique stable IDs, at most 50 items and at most 128 KiB in UTF-8; retain for 30 days. Do not overwrite an existing run ID with changed data. Use Cloudflare KV bulk PUT with a single entry; the individual value PUT returned 404 in the initial connector probe, while bulk PUT and key listing succeeded.

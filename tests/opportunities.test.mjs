@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { ingestOpportunities, listOpportunities, updateOpportunity, confirmOpportunityApplication } from '../src/opportunities.mjs';
 import { guardCurator } from '../src/feed-gate.mjs';
 import { syncRecentBatches } from '../web/praxis/sync.mjs';
+import { onRequest as feedRequest } from '../web/share/functions/api/praxis-feed/v1/[[path]].js';
 
 const ACCOUNT = 'acct_owner';
 
@@ -38,19 +39,54 @@ function database() {
 const fixture = {company:'Example Co',role:'Example role',platform:'Example board',job_url:'https://example.test/jobs/1?utm_source=synthetic',discovered_at:'2026-01-01T00:00:00Z',availability:'open',relevance:90};
 const batch = (run_id,items) => ({schema_version:1,run_id,items});
 
-test('manual radar sync persists valid queued jobs once and reports timestamps rejected by validation', async () => {
+test('manual radar sync persists confirmed jobs from mixed batches and reports rejections', async t => {
   const db = database();
+  const active = {...fixture,job_url:'https://job-boards.greenhouse.io/example/jobs/123'};
+  const closed = {...fixture,job_url:'https://job-boards.greenhouse.io/example/jobs/456'};
+  t.mock.method(globalThis,'fetch',async url => url.endsWith('/123')
+    ? Response.json({id:123,title:'Example role'})
+    : new Response(null,{status:410}));
   const day = 'praxis-radar-2026-12-09';
   const priorDay = 'praxis-radar-2026-12-08';
   const entries = new Map([
-    ['batch:' + day, JSON.stringify(batch(day, [fixture]))],
+    ['batch:' + day, JSON.stringify(batch(day, [active,closed]))],
     ['batch:' + priorDay, JSON.stringify(batch(priorDay, [{ ...fixture, discovered_at: '2026-12-08' }]))],
   ]);
   const inbox = { get: async (key, mode) => mode === 'json' ? JSON.parse(entries.get(key) ?? 'null') : entries.get(key) };
   const now = Date.parse('2026-12-10T02:00:00Z');
-  assert.deepEqual(await syncRecentBatches(db, inbox, now), { created: 1, updated: 0, applied: 1, pending: 0, rejected: 1 });
+  assert.deepEqual(await syncRecentBatches(db, inbox, now), { created: 1, updated: 0, applied: 1, pending: 0, rejected: 2 });
   assert.equal((await listOpportunities(db,ACCOUNT)).items.length, 1);
-  assert.deepEqual(await syncRecentBatches(db, inbox, now), { created: 0, updated: 0, applied: 0, pending: 0, rejected: 1 });
+  assert.deepEqual(await syncRecentBatches(db, inbox, now), { created: 0, updated: 0, applied: 0, pending: 0, rejected: 2 });
+});
+
+test('the MCP feed route checks again at commit and ignores caller-provided availability', async t => {
+  const db = database();
+  let preview = true;
+  t.mock.method(globalThis,'fetch',async url => {
+    const id = Number(new URL(url).pathname.split('/').at(-1));
+    return id === 123 || (id === 456 && preview) ? Response.json({id,title:'Example role'})
+      : new Response('This job listing does not exist anymore, sorry!',{status:410});
+  });
+  const payload = batch('synthetic-active-check-01',[
+    {...fixture,job_url:'https://job-boards.greenhouse.io/example/jobs/123',availability:'unknown',verified_at:'2026-01-01T00:00:00Z'},
+    {...fixture,job_url:'https://job-boards.greenhouse.io/example/jobs/456'},
+    fixture,
+  ]);
+  const run = dryRun => feedRequest({env:{PRAXIS_DB:db},params:{path:['ingest']},request:new Request(
+    'https://share.horologiarius.com/api/praxis-feed/v1/ingest?dry_run=' + dryRun,
+    {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)},
+  )}).then(response => response.json());
+  assert.equal((await run(true)).created,2);
+  assert.equal((await listOpportunities(db,ACCOUNT)).items.length,0);
+  preview = false;
+  const result = await run(false);
+  assert.equal(result.created,1);
+  assert.deepEqual(result.errors,[{index:1,code:'inactive_posting'},{index:2,code:'unverified_posting'}]);
+  const [saved] = (await listOpportunities(db,ACCOUNT)).items;
+  assert.equal(saved.availability,'open');
+  assert.notEqual(saved.verified_at,payload.items[0].verified_at);
+  assert.equal(saved.job_url,payload.items[0].job_url);
+  assert.equal((await run(false)).replayed,true);
 });
 
 test('dry run, idempotency, preservation, and failure recovery', async () => {
