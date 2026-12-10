@@ -27,3 +27,5 @@ jobs:
         working-directory: mcp/remote
       - run: node --test *.test.mjs
         working-directory: mcp/remote
+        env:
+          PRAXIS_TEST_CHROMIUM: google-chrome
