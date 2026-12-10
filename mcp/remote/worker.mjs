@@ -15,7 +15,7 @@ import {
 } from './oauth-policy.mjs';
 export { PraxisOAuthReplay } from './replay.mjs';
 
-const version = '2.0.2';
+const version = '2.0.3';
 const statusTool = {
   name:'praxis_connection_status',
   description:'Check the authenticated Praxis connection: the account role, the granted scopes and whether the application store is ready. Returns no records or credentials.',
@@ -270,8 +270,9 @@ export function createWorker({ identify = accessIdentity, tools = createPraxisTo
           Number(request.headers.get('Content-Length')) > 16384) return url.pathname === '/authorize' ? consentError(413, 'form') : deny(413);
       const response = await provider.fetch(request, env, ctx);
       if (url.pathname === '/mcp' && response.status === 401 && !request.headers.has('Authorization')) {
-        // Claude uses the initial 401 to select scopes. Application permissions
-        // still require the corresponding checkboxes on the consent page.
+        // Claude uses the initial 401 to select scopes and does not ask again for
+        // more later. The write scopes are offered here so the owner can tick them;
+        // each one still requires its own checkbox on the consent page.
         const headers = new Headers(response.headers);
         headers.set('WWW-Authenticate', bearerChallenge(connectionScopes));
         return new Response(response.body, {status:401, headers});
