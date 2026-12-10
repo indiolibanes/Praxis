@@ -1,0 +1,103 @@
+const productionOrigin = 'https://share.horologiarius.com';
+const previewOrigin = 'https://feat-praxis-read-only-access.horologiarius-share.pages.dev';
+const collections = ['pi', 'relatorio', 'praxis'];
+
+export const privateHeaders = {
+  'Cache-Control': 'private, no-store',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Robots-Tag': 'noindex, nofollow',
+  'Referrer-Policy': 'no-referrer',
+};
+
+export function denied(status, error) {
+  return Response.json({ error }, { status, headers: privateHeaders });
+}
+
+function accessConfig(env, origin) {
+  const target = env.SHARE_RUNTIME;
+  if (target === 'production' && origin === productionOrigin && env.CF_PAGES_BRANCH === 'share-vault') return target;
+  if (target === 'preview' && origin === previewOrigin && env.CF_PAGES_BRANCH === 'feat/praxis-read-only-access') return target;
+  return null;
+}
+
+function rolesFor(env, email) {
+  const rules = JSON.parse(env.SHARE_COLLECTION_ACCESS || '{}');
+  const roles = Object.create(null);
+  for (const collection of collections) {
+    const grants = rules[collection];
+    if (!grants || !Object.hasOwn(grants, email)) continue;
+    const role = grants[email];
+    if (['owner', 'editor', 'reader'].includes(role)) roles[collection] = role;
+  }
+  const praxisOwners = (env.PRAXIS_OWNER_EMAILS || '').split(',').map(value => value.trim().toLowerCase());
+  if (roles.praxis && praxisOwners.includes(email)) roles.praxis = 'owner';
+  return roles;
+}
+
+export async function guardShare(context, accessPlugin, { collection, api = false, opportunityWrite = false } = {}) {
+  const { request, env, data } = context;
+  const { origin, pathname } = new URL(request.url);
+  const target = accessConfig(env, origin);
+  if (!target) return denied(403, 'environment_denied');
+  const issuer = env.ACCESS_TEAM_DOMAIN;
+  const audience = env.SHARE_ACCESS_AUD;
+  const cutoff = Number(env.SHARE_SESSION_NOT_BEFORE);
+  if (!/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/.test(issuer || '') ||
+      !/^[a-f0-9]{64}$/.test(audience || '') || !Number.isSafeInteger(cutoff) || cutoff < 1) {
+    return denied(503, 'service_unavailable');
+  }
+  if (!request.headers.has('Cf-Access-Jwt-Assertion')) return denied(401, 'authentication_required');
+  const reading = request.method === 'GET' || (!api && request.method === 'HEAD');
+  const fetchSite = request.headers.get('Sec-Fetch-Site');
+  if ((!reading && request.headers.get('Origin') !== origin) || (api && fetchSite && !['same-origin', 'none'].includes(fetchSite))) {
+    return denied(403, 'origin_denied');
+  }
+
+  // Only the verified callback may expose application state or call downstream handlers.
+  let verified = false;
+  let response;
+  try {
+    response = await accessPlugin({ domain: issuer, aud: audience })({
+      ...context,
+      next: async (...args) => {
+        verified = true;
+        const jwt = data.cloudflareAccess?.JWT?.payload;
+        const now = Date.now() / 1000;
+        if (!jwt || jwt.iss !== issuer || ![jwt.aud].flat().includes(audience) ||
+            typeof jwt.sub !== 'string' || !jwt.sub.trim() ||
+            typeof jwt.email !== 'string' || !jwt.email.trim() || !Number.isFinite(jwt.exp) ||
+            !Number.isFinite(jwt.iat) || jwt.iat > now + 60) return denied(403, 'invalid_identity');
+        if (jwt.exp <= now || jwt.iat < cutoff) return denied(401, 'session_expired');
+        let roles;
+        try { roles = rolesFor(env, jwt.email.trim().toLowerCase()); }
+        catch { return denied(503, 'service_unavailable'); }
+        const role = roles[collection];
+        if (collection && !role) return denied(403, 'collection_denied');
+        const readOnly = target === 'production' || env.PRAXIS_READ_ONLY !== 'false';
+        if (!api && !reading) return denied(405, 'method_not_allowed');
+        data.share = { roles, role, target, readOnly };
+        if (api && collection === 'praxis') {
+          const ownerFeedWrite = opportunityWrite && ((request.method === 'PATCH' && /^\/api\/praxis-opportunities\/v1\/opportunities\/[a-zA-Z0-9_-]{1,128}$/.test(pathname)) || (request.method === 'POST' && /^\/api\/praxis-opportunities\/v1\/opportunities\/[a-zA-Z0-9_-]{1,128}\/(?:confirm-application|decision)$/.test(pathname))) && role === 'owner' && env.PRAXIS_OPPORTUNITIES_OWNER_WRITE === 'true';
+          const ownerLifecycleWrite = request.method === 'POST' && pathname === '/api/praxis/v1/lifecycle'
+            && role === 'owner' && env.PRAXIS_APPLICATIONS_OWNER_WRITE === 'true';
+          if (!reading && readOnly && !ownerFeedWrite && !ownerLifecycleWrite) return denied(405, 'read_only');
+          if (!reading && role !== 'owner') return denied(403, 'write_denied');
+          if (env.PRAXIS_ENABLED !== 'true' || !env.PRAXIS_DB) return denied(503, 'service_unavailable');
+          const minute = Math.floor(now / 60);
+          const limit = await env.PRAXIS_DB.prepare(`INSERT INTO praxis_rate_limits(principal,minute,requests)
+            VALUES(?,?,1) ON CONFLICT(principal) DO UPDATE SET
+            requests=CASE WHEN minute=excluded.minute THEN requests+1 ELSE 1 END,
+            minute=excluded.minute RETURNING requests`).bind(jwt.sub, minute).first();
+          if (limit.requests > 90) return denied(429, 'rate_limited');
+        }
+        return context.next(...args);
+      },
+    });
+  } catch {
+    return denied(503, 'service_unavailable');
+  }
+  if (!verified) return denied(401, 'invalid_session');
+  const headers = new Headers(response.headers);
+  for (const [key, value] of Object.entries(privateHeaders)) headers.set(key, value);
+  return new Response(response.body, { status: response.status, headers });
+}

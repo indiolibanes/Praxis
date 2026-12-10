@@ -1,0 +1,38 @@
+name: Gemini PR review
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number
+        required: true
+      model:
+        description: Gemini model ID
+        default: gemini-flash-latest
+      focus:
+        description: Optional focus for this review
+        required: false
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  review:
+    # Only the script on the default branch may run with the API key.
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # This repository uses SHA-256 object IDs, which actions/checkout cannot fetch.
+      - name: Check out
+        env:
+          REF: ${{ github.head_ref || github.ref_name }}
+        run: git clone --depth 1 --branch "$REF" "https://github.com/${{ github.repository }}.git" . && git log -1 --format=%H
+      - run: python3 scripts/gemini-review.py
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.pr }}
+          GEMINI_MODEL: ${{ inputs.model }}
+          REVIEW_FOCUS: ${{ inputs.focus }}

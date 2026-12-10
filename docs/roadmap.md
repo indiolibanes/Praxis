@@ -1,0 +1,18 @@
+# Roadmap
+
+Each phase is one branch and one reviewed pull request. No phase starts before the previous one is merged.
+
+| # | Branch | Outcome |
+| --- | --- | --- |
+| 1 | `chore/extract-from-share` | Core, MCP, migrations, tests and the interface mirror live in this repository under the AGPL. |
+| 2 | `feat/open-with-gemini` | Share-sheet target, conversion to one package, secret filter, request templates; copy-and-open in Gemini, Claude or ChatGPT. |
+| 3 | `feat/limits-lab` | Records each hand-off (provider, plan, package size, whether a limit was hit) to compare real-world limits. |
+| 4 | `feat/mail` | Reads work@, hello@ and contact@ over IMAP (full history), classifies, links replies to applications, drafts answers. Nothing is sent without approval. |
+| 5 | `feat/profile-master` | One canonical profile (JSON Resume) producing ATS CVs per track in pt-BR, en and it. Never invents experience. |
+| 6 | `feat/job-radar` | Public job feeds scored for software engineering, design, animation, QA, writing, scriptwriting, storytelling and creative engineering roles. |
+| 7 | `feat/assisted-apply` | Builds the application package and fills forms in the browser; stops at the submit button. |
+| 8 | `feat/paperwork` | Documents vault, renewal and deadline reminders, conversion recipes, automation recipes. |
+| 9 | `feat/playground` | XP without punishment, animated rewards, 1–3 minute mini-games, guided breaks; serious mode turns it all off. |
+| 10 | `chore/praxis-home` | Standalone app at `praxis.indiolibanes.dev` with its own Access application and D1; Share keeps a shortcut. |
+
+Presentation page: `indiolibanes.dev/praxis` (repository `indiolibanes/portfolio`).

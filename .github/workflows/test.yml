@@ -1,0 +1,31 @@
+name: Test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # This repository uses SHA-256 object IDs, which actions/checkout cannot fetch.
+      - name: Check out
+        env:
+          REF: ${{ github.head_ref || github.ref_name }}
+        run: git clone --depth 1 --branch "$REF" "https://github.com/${{ github.repository }}.git" . && git log -1 --format=%H
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+      - run: npm ci --no-audit --no-fund
+        working-directory: mcp/remote
+      - run: node --test *.test.mjs
+        working-directory: mcp/remote
+        env:
+          PRAXIS_TEST_CHROMIUM: google-chrome

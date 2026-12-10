@@ -1,0 +1,31 @@
+---
+import VaultLayout from '../../layouts/VaultLayout.astro';
+import VaultTabs from '../../components/VaultTabs.astro';
+import '../../styles/praxis-workspace.css';
+
+const tabs = [
+  { href: '/career/', label: 'Visão geral', icon: 'overview' },
+  { href: '?view=applications', label: 'Candidaturas', icon: 'praxis' },
+  { href: '?view=opportunities', label: 'Oportunidades', icon: 'opportunities' },
+  { href: '?view=knowledge', label: 'Respostas', icon: 'answers' },
+  { href: '?view=documents', label: 'Documentos', icon: 'archive' },
+  { href: '?view=integrations', label: 'Integrações', icon: 'integrations' },
+];
+---
+<VaultLayout title="Praxis · Personal Career Observatory" description="Observatório de trajetória profissional.">
+  <div class="praxis-workspace">
+  <header class="praxis-hero">
+    <p class="overline" lang="en">Personal Career Observatory</p>
+    <h1>Praxis</h1>
+    <p data-praxis-mode></p>
+  </header>
+  <div class="praxis-body">
+  <VaultTabs items={tabs} label="Navegação da Praxis" section />
+  <p data-praxis-message role="status">Consultando o Share…</p>
+  <div data-praxis-actions hidden><a href="/cdn-cgi/access/logout">Renovar sessão</a> · <a href="">Tentar novamente</a></div>
+  <section data-praxis-results class="note-list" aria-label="Conteúdo da Praxis"></section>
+  <noscript><p>Ative o JavaScript para consultar os registros.</p></noscript>
+  </div>
+  </div>
+  <script src="../../scripts/praxis-career.js"></script>
+</VaultLayout>
