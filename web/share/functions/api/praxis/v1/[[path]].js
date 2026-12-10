@@ -5,16 +5,17 @@ import {createQuestion,listQuestions,saveAnswer,answerHistory,confirmSubmittedAn
 import { runApplicationTool } from '../../../../../../mcp/application-tools.mjs';
 import { getAccount, inviteAccount, listAccounts, setAccountStatus } from '../../../../../../src/accounts.mjs';
 import { suggestDraft } from '../../../../../../src/draft-suggestions.mjs';
-import { getPersonalProfile, getProfilePhoto, savePersonalProfile, saveProfilePhoto } from '../../../../../../src/personal-profile.mjs';
+import { getCareerDetails, getPersonalProfile, getProfilePhoto, savePersonalProfile, saveProfilePhoto } from '../../../../../../src/personal-profile.mjs';
+import { getResume, resumeMarkdown, saveResume } from '../../../../../../src/resume.mjs';
 
 const headers={'Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow','Referrer-Policy':'no-referrer'};
 const json=(data,status=200)=>Response.json(data,{status,headers});
 const identifier=s=>typeof s==='string' && /^[a-zA-Z0-9_-]{1,128}$/.test(s);
-async function body(request){
+async function body(request,limit=32768){
   if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type')||'')) throw new TypeError('Expected JSON');
-  if(Number(request.headers.get('Content-Length')||0)>32768) throw new TypeError('Body too large');
+  if(Number(request.headers.get('Content-Length')||0)>limit) throw new TypeError('Body too large');
   const reader=request.body?.getReader(); if(!reader) throw new TypeError('Missing body');
-  let total=0,parts=[];for(;;){const {value,done}=await reader.read();if(done)break;total+=value.byteLength;if(total>32768){await reader.cancel();throw new TypeError('Body too large')}parts.push(value)}
+  let total=0,parts=[];for(;;){const {value,done}=await reader.read();if(done)break;total+=value.byteLength;if(total>limit){await reader.cancel();throw new TypeError('Body too large')}parts.push(value)}
   const bytes=new Uint8Array(total);let offset=0;for(const part of parts){bytes.set(part,offset);offset+=part.length}
   let data;try{data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))}catch{throw new TypeError('Invalid JSON')}
   if(!data || typeof data!=='object' || Array.isArray(data))throw new TypeError('Expected object');return data;
@@ -36,6 +37,21 @@ export async function onRequest({request,env,params,data}, { standalone = false 
       const input = await body(request);
       const result = await (photo ? saveProfilePhoto(db, account, input) : savePersonalProfile(db, account, input, secret));
       return json(result, { profile_conflict:409, private_fields_unavailable:503, account_required:403 }[result.error] ?? 200);
+    }
+    if (standalone && parts[0] === 'me' && parts[1] === 'resume' && parts.length <= 3) {
+      if (!writer) return json({error:'account_required'},403);
+      if (parts.length === 3) {
+        if (parts[2] !== 'markdown' || method !== 'GET') return json({error:'not_found'},404);
+        const [{ resume }, details] = await Promise.all([getResume(db, account), getCareerDetails(db, account)]);
+        return new Response(resumeMarkdown(resume, details), {headers: {
+          ...headers, 'Content-Type':'text/markdown; charset=utf-8',
+          'Content-Disposition':'attachment; filename="praxis-curriculo.md"',
+        }});
+      }
+      if (method === 'GET') return json(await getResume(db, account));
+      if (method !== 'PUT') return json({error:'method_not_allowed'},405);
+      const result = await saveResume(db, account, await body(request, 131072));
+      return json(result, result.error ? 409 : 200);
     }
     if (standalone && parts.length === 1 && parts[0] === 'draft-suggestion') {
       const enabled = writer && env.PRAXIS_APPLICATIONS_OWNER_WRITE === 'true';
