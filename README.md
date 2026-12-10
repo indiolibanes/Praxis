@@ -115,7 +115,8 @@ const token = "[REDACTED]";
 
 - **`src/`** holds the core: applications, opportunities, knowledge, validation and the gates that decide who may do what. It has no framework and no network code, so it is tested against an in-memory SQLite adapter.
 - **`mcp/`** exposes that core as MCP tools, over stdio or as a remote Worker with OAuth and per-tool scopes.
-- **`web/share/`** is the interface and its API routes, currently mirrored from the private workspace where Praxis runs today. It moves to a home of its own later.
+- **`web/share/`** holds the interface and its API routes.
+- **`web/praxis/`** wraps them as a standalone Pages site with its own identity gate. This is how Praxis runs in production today.
 
 <br>
 
@@ -160,7 +161,8 @@ To deploy your own copy you will need a Cloudflare account, a D1 database and an
 src/          core services: lifecycle, applications, opportunities, knowledge, gates
 migrations/   D1 schema migrations
 mcp/          MCP tools, stdio entry point, and the remote Worker (mcp/remote)
-web/share/    interface and Pages Functions, mirrored from the workspace it runs in
+web/share/    interface and API routes (Pages Functions)
+web/praxis/   standalone Pages site: shell, identity gate, radar sync
 tests/        unit tests on synthetic records, in-memory SQLite
 docs/         decisions, lifecycle, roadmap, brand assets
 scripts/      maintenance scripts, including the Gemini pull-request reviewer
