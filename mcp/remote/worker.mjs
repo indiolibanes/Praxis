@@ -10,12 +10,12 @@ import { consentError, consentPageHeaders } from './consent-page.mjs';
 import { resolveAccount, validAccountId } from '../../src/accounts.mjs';
 
 import {
-  origin, resource, read, write, scopes, connectionScopes, chatgptClient, epoch, one,
+  origin, resource, read, write, scopes, connectionScopes, requiresClientAssertion, epoch, one,
   validClientId, validRedirect, boundedForm, boundedText, registrationPolicy, toolScopes, bearerChallenge, oauthJSON,
 } from './oauth-policy.mjs';
 export { PraxisOAuthReplay } from './replay.mjs';
 
-const version = '2.0.1';
+const version = '2.0.2';
 const statusTool = {
   name:'praxis_connection_status',
   description:'Check the authenticated Praxis connection: the account role, the granted scopes and whether the application store is ready. Returns no records or credentials.',
@@ -264,7 +264,7 @@ export function createWorker({ identify = accessIdentity, tools = createPraxisTo
             (!validRedirect(form.get('client_id') ?? 'registered', form.get('redirect_uri'), env) || form.get('resource') !== resource ||
              !/^[A-Za-z0-9._~-]{43,128}$/.test(form.get('code_verifier') ?? ''))) return oauthJSON('invalid_request');
         if (flow === 'refresh_token' && form.has('resource') && form.get('resource') !== resource) return oauthJSON('invalid_target');
-        if (form.get('client_id') === chatgptClient && !form.has('client_assertion')) return oauthJSON('invalid_client', 401);
+        if (requiresClientAssertion(form.get('client_id')) && !form.has('client_assertion')) return oauthJSON('invalid_client', 401);
       }
       if ((url.pathname === '/authorize' || url.pathname === '/register') && request.method === 'POST' &&
           Number(request.headers.get('Content-Length')) > 16384) return url.pathname === '/authorize' ? consentError(413, 'form') : deny(413);

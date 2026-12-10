@@ -9,21 +9,21 @@
 | Issuer | `https://praxis-mcp.horologiarius.com` |
 | Authorization server metadata | `https://praxis-mcp.horologiarius.com/.well-known/oauth-authorization-server` |
 | Protected resource metadata | `https://praxis-mcp.horologiarius.com/.well-known/oauth-protected-resource/mcp` |
-| Client registration | ChatGPT CIMD with `private_key_jwt`; Claude and ChatGPT DCR at `/register` |
+| Client registration | Published OAuth identities (CIMD) and dynamic registration (DCR) for Claude and ChatGPT |
 | Authorization | Code + PKCE S256, browser identity from Cloudflare Access, account consent |
 | Revocation | RFC 7009 at the metadata's `revocation_endpoint` (/token) |
 
 ChatGPT's published CIMD and the OpenAI authentication guide confirm the exact callback
 `https://chatgpt.com/connector_platform_oauth_redirect`. The authorization server
 returns `iss` on successful callbacks and on errors where a redirect is safe.
-Invalid or unregistered redirects fail locally. CIMD is restricted to
-`https://chatgpt.com/oauth/client.json` and the ChatGPT callback. The token
-endpoint requires a client assertion for that ID.
+Invalid or unregistered redirects fail locally. Praxis pairs each supported
+published identity with its provider's exact callback. ChatGPT's published
+identity and Claude's confidential identity require a signed client assertion.
 
 For Claude's hosted connector, add the MCP URL above under **Customize → Connectors → Add custom connector**.
-Select **OAuth → Automatic registration (DCR)**. Praxis accepts the exact callback
-`https://claude.ai/api/mcp/auth_callback`. DCR identifies a registration; the
-Cloudflare Access sign-in and per-account consent still control data access.
+Select **OAuth → Use Claude's published identity** or **Automatic registration (DCR)**.
+Both use the exact callback `https://claude.ai/api/mcp/auth_callback`. Cloudflare
+Access sign-in and per-account consent control data access for either method.
 The initial challenge offers application read and write scopes. Select only
 the application permissions you want to grant on the Praxis consent screen.
 

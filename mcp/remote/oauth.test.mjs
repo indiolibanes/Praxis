@@ -6,17 +6,38 @@ import { unstable_splitSqlQuery } from 'wrangler';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { chatgptClient, chatgptRedirect, claudeRedirect, localClientRedirect, origin, resource, read, write } from './oauth-policy.mjs';
+import { exportJWK, generateKeyPair, SignJWT } from 'jose';
+import { chatgptClient, chatgptRedirect, claudeConfidentialClient, claudeMetadataClient, claudeRedirect, localClientRedirect, origin, resource, read, write } from './oauth-policy.mjs';
 import { applicationRead, applicationWrite, applicationMerge, opportunityManage } from '../application-tools.mjs';
 import { onRequest as shareApplications } from '../../web/share/functions/api/praxis/v1/[[path]].js';
 import { onRequest as shareOpportunities } from '../../web/share/functions/api/praxis-opportunities/v1/[[path]].js';
 import { createHash, randomBytes } from 'node:crypto';
 const url = path => origin + path;
 const owner = 'synthetic-owner@example.test';
-const ownerHarness = `
+const ownerHarness = publicKey => `
   import { createWorker } from './worker.mjs';
   import { createPraxisTools } from '../tools.mjs';
+  import { claudeConfidentialClient, claudeMetadataClient, claudeRedirect } from './oauth-policy.mjs';
   export { PraxisOAuthReplay } from './replay.mjs';
+  const jwksUri = 'https://claude.ai/v1/mcp/jwks';
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (input, init) => {
+    const url = (input instanceof Request ? input.url : String(input));
+    if (url === jwksUri) return Promise.resolve(Response.json({ keys: [${JSON.stringify(publicKey)}] }));
+    if (url !== claudeMetadataClient && url !== claudeConfidentialClient) return originalFetch(input, init);
+    return Promise.resolve(Response.json({
+      client_id: url,
+      client_name: 'Claude',
+      redirect_uris: [claudeRedirect],
+      grant_types: ['authorization_code', 'refresh_token', 'urn:ietf:params:oauth:grant-type:jwt-bearer'],
+      response_types: ['code'],
+      ...(url === claudeConfidentialClient ? {
+        token_endpoint_auth_method: 'private_key_jwt',
+        token_endpoint_auth_signing_alg: 'ES256',
+        jwks_uri: jwksUri,
+      } : {token_endpoint_auth_method: 'none'}),
+    }));
+  };
   const realNow = Date.now;
   let offset = 0;
   Date.now = () => realNow() + offset;
@@ -40,7 +61,9 @@ const ownerHarness = `
   }};
 `;
 test('OAuth discovery, real provider exchange and MCP authorization', async () => {
-  const { outputFiles } = await build({stdin:{contents:ownerHarness,resolveDir:new URL('.',import.meta.url).pathname},bundle:true,format:'esm',external:['cloudflare:workers'],write:false});
+  const {publicKey, privateKey} = await generateKeyPair('ES256');
+  const publicJwk = {...await exportJWK(publicKey), kid:'claude-test-key', alg:'ES256', use:'sig'};
+  const { outputFiles } = await build({stdin:{contents:ownerHarness(publicJwk),resolveDir:new URL('.',import.meta.url).pathname},bundle:true,format:'esm',external:['cloudflare:workers'],write:false});
   const mf = new Miniflare(convertV4MiniflareOptions({
     modules:[{type:'ESModule',path:'worker.mjs',contents:outputFiles[0].text}],
     compatibilityDate:'2026-12-02', compatibilityFlags:['global_fetch_strictly_public'],
@@ -62,6 +85,7 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
     assert.equal(discovery.issuer, origin);
     assert.deepEqual(discovery.code_challenge_methods_supported,['S256']);
     assert.equal(discovery.client_id_metadata_document_supported,true);
+    assert.ok(discovery.token_endpoint_auth_methods_supported.includes('none'));
     assert.ok(discovery.token_endpoint_auth_methods_supported.includes('private_key_jwt'));
     assert.equal((await (await fetch('/.well-known/oauth-protected-resource/mcp')).json()).resource,resource);
     const challenge=await fetch('/mcp'); await status(challenge,401);
@@ -132,6 +156,12 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
       client_id:chatgptClient, redirect_uri:claudeRedirect,
     }), {headers:{'X-Test-Owner':'true'},redirect:'manual'});
     await status(mismatchedConsent,400);
+    const unknownMetadata = await fetch('/authorize?' + new URLSearchParams({
+      client_id:claudeMetadataClient + '?other=1', redirect_uri:claudeRedirect,
+    }), {headers:{'X-Test-Owner':'true'},redirect:'manual'});
+    await status(unknownMetadata,400);
+    assert.match(await unknownMetadata.text(),/Conectores do Claude/);
+    await start(read,false,'allow',{redirect_uri:chatgptRedirect},{client_id:claudeMetadataClient},claudeRedirect);
     const claudeCode = await start(connectionScopes + ' offline_access', {application_read:'on'}, 'allow', {}, claudeClient, claudeRedirect);
     const claudeGrant = await fetch('/token',form(claudeCode));
     await status(claudeGrant,200);
@@ -143,6 +173,27 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
     assert.deepEqual((await rpc('tools/call',{name:'praxis_list_applications',arguments:{}},claudeAccess)).structuredContent,{items:[],next:null});
     assert.deepEqual((await rpc('tools/call',{name:'praxis_upsert_application',arguments:{}},claudeAccess)).structuredContent,
       {error:'insufficient_scope',required_scope:applicationWrite});
+    for (const clientId of [claudeMetadataClient, claudeConfidentialClient]) {
+      const code = await start(connectionScopes + ' offline_access', {application_read:'on'}, 'allow', {}, {client_id:clientId}, claudeRedirect);
+      const credentials = {};
+      if (clientId === claudeConfidentialClient) {
+        const missingAssertion = await fetch('/token',form(code));
+        await status(missingAssertion,401);
+        assert.equal((await missingAssertion.json()).error,'invalid_client');
+        credentials.client_assertion_type = 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer';
+        credentials.client_assertion = await new SignJWT({})
+          .setProtectedHeader({alg:'ES256',kid:publicJwk.kid})
+          .setIssuer(clientId).setSubject(clientId).setAudience(origin + '/token')
+          .setIssuedAt().setExpirationTime('1m').setJti(randomBytes(16).toString('hex'))
+          .sign(privateKey);
+      }
+      const grant = await fetch('/token',form({...code,...credentials}));
+      await status(grant,200);
+      const token = (await grant.json()).access_token;
+      const catalog = await rpc('tools/list',{},token);
+      assert.ok(catalog.tools.some(tool => tool.name === 'praxis_list_applications'));
+      assert.deepEqual((await rpc('tools/call',{name:'praxis_list_applications',arguments:{}},token)).structuredContent,{items:[],next:null});
+    }
     const handshake=await rpc('initialize',{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'local-test',version:'1'}});
     assert.equal(handshake.serverInfo.name,'praxis-mcp');
     const {tools}=await rpc('tools/list',{});
@@ -211,7 +262,7 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
       return sdk;
     };
     let sdk = await connect();
-    assert.equal(sdk.getServerVersion().version,'2.0.1');
+    assert.equal(sdk.getServerVersion().version,'2.0.2');
     const catalog = await sdk.listTools();
     assert.ok(!catalog.nextCursor && catalog.tools.some(tool => tool.name === 'praxis_preview_merge'));
     assert.equal((await sdk.callTool({name:'praxis_connection_status'})).structuredContent.application_storage,'empty');

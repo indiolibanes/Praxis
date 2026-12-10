@@ -4,6 +4,8 @@ export const resource = origin + '/mcp';
 export const metadata = origin + '/.well-known/oauth-protected-resource/mcp';
 export const chatgptClient = 'https://chatgpt.com/oauth/client.json';
 export const chatgptRedirect = 'https://chatgpt.com/connector_platform_oauth_redirect';
+export const claudeMetadataClient = 'https://claude.ai/oauth/mcp-oauth-client-metadata';
+export const claudeConfidentialClient = claudeMetadataClient + '/confidential_client';
 export const claudeRedirect = 'https://claude.ai/api/mcp/auth_callback';
 export const localClientRedirect = 'http://127.0.0.1:8765/callback';
 export const read = 'praxis:opportunities:read';
@@ -11,6 +13,12 @@ export const write = 'praxis:opportunities:write';
 export const scopes = [read, write, applicationRead, applicationWrite, applicationMerge, opportunityManage];
 export const connectionScopes = [read, applicationRead, applicationWrite].join(' ');
 const registeredRedirects = [chatgptRedirect, claudeRedirect, localClientRedirect];
+const metadataRedirects = new Map([
+  [chatgptClient, chatgptRedirect],
+  [claudeMetadataClient, claudeRedirect],
+  [claudeConfidentialClient, claudeRedirect],
+]);
+export const requiresClientAssertion = clientId => clientId === chatgptClient || clientId === claudeConfidentialClient;
 export const toolScopes = new Map([
   ['praxis_list_opportunities', read],
   ['praxis_get_feed_status', read],
@@ -22,12 +30,13 @@ export const oauthJSON = (error, status = 400) => Response.json({ error }, {
   status, headers: { 'Cache-Control': 'no-store', Pragma: 'no-cache' },
 });
 export const validClientId = value => typeof value === 'string' &&
-  (value === chatgptClient || /^[A-Za-z0-9_-]{1,128}$/.test(value));
+  (metadataRedirects.has(value) || /^[A-Za-z0-9_-]{1,128}$/.test(value));
 export const one = (params, key) => params.getAll(key).length === 1 ? params.get(key) : null;
 
 export function validRedirect(clientId, redirect, env) {
   if (!validClientId(clientId)) return false;
-  if (clientId === chatgptClient) return redirect === chatgptRedirect;
+  const metadataRedirect = metadataRedirects.get(clientId);
+  if (metadataRedirect) return redirect === metadataRedirect;
   return registeredRedirects.includes(redirect) &&
     (redirect !== localClientRedirect || env.PRAXIS_MCP_LOOPBACK_CLIENT === 'true');
 }
