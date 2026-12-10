@@ -121,7 +121,13 @@ async function detail(data) {
 function applicationEditor(parent, item, questions) {
   const record = button(parent, item.submitted_at || item.status === 'submitted' ? 'Completar registro de envio' : 'Candidatura enviada');
   const submission = add(parent, 'div');
-  record.addEventListener('click', () => submissionForm(submission,{record:item,questions}));
+  const open = draft => {
+    if (submission.childElementCount && !confirm('Trocar de formulário e descartar os campos ainda não salvos?')) return;
+    submission.replaceChildren();
+    submissionForm(submission,{record:item,questions,draft});
+  };
+  record.addEventListener('click', () => open(false));
+  if (item.status === 'preparing') button(parent, 'Editar rascunho').addEventListener('click', () => open(true));
   const edit = button(parent, 'Editar respostas');
   const merge = button(parent, 'Mesclar duplicatas');
   const panel = add(parent, 'div', null, 'praxis-form');

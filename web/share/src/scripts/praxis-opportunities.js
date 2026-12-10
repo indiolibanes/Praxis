@@ -18,6 +18,27 @@ function safeLink(parent, title, address) {
   try { const url=new URL(address); if(['http:','https:'].includes(url.protocol) && !url.username && !url.password) link(parent,title,url.href).rel='noreferrer'; } catch {}
 }
 function heading(parent, title) { el(parent,'h2',title,'praxis-heading'); }
+function prepareApplication(actions, editor, item, message) {
+  if (item.application_id || ['discarded','submitted','closed','archived'].includes(item.manual_state)
+      || item.availability === 'closed') return;
+  const prepare = el(actions,'button','Preparar candidatura','praxis-button');
+  prepare.type = 'button';
+  prepare.addEventListener('click', async () => {
+    try {
+      if (!(await lifecycle()).enabled) {
+        message.textContent = 'O rascunho de candidatura está indisponível nesta sessão.';
+        return;
+      }
+      if (editor.querySelector('[data-praxis-submission]')) {
+        message.textContent = 'Conclua ou cancele o formulário aberto para esta vaga.';
+        return;
+      }
+      submissionForm(editor, { opportunity:item, draft:true });
+      message.textContent = '';
+    } catch { message.textContent = 'Não foi possível abrir o rascunho.'; }
+  });
+}
+
 function discardReason(parent) {
   const field=el(parent,'label','Justificativa do descarte');
   const reason=el(field,'textarea'); reason.rows=3; reason.maxLength=1000;
@@ -48,6 +69,7 @@ function card(parent,item,status) {
     const discard=el(buttons,'button','Descartar oportunidade','opportunity-action');
     discard.type='button'; discard.disabled=Boolean(item.application_id) || ['discarded','submitted','closed','archived'].includes(item.manual_state);
     const feedback=el(extra,'p','','praxis-feedback'); feedback.setAttribute('role','status');
+    prepareApplication(buttons, extra, item, feedback);
     const decide=opportunityDecision(item,feedback);
     const run=async(payload)=>{
       const enabled=[applied,discard].filter(button=>!button.disabled);
@@ -268,6 +290,7 @@ async function detail(parent,id,status) {
     const editor=el(parent,'div');
     const submit=el(form,'button','Salvar','praxis-button praxis-button--primary');submit.type='button';
     const feedback=el(form,'p','','praxis-feedback'); feedback.setAttribute('role','status');
+    prepareApplication(form, editor, item, feedback);
     const decide=opportunityDecision(item,feedback);
     submit.addEventListener('click',async()=>{
       let payload={revision:item.revision,state:select.value,personal_notes:notes.value};
