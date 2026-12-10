@@ -1,14 +1,33 @@
 // Pure helpers for the "reload opportunities" button. No DOM access, so they can be tested with plain Node.
 //
-// The button re-reads the opportunities already stored in the database. It does not search job boards:
-// new listings arrive only when the curator posts them to the feed endpoint. The feedback therefore
-// has to say what the reload actually found instead of always reporting success.
+// Reloads can follow a manual ingestion on the standalone site. Neither action searches job boards.
 
 const latestRun = { partial: 'A tentativa mais recente foi parcial.', failed: 'A tentativa mais recente falhou.', running: 'Há uma tentativa em andamento.' };
 
 const plural = (count, one, many) => count + ' ' + (count === 1 ? one : many);
 
-const dateLabel = value => /^\d{4}-\d{2}-\d{2}/.test(value || '') ? value.slice(0, 10).split('-').reverse().join('/') : null;
+const radarZone = 'America/Campo_Grande';
+const radarDate = new Intl.DateTimeFormat('sv-SE', { timeZone: radarZone });
+const radarClock = new Intl.DateTimeFormat('pt-BR', { timeZone: radarZone, hour: '2-digit', minute: '2-digit' });
+
+export function radarDay(value) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return value;
+  const instant = Date.parse(value);
+  return Number.isFinite(instant) ? radarDate.format(instant) : '';
+}
+
+export const radarTime = date => radarClock.format(date);
+export const dateLabel = value => radarDay(value).split('-').reverse().join('/') || null;
+
+export function describeSync({ created, updated, applied, pending, rejected }) {
+  const parts = [];
+  if (applied) parts.push('Gravação confirmada: ' + plural(created, 'vaga inserida', 'vagas inseridas') +
+    ' e ' + plural(updated, 'vaga atualizada', 'vagas atualizadas') + '.');
+  if (pending) parts.push('Há lote sendo processado pelo radar.');
+  if (rejected) parts.push('Há lote do radar que precisa de revisão.');
+  if (!parts.length) parts.push('Nenhum lote recente aguardava gravação.');
+  return parts.join(' ');
+}
 
 /** Identifiers of the opportunities currently on screen, kept to compare with the next reload. */
 export const idsOf = items => new Set(items.map(item => item.id));

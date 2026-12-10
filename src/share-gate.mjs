@@ -1,5 +1,6 @@
 const productionOrigin = 'https://share.horologiarius.com';
 const previewOrigin = 'https://feat-praxis-read-only-access.horologiarius-share.pages.dev';
+const praxisOrigin = 'https://praxis.indiolibanes.dev';
 const collections = ['pi', 'relatorio', 'praxis'];
 
 export const privateHeaders = {
@@ -34,14 +35,17 @@ function rolesFor(env, email) {
   return roles;
 }
 
-export async function guardShare(context, accessPlugin, { collection, api = false, opportunityWrite = false } = {}) {
+export async function guardShare(context, accessPlugin, { collection, api = false, opportunityWrite = false, standalone = false } = {}) {
   const { request, env, data } = context;
   const { origin, pathname } = new URL(request.url);
-  const target = accessConfig(env, origin);
+  const target = standalone
+    ? (origin === praxisOrigin && env.PRAXIS_PRODUCTION_BRANCH &&
+       env.CF_PAGES_BRANCH === env.PRAXIS_PRODUCTION_BRANCH ? 'production' : null)
+    : accessConfig(env, origin);
   if (!target) return denied(403, 'environment_denied');
   const issuer = env.ACCESS_TEAM_DOMAIN;
-  const audience = env.SHARE_ACCESS_AUD;
-  const cutoff = Number(env.SHARE_SESSION_NOT_BEFORE);
+  const audience = standalone ? env.PRAXIS_SITE_ACCESS_AUD : env.SHARE_ACCESS_AUD;
+  const cutoff = Number(standalone ? env.PRAXIS_SESSION_NOT_BEFORE : env.SHARE_SESSION_NOT_BEFORE);
   if (!/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/.test(issuer || '') ||
       !/^[a-f0-9]{64}$/.test(audience || '') || !Number.isSafeInteger(cutoff) || cutoff < 1) {
     return denied(503, 'service_unavailable');
@@ -69,7 +73,12 @@ export async function guardShare(context, accessPlugin, { collection, api = fals
             !Number.isFinite(jwt.iat) || jwt.iat > now + 60) return denied(403, 'invalid_identity');
         if (jwt.exp <= now || jwt.iat < cutoff) return denied(401, 'session_expired');
         let roles;
-        try { roles = rolesFor(env, jwt.email.trim().toLowerCase()); }
+        try {
+          const email = jwt.email.trim().toLowerCase();
+          roles = standalone
+            ? { praxis: env.PRAXIS_SITE_OWNER?.trim().toLowerCase() === email ? 'owner' : undefined }
+            : rolesFor(env, email);
+        }
         catch { return denied(503, 'service_unavailable'); }
         const role = roles[collection];
         if (collection && !role) return denied(403, 'collection_denied');
@@ -80,7 +89,10 @@ export async function guardShare(context, accessPlugin, { collection, api = fals
           const ownerFeedWrite = opportunityWrite && ((request.method === 'PATCH' && /^\/api\/praxis-opportunities\/v1\/opportunities\/[a-zA-Z0-9_-]{1,128}$/.test(pathname)) || (request.method === 'POST' && /^\/api\/praxis-opportunities\/v1\/opportunities\/[a-zA-Z0-9_-]{1,128}\/(?:confirm-application|decision)$/.test(pathname))) && role === 'owner' && env.PRAXIS_OPPORTUNITIES_OWNER_WRITE === 'true';
           const ownerLifecycleWrite = request.method === 'POST' && pathname === '/api/praxis/v1/lifecycle'
             && role === 'owner' && env.PRAXIS_APPLICATIONS_OWNER_WRITE === 'true';
-          if (!reading && readOnly && !ownerFeedWrite && !ownerLifecycleWrite) return denied(405, 'read_only');
+          const ownerRadarSync = standalone && request.method === 'POST'
+            && pathname === '/api/praxis-opportunities/v1/sync'
+            && role === 'owner' && env.PRAXIS_RADAR_SYNC === 'true';
+          if (!reading && readOnly && !ownerFeedWrite && !ownerLifecycleWrite && !ownerRadarSync) return denied(405, 'read_only');
           if (!reading && role !== 'owner') return denied(403, 'write_denied');
           if (env.PRAXIS_ENABLED !== 'true' || !env.PRAXIS_DB) return denied(503, 'service_unavailable');
           const minute = Math.floor(now / 60);

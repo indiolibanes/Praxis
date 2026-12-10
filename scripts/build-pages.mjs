@@ -1,0 +1,35 @@
+import { build } from 'esbuild';
+import { copyFile, mkdir } from 'node:fs/promises';
+import { resolve } from 'node:path';
+
+const root = resolve(import.meta.dirname, '..');
+const site = resolve(root, 'web/praxis');
+const source = resolve(root, 'web/share/src');
+const output = resolve(site, 'dist');
+await mkdir(resolve(output, 'assets'), { recursive: true });
+await Promise.all([
+  build({
+    entryPoints: [resolve(source, 'scripts/praxis-career.js')],
+    bundle: true,
+    format: 'esm',
+    outfile: resolve(output, 'assets/praxis.js'),
+    plugins: [{
+      name: 'standalone-praxis-adapters',
+      setup(build) {
+        build.onResolve({ filter: /^\.\/share-http\.js$/ }, () => ({ path: resolve(site, 'http.js') }));
+        build.onResolve({ filter: /^\.\/vault-collections\.js$/ }, () => ({ path: resolve(site, 'session.js') }));
+        build.onResolve({ filter: /indeed\.svg\?inline$/ }, () => ({ path: resolve(site, 'indeed.svg') }));
+      },
+    }],
+    loader: { '.svg': 'dataurl' },
+  }),
+  copyFile(resolve(site, 'index.html'), resolve(output, 'index.html')),
+  copyFile(resolve(site, '404.html'), resolve(output, '404.html')),
+  copyFile(resolve(site, '_routes.json'), resolve(output, '_routes.json')),
+  copyFile(resolve(root, 'docs/assets/praxis-mark.svg'), resolve(output, 'assets/mark.svg')),
+  build({
+    stdin: { contents: "@import './shell.css';\n@import '../share/src/styles/praxis-workspace.css';", loader: 'css', resolveDir: site },
+    bundle: true,
+    outfile: resolve(output, 'assets/praxis.css'),
+  }),
+]);

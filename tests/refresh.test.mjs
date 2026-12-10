@@ -1,9 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { captureView, describeRefresh, idsOf } from '../web/share/src/scripts/praxis-refresh.js';
+import { captureView, dateLabel, describeRefresh, idsOf, radarDay } from '../web/share/src/scripts/praxis-refresh.js';
 
 const item = id => ({ id });
 const run = (status, completed_at = '2026-12-02T12:00:00Z') => ({ status, completed_at, started_at: completed_at });
+
+test('interprets the radar day in Campo Grande while keeping calendar-only dates', () => {
+  assert.equal(radarDay('2026-12-10T01:21:03.701Z'), '2026-12-09');
+  assert.equal(dateLabel('2026-12-10T01:21:03.701Z'), '09/12/2026');
+  assert.equal(dateLabel('2026-12-10'), '10/12/2026');
+  assert.equal(dateLabel(null), null);
+});
 
 test('reports new listings and the last completed sync', () => {
   const text = describeRefresh({

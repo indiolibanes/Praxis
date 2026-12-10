@@ -1,0 +1,43 @@
+:root {
+  --font-reading: system-ui, sans-serif;
+  --font-mono: ui-monospace, monospace;
+  --radius-block: .75rem;
+  --radius-control: .75rem;
+  --radius-panel: 1.25rem;
+  --radius-full: 999px;
+  --control-min-size: 2.75rem;
+  --control-prominent-size: 3rem;
+  --duration-fast: 140ms;
+  --duration-draw: 350ms;
+  --duration-slow: 400ms;
+  --duration-pulse: 600ms;
+  --duration-reveal: 480ms;
+  --duration-stagger: 35ms;
+  --duration-ambient: 2s;
+  --motion-standard: ease;
+  --motion-emphasized: cubic-bezier(.2, .8, .2, 1);
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; line-height: 1.5; }
+[hidden] { display: none !important; }
+.praxis-body { padding-bottom: 3rem; }
+.praxis-brand { display: flex; align-items: center; gap: 1rem; }
+.praxis-workspace [data-praxis-nav] { display: grid; }
+.praxis-workspace [data-praxis-nav] a {
+  display: flex;
+  align-items: center;
+  text-align: center;
+  text-decoration: none;
+  min-width: 0;
+}
+.praxis-workspace [data-praxis-nav] a > span {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: var(--nx-soft);
+  font-size: 1.15rem;
+}
+.praxis-workspace [data-praxis-nav] a:hover > span { background: var(--nx-soft-hover); }
+.praxis-workspace [data-praxis-nav] a[aria-current] > span { background: var(--nx-purple); color: #fff; }
