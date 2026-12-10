@@ -1,7 +1,8 @@
 import { unzipSync } from 'fflate';
 import { feedBody, feedJson } from '../../src/feed-http.mjs';
-import { radarMatches, radarStatus } from '../../src/radar-catalog.mjs';
-import { readRadarProfile, saveRadarProfile } from '../../src/radar-profile.mjs';
+import { radarMatches, radarStatus, regionalRadarStatus } from '../../src/radar-catalog.mjs';
+import { radarResumeDefaults, radarRoleEnabled, readRadarProfile, saveRadarProfile } from '../../src/radar-profile.mjs';
+import { getResume } from '../../src/resume.mjs';
 
 const maxResumeBytes = 5 * 1024 * 1024;
 const resumeTypes = {
@@ -48,7 +49,7 @@ async function readResume(request) {
 }
 
 export function personalRadarEnabled(env, identity) {
-  return env.PRAXIS_PERSONAL_RADAR === 'true' && Boolean(env.PRAXIS_RADAR_RESUMES) && identity?.role === 'member';
+  return Boolean(env.PRAXIS_RADAR_RESUMES) && radarRoleEnabled(env, identity?.role);
 }
 
 export async function radarApi(request, env, identity, path, now = new Date()) {
@@ -59,15 +60,17 @@ export async function radarApi(request, env, identity, path, now = new Date()) {
   const resumeKey = 'personal-radar/' + account + '/resume';
   try {
     if (path === 'profile' && request.method === 'GET') {
-      const [profile, file, status] = await Promise.all([
-        readRadarProfile(db, account), bucket.head(resumeKey), radarStatus(db, now),
+      const [profile, file, status, cv] = await Promise.all([
+        readRadarProfile(db, account), bucket.head(resumeKey), radarStatus(db, now), getResume(db, account),
       ]);
+      if (!profile.revision && identity.role === 'owner') profile.roles = [];
       const listings = profile.revision ? await radarMatches(db, profile, now) : [];
       return feedJson({profile, resume:file ? {name:file.customMetadata.name, size:file.size} : null,
-        items:listings.slice(0, 60), total:listings.length, ...status});
+        resumeDefaults:cv.revision ? radarResumeDefaults(cv.resume) : null,
+        items:listings.slice(0, 60), total:listings.length, ...regionalRadarStatus(status.sources, now, profile.states)});
     }
     if (path === 'profile' && request.method === 'PUT') {
-      const profile = await saveRadarProfile(db, account, await feedBody(request), now);
+      const profile = await saveRadarProfile(db, account, await feedBody(request), now, identity.role === 'owner');
       return profile ? feedJson({profile}) : feedJson({error:'radar_conflict'}, 409);
     }
     if (path === 'resume' && request.method === 'PUT') {
