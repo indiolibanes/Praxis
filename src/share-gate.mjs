@@ -106,7 +106,10 @@ export async function guardShare(context, accessPlugin, { collection, api = fals
           const ownerRadarSync = standalone && request.method === 'POST'
             && pathname === '/api/praxis-opportunities/v1/sync'
             && role === 'owner' && env.PRAXIS_RADAR_SYNC === 'true';
-          if (!reading && readOnly && !ownerFeedWrite && !ownerLifecycleWrite && !ownerRadarSync && !ownerAccountsWrite) return denied(405, 'read_only');
+          const personalRadarWrite = standalone && role === 'member' && env.PRAXIS_PERSONAL_RADAR === 'true'
+            && ((request.method === 'PUT' && /^\/api\/praxis-radar\/v1\/(?:profile|resume)$/.test(pathname))
+              || (request.method === 'DELETE' && pathname === '/api/praxis-radar/v1/resume'));
+          if (!reading && readOnly && !ownerFeedWrite && !ownerLifecycleWrite && !ownerRadarSync && !ownerAccountsWrite && !personalRadarWrite) return denied(405, 'read_only');
           if (!reading && !writer) return denied(403, 'write_denied');
           if (env.PRAXIS_ENABLED !== 'true' || !env.PRAXIS_DB) return denied(503, 'service_unavailable');
           const minute = Math.floor(now / 60);

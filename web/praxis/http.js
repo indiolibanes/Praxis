@@ -12,12 +12,13 @@ export const messages = {
   network: 'A comunicação com o Praxis falhou. Tente novamente.',
 };
 
-export async function requestPraxis(path) {
+export async function requestPraxis(path, options = {}) {
   const response = await fetch(path, {
+    ...options,
     credentials: 'same-origin',
     cache: 'no-store',
     redirect: 'manual',
-    headers: { Accept: 'application/json' },
+    headers: { Accept: 'application/json', ...options.headers },
   });
   if (response.type === 'opaqueredirect' || response.redirected) throw { code: 'authentication_required' };
   if (!response.headers.get('Content-Type')?.includes('application/json')) {

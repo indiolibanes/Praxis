@@ -49,6 +49,7 @@ the last click is always a person’s.
 | ● | **Applications** | One record per application, an immutable copy of what was really submitted, a full event history, Markdown export. |
 | ● | **Opportunities** | A curated feed of openings with relevance, platform tabs, filters and a one-tap decision. A missing listing is never assumed closed. |
 | ● | **Answers & knowledge** | Versioned answers to the questions every form asks, searchable and reusable. |
+| ● | **Personal Radar pilot** | Invited members save a search and a private résumé, browse verified listings, and opt in to a daily digest. See [pilot setup](docs/personal-radar.md). |
 | ● | **Accounts** | One installation, several people. Each account sees only its own records; the owner invites and pauses. See [accounts](docs/accounts.md). |
 | ● | **MCP server** | The same operations for AI clients — applications, the answer bank, Markdown export and Open with Gemini packages — with separate read and write scopes, per account. |
 | ○ | **Mail** | Professional mail over IMAP, full history: classify, link replies to applications, draft answers. Nothing leaves without approval. |

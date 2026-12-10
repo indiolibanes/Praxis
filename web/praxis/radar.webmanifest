@@ -1,0 +1,14 @@
+{
+  "id": "/personal-radar",
+  "name": "Praxis · Radar Pessoal",
+  "short_name": "Praxis",
+  "lang": "pt-BR",
+  "start_url": "/?view=radar",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#7a12c4",
+  "background_color": "#16121c",
+  "icons": [
+    {"src": "/assets/mark.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}
+  ]
+}

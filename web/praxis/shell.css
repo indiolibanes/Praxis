@@ -90,3 +90,12 @@ body { margin: 0; line-height: 1.5; }
   from { opacity: 0; transform: translateY(.5rem) scale(.98); box-shadow: 0 0 0 3px var(--nx-gold, #e9c75b); }
   to { opacity: 1; transform: none; box-shadow: 0 0 0 0 transparent; }
 }
+
+[data-praxis-radar][hidden] { display: none !important; }
+.praxis-radar form, .praxis-radar section { display: grid; gap: .7rem; margin-block: 1.25rem; }
+.praxis-radar fieldset { min-width: 0; display: flex; flex-wrap: wrap; gap: .75rem; }
+.praxis-radar .radar-input { display: grid; gap: .35rem; }
+.praxis-radar input, .praxis-radar select, .praxis-radar .praxis-button { max-width: 100%; }
+.praxis-radar .praxis-button { width: fit-content; }
+.praxis-radar .radar-job { display: grid; gap: .35rem; padding-block: 1rem; overflow-wrap: anywhere; }
+.praxis-radar .radar-job :is(h4,p) { margin: 0; }
