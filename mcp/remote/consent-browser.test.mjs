@@ -1,19 +1,19 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
-import { createInterface } from 'node:readline';
 import { consentPageHeaders } from './consent-page.mjs';
 
 const chromium = process.env.PRAXIS_TEST_CHROMIUM || 'chromium';
 
-async function waitFor(predicate) {
-  for (let i = 0; i < 100; i++) {
+async function waitFor(predicate, timeoutMs = 5000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
     const result = await predicate();
     if (result) return result;
     await delay(50);
@@ -21,7 +21,7 @@ async function waitFor(predicate) {
   throw new Error('Timed out waiting for the Chromium fixture');
 }
 
-test('native Chromium consent submits the expected Origin and follows the callback', {timeout:30000}, async t => {
+test('native Chromium consent submits the expected Origin and follows the callback', {timeout:45000}, async t => {
   const installed = spawnSync(chromium,['--version']).status === 0;
   if (!installed && !process.env.PRAXIS_TEST_CHROMIUM) return t.skip('Chromium is not installed');
   assert.equal(installed,true);
@@ -67,13 +67,21 @@ test('native Chromium consent submits the expected Origin and follows the callba
     '--remote-debugging-port=0','about:blank',
   ],{stdio:['ignore','ignore','pipe']});
   const exited = once(browser,'close');
-  const lines = createInterface({input:browser.stderr});
-  let endpoint, socket;
-  lines.on('line',line => { endpoint ||= line.match(/DevTools listening on ws:\/\/([^/]+)/)?.[1]; });
+  let stderr = '', socket;
+  browser.stderr.setEncoding('utf8');
+  browser.stderr.on('data', chunk => { stderr = (stderr + chunk).slice(-4000); });
   try {
     const origin = 'http://127.0.0.1:' + server.address().port;
-    await waitFor(() => endpoint);
-    const tabs = await (await fetch('http://' + endpoint + '/json/list')).json();
+    const port = await waitFor(async () => {
+      if (browser.exitCode !== null || browser.signalCode !== null) throw new Error('Chromium exited at startup: ' + stderr);
+      try {
+        const activePort = await readFile(join(profile,'DevToolsActivePort'),'utf8');
+        return activePort.match(/^(\d+)\n\//)?.[1];
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+      }
+    }, 20000);
+    const tabs = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json();
     socket = new WebSocket(tabs.find(tab => tab.type === 'page').webSocketDebuggerUrl);
     await once(socket,'open');
     let seq = 0;

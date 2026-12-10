@@ -23,9 +23,9 @@ export function consentError(status, code) {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Praxis · Conexão interrompida</title></head><body><main>
     <h1>Não foi possível conectar a Praxis</h1>
-    <p>${messages[code]}</p><p>Volte ao plugin e inicie novamente pelo botão Conectar.</p>
+    <p>${messages[code]}</p><p>Volte ao conector Praxis no aplicativo em que iniciou a conexão e selecione Conectar novamente.</p>
     <p>Referência: PRAXIS-${code.toUpperCase()}</p>
-    <p><a href="https://chatgpt.com/plugins">Voltar aos plugins do ChatGPT</a></p>
+    <p><a href="https://claude.ai/customize/connectors">Conectores do Claude</a> · <a href="https://chatgpt.com/plugins">Plugins do ChatGPT</a></p>
     </main></body></html>`, {status, headers:{
     'Content-Type':'text/html; charset=utf-8', 'Cache-Control':'no-store', 'Referrer-Policy':'no-referrer',
     'Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'",
