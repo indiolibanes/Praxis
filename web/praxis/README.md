@@ -55,3 +55,9 @@ through the existing application flow.
 Verify the custom domain and authenticated browser routes before redirecting
 portfolio traffic. To roll back, restore the previous portfolio rule. Keep
 the database and curator inbox intact.
+
+Owners and members can install the standalone site from **Instalar a
+Praxis** or their browser's install menu. Keep the existing manifest URL
+and ID so browsers can recognize earlier Personal Radar installs. The
+installed app opens the signed-in workspace online and does not use an
+offline cache for private data.

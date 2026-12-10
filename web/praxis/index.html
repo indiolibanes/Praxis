@@ -7,6 +7,8 @@
   <meta name="theme-color" content="#7a12c4">
   <title>Praxis · Personal Career Observatory</title>
   <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/praxis-192.png">
+  <link rel="manifest" href="/assets/radar.webmanifest" crossorigin="use-credentials">
   <link rel="stylesheet" href="/assets/praxis.css">
   <script type="module" src="/assets/standalone.js"></script>
 </head>
@@ -42,6 +44,10 @@
       <p data-praxis-message role="status">Consultando a Praxis…</p>
       <div data-praxis-actions hidden><a href="/cdn-cgi/access/logout">Renovar sessão</a> · <a href="">Tentar novamente</a></div>
       <section data-praxis-results aria-label="Conteúdo da Praxis"></section>
+      <div class="praxis-actions" data-praxis-install hidden>
+        <button class="praxis-button" type="button" aria-controls="praxis-install-help">Instalar a Praxis</button>
+        <p id="praxis-install-help" class="control-hint" role="status" hidden></p>
+      </div>
       <noscript><p>Ative o JavaScript para consultar os registros.</p></noscript>
     </div>
   </main>
