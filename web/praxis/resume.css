@@ -1,0 +1,177 @@
+/* Currículo: a résumé that reads like a dashboard. Same purple and gold as the
+   rest of Praxis; every colour comes from the workspace tokens. */
+.praxis-workspace :is(.praxis-entry-grid, .praxis-language, .praxis-resume-panel > label, .praxis-chip-editor__add) label:not(.praxis-check),
+.praxis-workspace .praxis-resume-panel > label:not(.praxis-check) { display: grid; align-content: end; gap: .35rem; min-width: 0; color: var(--nx-muted); font: .8rem/1.4 var(--font-reading); }
+.praxis-workspace :is(.praxis-entry-grid, .praxis-language, .praxis-chip-editor__add, .praxis-resume-panel > label:not(.praxis-check)) :is(input:not([type='checkbox']), select, textarea) {
+  box-sizing: border-box; width: 100%; min-width: 0; min-height: var(--control-prominent-size); padding: .6rem .9rem;
+  border: 1px solid transparent; border-radius: var(--radius-control); background: var(--nx-soft); color: var(--nx-ink); font: 1rem/1.4 var(--font-reading);
+}
+.praxis-workspace :is(input, select, textarea):user-invalid { border-color: #e5484d; }
+
+/* Header card: person, progress ring and four numbers. */
+.praxis-resume-hero { display: grid; gap: 1.25rem; margin: .5rem 0 1rem; padding: 1.25rem; border: 1px solid var(--nx-rule); border-radius: var(--radius-panel);
+  background: radial-gradient(22rem 10rem at 100% 0%, color-mix(in srgb, var(--nx-gold, #f4c95d) 16%, transparent), transparent 70%), var(--nx-bg); }
+.praxis-resume-person { display: flex; align-items: center; gap: 1rem; min-width: 0; }
+.praxis-resume-person p { margin: 0; }
+.praxis-resume-initial { display: grid; flex: none; place-items: center; width: 5rem; height: 5rem; border-radius: 50%; background: var(--nx-purple); color: #fff;
+  font: 700 2rem/1 var(--font-reading); box-shadow: 0 0 0 3px var(--nx-gold, #f4c95d); }
+.praxis-resume-person .praxis-profile-avatar { flex: none; box-shadow: 0 0 0 3px var(--nx-gold, #f4c95d); }
+.praxis-resume-name { font: 700 1.25rem/1.3 var(--font-reading); overflow-wrap: anywhere; }
+.praxis-resume-headline { color: var(--nx-link); font: 700 .95rem/1.4 var(--font-reading); overflow-wrap: anywhere; }
+.praxis-resume-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+.praxis-ring { position: relative; flex: none; width: 120px; height: 120px; }
+.praxis-ring svg { display: block; }
+.praxis-ring__track { fill: none; stroke: var(--nx-soft); stroke-width: 10; }
+.praxis-ring__value { fill: none; stroke: var(--nx-purple); stroke-width: 10; stroke-linecap: round; transition: stroke-dasharray var(--duration-slow) var(--motion-emphasized); }
+html[data-mode='autoral'] .praxis-ring__value { stroke: var(--nx-gold); }
+.praxis-ring__label { position: absolute; inset: 0; display: grid; place-content: center; margin: 0; text-align: center; }
+.praxis-ring__label strong { font: 700 1.6rem/1 var(--font-reading); }
+.praxis-ring__label span { max-width: 5.5rem; color: var(--nx-muted); font: .7rem/1.2 var(--font-reading); }
+.praxis-resume-next { flex: 1 1 14rem; min-width: 0; }
+.praxis-resume-next__title { margin: 0 0 .35rem; font: 700 .9rem/1.4 var(--font-reading); }
+.praxis-resume-next ul { margin: 0; padding-left: 1.1rem; }
+.praxis-link-button { min-height: 2.25rem; padding: 0; border: 0; background: none; color: var(--nx-link); font: 700 .9rem/1.4 var(--font-reading); text-align: left; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+.praxis-resume-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin: 0; }
+.praxis-resume-metrics > div { padding: .65rem .8rem; border-radius: var(--radius-block); background: var(--nx-soft); }
+.praxis-resume-metrics dt { color: var(--nx-muted); font: .75rem/1.3 var(--font-reading); }
+.praxis-resume-metrics dd { margin: 0; font: 700 1.1rem/1.3 var(--font-reading); }
+@media (min-width: 48rem) {
+  .praxis-resume-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
+  .praxis-resume-metrics { grid-column: 1 / -1; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* Tabs: a scrolling row of pills. */
+.praxis-tabs { display: flex; gap: .4rem; overflow-x: auto; margin: 0 0 1rem; padding: .25rem 0 .5rem; scrollbar-width: thin; }
+.praxis-tab { flex: none; min-height: var(--control-min-size); padding: .5rem 1rem; border: 0; border-radius: var(--radius-full); background: var(--nx-soft); color: var(--nx-ink); font: 700 .85rem/1.3 var(--font-reading); cursor: pointer; }
+.praxis-tab:hover { background: var(--nx-soft-hover); }
+.praxis-tab[aria-selected='true'] { background: var(--nx-purple); color: #fff; box-shadow: inset 0 0 0 1.5px var(--nx-gold, transparent); }
+.praxis-resume-panel { display: grid; gap: 1rem; min-width: 0; }
+.praxis-resume-panel:focus { outline: none; }
+
+/* Overview cards. */
+.praxis-resume-grid { display: grid; gap: 1rem; }
+@media (min-width: 48rem) { .praxis-resume-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .praxis-resume-card--wide { grid-column: 1 / -1; } }
+.praxis-resume-card { min-width: 0; padding: 1rem 1.1rem; border: 1px solid var(--nx-rule); border-radius: var(--radius-panel); }
+.praxis-workspace .praxis-resume-card .praxis-subheading { margin: 0 0 .75rem; padding: 0; border-top: 0; }
+.praxis-journey { position: relative; margin: 0; padding: 0 0 0 1.4rem; list-style: none; }
+.praxis-journey::before { content: ''; position: absolute; top: .4rem; bottom: .4rem; left: .4rem; width: 2px; background: var(--nx-rule); }
+.praxis-journey__item { position: relative; display: grid; gap: .1rem; padding-bottom: .9rem; }
+.praxis-journey__item::before { content: ''; position: absolute; top: .3rem; left: -1.25rem; width: .7rem; height: .7rem; border-radius: 50%; background: var(--nx-bg); box-shadow: 0 0 0 2px var(--nx-purple); }
+.praxis-journey__item.is-study::before { box-shadow: 0 0 0 2px var(--nx-link); border-radius: 2px; }
+.praxis-journey__item.is-current::before { background: var(--nx-gold, var(--nx-purple)); box-shadow: 0 0 0 2px var(--nx-gold, var(--nx-purple)), 0 0 0 6px color-mix(in srgb, var(--nx-gold, #f4c95d) 25%, transparent); }
+.praxis-journey__type { color: var(--nx-muted); font: 700 .7rem/1.3 var(--font-reading); letter-spacing: .04em; text-transform: uppercase; }
+.praxis-journey__meta { color: var(--nx-muted); font: .85rem/1.4 var(--font-reading); }
+.praxis-area-bar { display: flex; overflow: hidden; height: .85rem; border-radius: var(--radius-full); background: var(--nx-soft); }
+.praxis-area-bar__part { min-width: .4rem; flex-basis: 0; }
+.praxis-area-0 { background: #7a12c4; } .praxis-area-1 { background: #f4c95d; } .praxis-area-2 { background: #cfa2f7; }
+.praxis-area-3 { background: #3e9b8a; } .praxis-area-4 { background: #e07a5f; } .praxis-area-5 { background: #8d8a99; }
+.praxis-area-legend { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin: .6rem 0 1rem; padding: 0; list-style: none; font: .85rem/1.4 var(--font-reading); }
+.praxis-area-legend li { display: inline-flex; align-items: center; gap: .4rem; }
+.praxis-area-dot { width: .7rem; height: .7rem; border-radius: 50%; }
+.praxis-skill-bars { display: grid; gap: .45rem; margin: 0; padding: 0; list-style: none; }
+.praxis-skill-bars li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .75rem; font: .9rem/1.4 var(--font-reading); }
+.praxis-skill-meter { display: inline-flex; gap: .2rem; }
+.praxis-skill-meter span { width: 1.1rem; height: .45rem; border-radius: var(--radius-full); background: var(--nx-soft); }
+.praxis-skill-meter span.is-on { background: var(--nx-purple); }
+html[data-mode='autoral'] .praxis-skill-meter span.is-on { background: var(--nx-gold); }
+
+/* Suggestions from Praxis. */
+.praxis-suggest { padding: 1rem 1.1rem; border-radius: var(--radius-panel); background: color-mix(in srgb, var(--nx-purple) 12%, var(--nx-bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nx-purple) 35%, transparent); }
+.praxis-suggest__title { margin: 0 0 .25rem; font-size: 1rem; }
+.praxis-suggest__title::before { content: '✦ '; color: var(--nx-gold, var(--nx-link)); }
+.praxis-chip-suggestions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.praxis-chip-suggestions .control-hint { margin: 0; }
+.praxis-workspace .praxis-chip--suggestion { margin: 0; min-height: 2.25rem; border: 1px dashed var(--nx-link); background: transparent; cursor: pointer; }
+.praxis-workspace .praxis-chip--suggestion:hover { background: var(--nx-soft); }
+.praxis-tips { margin: 0; padding: .6rem .9rem .6rem 2rem; border-radius: var(--radius-block); background: var(--nx-soft); color: var(--nx-ink); font: .85rem/1.5 var(--font-reading); }
+.praxis-tips li::marker { content: '✦  '; color: var(--nx-gold, var(--nx-link)); }
+.praxis-inline-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.praxis-inline-suggest .control-hint { margin: 0; flex: 1 1 12rem; }
+.praxis-inline-suggest .praxis-button { min-height: 2.25rem; padding: .3rem .9rem; }
+
+/* Chip editor. */
+.praxis-chip-editor { display: grid; gap: .5rem; min-width: 0; }
+.praxis-chip-editor__label { margin: 0; color: var(--nx-muted); font: .8rem/1.4 var(--font-reading); }
+.praxis-chip-list { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0; padding: 0; list-style: none; }
+.praxis-chip-list:empty { display: none; }
+.praxis-workspace .praxis-chip--removable { display: inline-flex; align-items: center; gap: .25rem; margin: 0; padding-right: .2rem; }
+.praxis-chip--removable button { display: grid; place-items: center; width: 2rem; height: 2rem; border: 0; border-radius: 50%; background: transparent; color: inherit; font: 700 1rem/1 var(--font-reading); cursor: pointer; }
+.praxis-chip--removable button:hover { background: var(--nx-soft-hover); }
+.praxis-chip-editor__add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: end; }
+
+/* Entry cards for experiences, education and courses. */
+.praxis-entries { display: grid; gap: .75rem; }
+.praxis-entry-card { border: 1px solid var(--nx-rule); border-radius: var(--radius-panel); background: var(--nx-bg); }
+.praxis-entry-card[open] { box-shadow: inset 3px 0 0 var(--nx-purple); }
+.praxis-entry-card > summary { display: grid; gap: .1rem; min-height: var(--control-prominent-size); padding: .8rem 1rem; cursor: pointer; list-style: none; }
+.praxis-entry-card > summary::-webkit-details-marker { display: none; }
+.praxis-entry-card > summary::after { content: 'Editar ▾'; justify-self: start; color: var(--nx-link); font: 700 .75rem/1.4 var(--font-reading); }
+.praxis-entry-card[open] > summary::after { content: 'Recolher ▴'; }
+.praxis-entry-grid { display: grid; gap: .8rem; padding: 0 1rem 1rem; }
+@media (min-width: 40rem) { .praxis-entry-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.praxis-item-controls { flex-wrap: nowrap; margin: 0; padding: 0 1rem 1rem; }
+.praxis-item-controls .praxis-button { flex: 1 1 0; min-width: 0; min-height: var(--control-min-size); padding: .4rem .6rem; }
+.praxis-workspace .praxis-check { display: flex; align-items: center; gap: .6rem; min-height: var(--control-min-size); color: var(--nx-ink); font: .95rem/1.4 var(--font-reading); }
+.praxis-check input { width: 1.25rem; height: 1.25rem; accent-color: var(--nx-purple); }
+
+/* Skills with a four-step level control. */
+.praxis-skill-editor { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.praxis-skill-editor li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .25rem .75rem; padding: .5rem .25rem .5rem .9rem; border-radius: var(--radius-block); background: var(--nx-soft); }
+.praxis-skill-editor__name { font: 700 .95rem/1.4 var(--font-reading); overflow-wrap: anywhere; }
+.praxis-level { display: inline-flex; gap: .2rem; grid-row: 2; }
+.praxis-level__step { width: 2.75rem; height: 2.75rem; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.praxis-level__step::before { content: ''; display: block; width: 100%; height: .6rem; border-radius: var(--radius-full); background: var(--nx-bg); box-shadow: inset 0 0 0 1px var(--nx-rule); }
+.praxis-level__step.is-on::before { background: var(--nx-purple); box-shadow: none; }
+html[data-mode='autoral'] .praxis-level__step.is-on::before { background: var(--nx-gold); }
+.praxis-level__label { grid-row: 2; color: var(--nx-muted); font: .8rem/1.4 var(--font-reading); }
+.praxis-skill-editor .praxis-button { grid-row: 1; grid-column: 2; width: var(--control-min-size); min-height: var(--control-min-size); padding: 0; }
+.praxis-language { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: end; gap: .5rem; }
+.praxis-language .praxis-button { grid-column: 1 / -1; justify-self: start; }
+@media (min-width: 40rem) { .praxis-language { grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) auto; } .praxis-language .praxis-button { grid-column: auto; } }
+
+/* Job-search preferences as toggles. */
+.praxis-search-sentence { margin: 0; padding: 1rem 1.1rem; border-radius: var(--radius-panel); background: var(--nx-purple); color: #fff; font: 700 1rem/1.55 var(--font-reading); }
+.praxis-toggle-group { display: flex; flex-wrap: wrap; gap: .45rem; min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.praxis-toggle-group legend { width: 100%; margin-bottom: .45rem; padding: 0; font: 700 .9rem/1.4 var(--font-reading); }
+.praxis-toggle { position: relative; display: inline-flex; }
+.praxis-toggle input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.praxis-toggle span { display: inline-flex; align-items: center; min-height: var(--control-min-size); padding: .45rem 1rem; border-radius: var(--radius-full); background: var(--nx-soft); color: var(--nx-ink); font: 700 .85rem/1.3 var(--font-reading); }
+.praxis-toggle input:checked + span { background: var(--nx-purple); color: #fff; box-shadow: inset 0 0 0 1.5px var(--nx-gold, transparent); }
+.praxis-toggle input:checked + span::before { content: '✓ '; white-space: pre; }
+.praxis-toggle input:focus-visible + span { outline: 3px solid var(--nx-link); outline-offset: 2px; }
+.praxis-toggle-group--big .praxis-toggle span { min-height: var(--control-prominent-size); padding-inline: 1.4rem; font-size: 1rem; }
+.praxis-toggle-group--states { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.6rem, 1fr)); }
+.praxis-toggle-group--states .praxis-toggle span { justify-content: center; width: 100%; padding-inline: .5rem; }
+
+/* Save bar stays in reach on long forms; exports sit in a plain row below it. */
+.praxis-savebar { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; margin-top: 1.5rem; padding: .6rem 0;
+  border-top: 1px solid var(--nx-rule); background: var(--nx-bg); }
+.praxis-savebar .praxis-feedback { flex: 1 1 10rem; margin: 0; font-size: .85rem; }
+.praxis-savebar__extras { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0 0; }
+.praxis-savebar__extras .praxis-button { min-height: var(--control-min-size); padding: .4rem 1rem; font-size: .85rem; }
+
+/* Long shortcut labels wrap instead of running into each other on small phones. */
+.praxis-workspace [data-praxis-nav] a { overflow-wrap: anywhere; }
+@media (max-width: 26rem) { .praxis-workspace [data-praxis-nav] a { font-size: .72rem; } }
+/* Ten shortcuts on the standalone site: two even rows of five instead of eight and a straggler. */
+@media (min-width: 48rem) { .praxis-workspace [data-praxis-nav] { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+
+/* Printing: only the résumé sheet. */
+.praxis-print { display: none; }
+@media print {
+  body > :not(.praxis-print) { display: none !important; }
+  .praxis-print { display: block; max-width: 46rem; margin: 0 auto; color: #000; font: 11pt/1.45 Georgia, 'Times New Roman', serif; }
+  .praxis-print h1 { margin: 0; font: 700 20pt/1.2 system-ui, sans-serif; }
+  .praxis-print h2 { margin: 1.2em 0 .4em; padding-bottom: .15em; border-bottom: 1.5pt solid #7a12c4; font: 700 12pt/1.3 system-ui, sans-serif; text-transform: uppercase; letter-spacing: .04em; }
+  .praxis-print h3 { margin: .8em 0 0; font: 700 11pt/1.3 system-ui, sans-serif; }
+  .praxis-print__headline { margin: .2em 0; color: #4a0a78; font-weight: 700; }
+  .praxis-print__contact, .praxis-print__meta { margin: .1em 0; color: #444; font-size: 9.5pt; }
+  .praxis-print__text { white-space: pre-line; margin: .3em 0; }
+  .praxis-print ul { margin: .2em 0; padding-left: 1.2em; }
+}
+@media (prefers-reduced-motion: reduce) { .praxis-ring__value { transition: none; } }
+
+/* Gold is ornament on the light theme: data marks there use purple for contrast. */
+html[data-mode='autoral'][data-theme='light'] :is(.praxis-skill-meter span.is-on, .praxis-level__step.is-on::before) { background: var(--nx-purple); }
+html[data-mode='autoral'][data-theme='light'] .praxis-ring__value { stroke: var(--nx-purple); }
+@media (min-width: 48rem) { .praxis-tabs { flex-wrap: wrap; overflow: visible; } }

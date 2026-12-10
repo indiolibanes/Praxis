@@ -1,6 +1,7 @@
 // "Contas": who can use this Praxis. Everyone sees their own account; the owner
 // invites people and pauses or restores them. Each account only ever sees its own records.
 import { button, feedback, field } from './praxis-editor.js';
+import { personalProfile } from './praxis-profile.js';
 
 const api = '/api/praxis/v1/';
 const roles = { owner: 'Responsável', member: 'Membro' };
@@ -52,19 +53,21 @@ function row(list, account, owner, refresh) {
   });
 }
 
-export async function accounts(results, session) {
-  add(results, 'h2', 'Contas', 'praxis-heading');
+export async function accounts(results) {
+  add(results, 'h2', 'Minha conta', 'praxis-heading');
   const { account: me } = await call('me');
   const owner = me.role === 'owner';
   const card = add(results, 'section', null, 'praxis-account-card');
-  add(card, 'p', 'Você entrou como', 'overline');
-  add(card, 'strong', me.display_name || me.email, 'praxis-account-card__name');
-  add(card, 'p', (roles[me.role] || me.role) + ' · cada conta vê só os próprios registros.', 'control-hint');
+  add(card, 'p', 'E-mail de acesso', 'overline');
+  add(card, 'strong', me.email, 'praxis-account-card__name');
+  add(card, 'p', 'O Cloudflare Access pode usar um código por e-mail. Se você usa um provedor com senha, altere-a no próprio provedor.', 'control-hint');
+  if (owner) add(card, 'a', 'Gerenciar convites', 'praxis-back').href = '#praxis-invitations';
+  personalProfile(results, call);
   if (!owner) {
     add(results, 'p', 'Candidaturas, respostas, oportunidades e pacotes do “Abrir com o Gemini” são só seus. A pessoa responsável pela instalação gerencia os convites, mas não vê o seu conteúdo pela interface.');
     return;
   }
-  add(results, 'h3', 'Convidar alguém', 'praxis-subheading');
+  add(results, 'h3', 'Convidar alguém', 'praxis-subheading').id = 'praxis-invitations';
   add(results, 'p', 'Use o e-mail com que a pessoa vai entrar. O acesso só funciona depois que o mesmo e-mail estiver liberado no Cloudflare Access.', 'control-hint');
   const form = add(results, 'form', null, 'praxis-form praxis-invite');
   const email = field(form, 'E-mail', 'email', '', 320);

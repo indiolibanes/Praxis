@@ -49,11 +49,11 @@ async function attachDraftSuggestion(parent, role, intro, skills) {
     if (!response.ok) return;
     const { enabled, ai } = await response.json();
     if (!enabled || !parent.isConnected) return;
-    const suggest = button(parent, ai ? 'Sugerir com IA' : 'Reaproveitar dados salvos');
+    const suggest = button(parent, 'Sugerir com dados salvos');
     if (ai) {
       const notice = document.createElement('p');
       notice.className = 'control-hint';
-      notice.textContent = 'Ao pedir uma sugestão, a IA da Cloudflare compara o cargo com suas apresentações e competências anteriores.';
+      notice.textContent = 'Se o seu perfil estiver vazio, a IA da Cloudflare pode comparar o cargo com apresentações e competências de candidaturas anteriores.';
       parent.append(notice);
     }
     const message = feedback(parent);
@@ -64,7 +64,7 @@ async function attachDraftSuggestion(parent, role, intro, skills) {
       if (!job) { message.textContent = 'Informe o cargo para pedir uma sugestão.'; return; }
       suggest.disabled = true;
       preview.replaceChildren();
-      message.textContent = 'Buscando dados de candidaturas anteriores…';
+      message.textContent = 'Consultando seu perfil e histórico…';
       try {
         const result = await fetch(suggestionEndpoint, {
           method:'POST', credentials:'same-origin', headers:{ 'Content-Type':'application/json' },
@@ -79,17 +79,17 @@ async function attachDraftSuggestion(parent, role, intro, skills) {
         if (!suggestion) {
           message.textContent = method === 'ai'
             ? 'A IA não encontrou dados salvos relevantes para esta vaga.'
-            : 'Ainda não há uma apresentação ou competências salvas para reaproveitar.';
+            : 'Ainda não há dados profissionais para reaproveitar. Você pode preencher Meu perfil na sua conta.';
           return;
         }
-        message.textContent = method === 'ai'
-          ? 'A IA selecionou estes dados. Confira se ainda estão atualizados.'
-          : 'Encontrei dados salvos. Confira se são relevantes para esta vaga.';
+        message.textContent = method === 'profile' ? 'Sugestão com os dados do seu perfil. Revise para esta vaga.'
+          : method === 'ai' ? 'A IA selecionou estes dados. Confira se ainda estão atualizados.'
+            : 'Encontrei dados salvos. Confira se são relevantes para esta vaga.';
         const source = document.createElement('a');
-        source.href = '?view=applications&app=' + encodeURIComponent(suggestion.source.id);
+        source.href = method === 'profile' ? '?view=accounts' : '?view=applications&app=' + encodeURIComponent(suggestion.source.id);
         source.target = '_blank';
         source.rel = 'noopener';
-        source.textContent = 'Origem: candidatura #' + suggestion.source.reference;
+        source.textContent = method === 'profile' ? 'Origem: meu perfil' : 'Origem: candidatura #' + suggestion.source.reference;
         preview.append(source);
         const values = [[intro, suggestion.introduction], [skills, suggestion.skills.join('\n')]];
         for (const [, value] of values.filter(([, value]) => value)) {

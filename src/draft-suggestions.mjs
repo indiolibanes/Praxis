@@ -1,4 +1,5 @@
 import { requireAccount } from './applications.mjs';
+import { getCareerDetails } from './personal-profile.mjs';
 import { redact } from '../web/share/src/scripts/praxis-handoff-core.js';
 
 const model = '@cf/meta/llama-3.1-8b-instruct';
@@ -17,9 +18,31 @@ function reusableSkills(json) {
     : [];
 }
 
+function profileIntroduction(profile) {
+  const written = reusableText(profile.introduction, 1800);
+  if (written) return written;
+  const text = [];
+  const profession = reusableText(profile.profession, 140);
+  if (profession) text.push('Minha área de atuação é ' + profession.replace(/\.$/, '') + '.');
+  for (const [field, label] of [['experience_years', 'experiência profissional'], ['management_years', 'experiência em gestão']]) {
+    const years = profile[field];
+    if (years > 0) text.push('Tenho ' + years + (years === 1 ? ' ano de ' : ' anos de ') + label + '.');
+  }
+  const education = reusableText(profile.education, 500);
+  if (education) text.push('Minha formação inclui ' + education.replace(/\.$/, '') + '.');
+  return text.join(' ');
+}
+
 export async function suggestDraft(db, account, input, ai) {
   if (Object.keys(input).some(key => key !== 'role') || typeof input.role !== 'string'
       || !input.role.trim() || input.role.length > 300) throw new TypeError('Expected a job title');
+
+  const profile = await getCareerDetails(db, account);
+  const introduction = profileIntroduction(profile);
+  const profileSkills = reusableSkills(JSON.stringify(profile.skills));
+  if (introduction || profileSkills.length) {
+    return { suggestion:{ source:{ type:'profile' }, introduction, skills:profileSkills }, method:'profile' };
+  }
 
   const { results } = await db.prepare(`SELECT id, reference_number, professional_intro, selected_skills_json
     FROM applications WHERE account_id=? AND merged_into_id IS NULL

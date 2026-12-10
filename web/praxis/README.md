@@ -22,8 +22,28 @@ It uses the same run IDs and D1 ingestion contract as the curator Worker.
 The daily automation still conducts the search. The standalone project
 does not expose the machine feed API.
 
-Draft suggestions reuse professional introductions and skills from the
-signed-in person's prior Praxis applications. To enable job-specific
+Apply `migrations/0007_personal_profiles.sql` before deploying the editable
+self-service profile. Set `PRAXIS_PROFILE_PRIVATE_KEY` as a Pages secret
+with 32 cryptographically random bytes encoded as 64 hex characters to
+enable CPF and detailed address fields. Retain the key securely with
+database recovery material. If the secret is absent, the rest of the profile
+works and existing encrypted data is preserved. The contact email stays
+separate from the verified Cloudflare Access identity.
+
+Apply `migrations/0008_resumes.sql` before deploying the résumé (`?view=resume`).
+Each account keeps one structured résumé: experiences, education, courses,
+skills with levels, languages and job-search preferences (work mode, schedule,
+shifts, start date, states and cities). Writes are revision-guarded. The
+suggestions in the editor run in the browser on what the person typed; the
+“Revisar com o Gemini” button copies the résumé without name, contact or
+address and opens Gemini, and sends nothing itself. `GET /api/praxis/v1/me/resume/markdown`
+downloads the saved résumé as Markdown. The routes exist only on the
+standalone site, like the profile.
+
+Draft suggestions use the signed-in person's saved professional profile
+first. The profile stays in Praxis. For people with no usable career
+details, suggestions can reuse introductions and skills from their own
+prior applications. To enable job-specific
 selection, bind Workers AI as `PRAXIS_DRAFT_AI` and set
 `PRAXIS_DRAFT_AI_ENABLED=true`. An explicit suggestion request sends the
 job title and bounded professional excerpts to the model. The response can

@@ -86,6 +86,11 @@ test('standalone accounts: the owner claims the bootstrap account, invitees acti
   assert.equal(await run('friend@example.test', suggestion), 200);
   assert.equal(await run('friend@example.test', { ...suggestion, browserOrigin:prod }), 403);
   assert.equal(await run('friend@example.test', { ...suggestion, bindings:{ PRAXIS_APPLICATIONS_OWNER_WRITE:'false' } }), 405);
+  for (const path of ['/api/praxis/v1/me/profile', '/api/praxis/v1/me/photo']) {
+    assert.equal(await run('friend@example.test', { method:'PUT', path }), 200);
+    assert.equal(await run('friend@example.test', { method:'PUT', path, browserOrigin:prod }), 403);
+    assert.equal(await run('friend@example.test', { method:'POST', path }), 405);
+  }
   assert.equal(await run('friend@example.test', { method: 'POST', path: '/api/praxis/v1/accounts' }), 405);
   assert.equal(await run('owner@example.test', { method: 'POST', path: '/api/praxis/v1/accounts' }), 200);
   await setAccountStatus(db, account.id, { status: 'disabled' });
