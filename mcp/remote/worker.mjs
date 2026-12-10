@@ -7,6 +7,7 @@ import { createPraxisTools, toolDefinitions } from '../tools.mjs';
 import { applicationDefinitions, applicationToolScopes, applicationRead, applicationWrite, applicationMerge, opportunityManage, runApplicationTool } from '../application-tools.mjs';
 import { consumeInbox } from './curator-inbox.mjs';
 import { consentError, consentPageHeaders } from './consent-page.mjs';
+import { resolveAccount, validAccountId } from '../../src/accounts.mjs';
 
 import {
   origin, resource, read, write, scopes, chatgptClient, epoch, one,
@@ -14,10 +15,10 @@ import {
 } from './oauth-policy.mjs';
 export { PraxisOAuthReplay } from './replay.mjs';
 
-const version = '1.2.2';
+const version = '2.0.0';
 const statusTool = {
   name:'praxis_connection_status',
-  description:'Check the authenticated Praxis connection and the availability of the application store. Returns no records or credentials.',
+  description:'Check the authenticated Praxis connection: the account role, the granted scopes and whether the application store is ready. Returns no records or credentials.',
   inputSchema:{type:'object',additionalProperties:false,properties:{}},
   outputSchema:{type:'object'},
   annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false},
@@ -27,32 +28,44 @@ const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[c]);
 
-async function owner(request, env) {
+// Verifies the Access assertion and maps its email to an active Praxis account.
+// Returns { subject, account, role } or null; strangers and paused people are refused.
+async function accessIdentity(request, env) {
   const issuer = env.ACCESS_TEAM_DOMAIN;
   const assertion = request.headers.get('Cf-Access-Jwt-Assertion');
   if (!assertion || !/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/.test(issuer ?? '') ||
-      !env.PRAXIS_MCP_OWNER_EMAIL || !env.PRAXIS_MCP_OWNER_AUD) return null;
+      !env.PRAXIS_MCP_OWNER_EMAIL || !env.PRAXIS_MCP_OWNER_AUD || !env.PRAXIS_APPLICATIONS_DB) return null;
   try {
     const keys = createRemoteJWKSet(new URL('/cdn-cgi/access/certs', issuer));
     const { payload } = await jwtVerify(assertion, keys, {
       issuer, audience: env.PRAXIS_MCP_OWNER_AUD, algorithms: ['RS256'], requiredClaims: ['sub', 'exp', 'iat'],
     });
-    if (payload.email?.toLowerCase() !== env.PRAXIS_MCP_OWNER_EMAIL || !payload.sub) return null;
-    return payload.sub;
+    if (!payload.sub || typeof payload.email !== 'string') return null;
+    const account = await resolveAccount(env.PRAXIS_APPLICATIONS_DB, payload.email, env.PRAXIS_MCP_OWNER_EMAIL);
+    return account ? { subject: payload.sub, account: account.id, role: account.role } : null;
   } catch {
     return null;
   }
 }
 
+// A grant stays valid only while its account is active; pausing someone cuts their connector off.
+async function activeRole(env, account) {
+  if (!validAccountId(account) || !env.PRAXIS_APPLICATIONS_DB) return null;
+  const row = await env.PRAXIS_APPLICATIONS_DB.prepare("SELECT role FROM praxis_accounts WHERE id=? AND status='active'").bind(account).first();
+  return row?.role ?? null;
+}
+const curatorTools = new Set(toolDefinitions.map(tool => tool.name));
+
 // Dependency options are used by the local integration suite. The production
 // export below always binds these to the real Access verifier and Feed client.
-export function createWorker({ identify = owner, tools = createPraxisTools, cimd = true, accessTokenTTL = 600 } = {}) {
+export function createWorker({ identify = accessIdentity, tools = createPraxisTools, cimd = true, accessTokenTTL = 600 } = {}) {
   const authorization = {
     async fetch(request, env) {
       const url = new URL(request.url);
       if (url.pathname !== '/authorize') return deny(404);
-      const subject = await identify(request, env);
-      if (!subject) return consentError(403, 'owner');
+      const identity = await identify(request, env);
+      if (!identity?.subject || !validAccountId(identity.account)) return consentError(403, 'owner');
+      const subject = identity.subject;
       const oauth = env.OAUTH_PROVIDER;
       let stage = request.method === 'GET' ? 'start' : 'expired';
       try {
@@ -73,7 +86,7 @@ export function createWorker({ identify = owner, tools = createPraxisTools, cimd
           const { handle, headers } = await oauth.beginConsent(auth);
           for (const [name, value] of Object.entries(consentPageHeaders(auth.redirectUri))) headers.set(name, value);
           const readLabel = auth.scope.includes(read) ? '<p>Permitir leitura de oportunidades e do status das sincronizações.</p>' : '';
-          const writeLabel = auth.scope.includes(write) ?
+          const writeLabel = auth.scope.includes(write) && identity.role === 'owner' ?
             '<label><input type="checkbox" name="write">Permitir ingestão de oportunidades</label>' : '';
           const applicationLabels = [
             [applicationRead, 'application_read', 'Permitir leitura de candidaturas e respostas pessoais'],
@@ -115,14 +128,16 @@ export function createWorker({ identify = owner, tools = createPraxisTools, cimd
             auth.codeChallengeMethod !== 'S256' || !validClientId(auth.clientId)) return consentError(400, 'start');
         const consentFields = new Map([[write,'write'], [applicationRead,'application_read'],
           [applicationWrite,'application_write'], [applicationMerge,'application_merge'], [opportunityManage,'opportunity_manage']]);
-        const scope = auth.scope.filter(value => value === read || (consentFields.has(value) && form.get(consentFields.get(value)) === 'on'));
+        // Feed ingestion belongs to the curator's radar, which only the owner account runs.
+        const scope = auth.scope.filter(value => value === read || (consentFields.has(value) && form.get(consentFields.get(value)) === 'on'))
+          .filter(value => value !== write || identity.role === 'owner');
         if (!scope.length) {
           approved.headers.set('Location', authorizationErrorRedirect(auth, 'access_denied'));
         } else {
           const { redirectTo } = await oauth.completeAuthorization({
             request: auth, userId: subject, metadata: {},
             scope: auth.scope.includes('offline_access') ? [...scope, 'offline_access'] : scope,
-            props: { owner: env.PRAXIS_MCP_OWNER_EMAIL, issuer: origin, epoch: epoch(env) },
+            props: { account: identity.account, issuer: origin, epoch: epoch(env) },
           });
           approved.headers.set('Location', redirectTo);
         }
@@ -146,9 +161,9 @@ export function createWorker({ identify = owner, tools = createPraxisTools, cimd
       const requestOrigin = request.headers.get('Origin');
       if (requestOrigin && requestOrigin !== origin && requestOrigin !== 'https://chatgpt.com') return deny(403);
       const auth = ctx.auth;
-      if (!env.PRAXIS_MCP_OWNER_EMAIL || ctx.props?.owner !== env.PRAXIS_MCP_OWNER_EMAIL ||
-          ctx.props?.issuer !== origin || ctx.props?.epoch !== epoch(env) ||
-          !auth?.userId || auth.audience !== resource) {
+      const account = ctx.props?.account;
+      const role = ctx.props?.issuer === origin && ctx.props?.epoch === epoch(env) ? await activeRole(env, account) : null;
+      if (!role || !auth?.userId || auth.audience !== resource) {
         return new Response(null, {status:401, headers:{
           'Cache-Control':'no-store', 'WWW-Authenticate':bearerChallenge(read, 'invalid_token'),
         }});
@@ -161,7 +176,7 @@ export function createWorker({ identify = owner, tools = createPraxisTools, cimd
       }
       const server = new Server({ name: 'praxis-mcp', version }, { capabilities: { tools: {} } });
       server.setRequestHandler(ListToolsRequestSchema, () => ({
-        tools: [statusTool, ...toolDefinitions, ...(env.PRAXIS_APPLICATIONS_DB ? applicationDefinitions : [])].map(tool => {
+        tools: [statusTool, ...(role === 'owner' ? toolDefinitions : []), ...(env.PRAXIS_APPLICATIONS_DB ? applicationDefinitions : [])].map(tool => {
           const securitySchemes = [{type:'oauth2', scopes:[toolScopes.get(tool.name) ?? read]}];
           return { ...tool, securitySchemes, _meta:{securitySchemes} };
         }),
@@ -169,7 +184,7 @@ export function createWorker({ identify = owner, tools = createPraxisTools, cimd
       server.setRequestHandler(CallToolRequestSchema, async ({params}) => {
         const inspection = params.name === statusTool.name;
         const scope = inspection ? (auth.scope.includes(applicationRead) ? applicationRead : read) : toolScopes.get(params.name);
-        if (!scope) return {isError:true, content:[{type:'text',text:'Unknown Praxis tool.'}]};
+        if (!scope || (curatorTools.has(params.name) && role !== 'owner')) return {isError:true, content:[{type:'text',text:'Unknown Praxis tool.'}]};
         if (!auth.scope.includes(scope)) {
           const requested = [...new Set([...auth.scope.filter(value => scopes.includes(value)), scope])].join(' ');
           return {isError:true, content:[{type:'text',text:'Additional Praxis consent is required.'}],
@@ -181,17 +196,17 @@ export function createWorker({ identify = owner, tools = createPraxisTools, cimd
             if (Object.keys(params.arguments ?? {}).length) throw new TypeError('Unexpected arguments');
             let application_storage = 'unavailable';
             if (auth.scope.includes(applicationRead) && env.PRAXIS_APPLICATIONS_DB) {
-              const table = await env.PRAXIS_APPLICATIONS_DB.prepare('SELECT 1 AS ok FROM applications LIMIT 1').first();
+              const table = await env.PRAXIS_APPLICATIONS_DB.prepare('SELECT 1 AS ok FROM applications WHERE account_id=? LIMIT 1').bind(account).first();
               application_storage = table?.ok === 1 ? 'ready' : 'empty';
             } else if (!auth.scope.includes(applicationRead)) {
               application_storage = 'not_authorized';
             }
-            const status = {authenticated:true,version,application_storage,scopes:auth.scope.filter(value => scopes.includes(value))};
+            const status = {authenticated:true,version,role,application_storage,scopes:auth.scope.filter(value => scopes.includes(value))};
             return {content:[{type:'text',text:JSON.stringify(status)}],structuredContent:status};
           }
           if (applicationToolScopes.has(params.name)) {
             if (!env.PRAXIS_APPLICATIONS_DB) return {isError:true, content:[{type:'text',text:'Application storage is unavailable.'}]};
-            const result = await runApplicationTool(env.PRAXIS_APPLICATIONS_DB, auth.userId, params.name, params.arguments ?? {});
+            const result = await runApplicationTool(env.PRAXIS_APPLICATIONS_DB, account, auth.userId, params.name, params.arguments ?? {});
             return {isError:Boolean(result.error), content:[{type:'text',text:JSON.stringify(result)}], structuredContent:result};
           }
           return await tools(env).call(params.name, params.arguments ?? {});
@@ -217,8 +232,7 @@ export function createWorker({ identify = owner, tools = createPraxisTools, cimd
     scopesSupported: [...scopes, 'offline_access'], requiredScopes: [read],
     accessTokenTTL, refreshTokenTTL: 30 * 24 * 3600, refreshTokenIdleTTL: 30 * 24 * 3600,
     async tokenExchangeCallback({ env, props, grantType, grantId, resource: audience }) {
-      if (audience !== resource || props?.owner !== env.PRAXIS_MCP_OWNER_EMAIL ||
-          props?.issuer !== origin || props?.epoch !== epoch(env)) {
+      if (audience !== resource || props?.issuer !== origin || props?.epoch !== epoch(env) || !await activeRole(env, props?.account)) {
         throw new OAuthError('invalid_grant', {description:'The authorization grant is not valid.'});
       }
       if (grantType === 'authorization_code' &&

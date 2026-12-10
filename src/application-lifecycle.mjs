@@ -1,4 +1,4 @@
-import { getApplication, listApplications } from './applications.mjs';
+import { getApplication, listApplications, requireAccount } from './applications.mjs';
 import { STATUSES } from './validation.mjs';
 import { applicationIdentity, applicationCandidates, jobIdentity, matchingApplications, normalizedLabel, sameJob } from './job-identity.mjs';
 
@@ -68,9 +68,9 @@ async function receipt(db, principal, operation, input) {
   };
 }
 
-export async function findDuplicates(db, input) {
+export async function findDuplicates(db, account, input) {
   keys(input, ['id', 'company', 'role', 'platform', 'external_job_id', 'job_url']);
-  const rows = await applicationCandidates(db);
+  const rows = await applicationCandidates(db, requireAccount(account));
   const subject = input.id ? rows.find(row => row.id === identifier(input.id)) : null;
   if (input.id && !subject) return { error:'not_found' };
   const company = subject?.company_name ?? input.company;
@@ -88,14 +88,15 @@ export async function findDuplicates(db, input) {
         && normalizedLabel(role) === normalizedLabel(row.role);
       return strong || sameTitle ? [{ ...row, evidence:strong ? 'job_identity' : 'company_and_role' }] : [];
     });
-  return { items, opportunities:await matchingOpportunities(db,identity,subject?.id) };
+  return { items, opportunities:await matchingOpportunities(db,account,identity,subject?.id) };
 }
 
-async function matchingOpportunities(db, identity, applicationId) {
+async function matchingOpportunities(db, account, identity, applicationId) {
   if (!identity.canonical && !identity.key && !applicationId) return [];
   const sources = await db.prepare(`SELECT o.id, o.revision, o.company, o.role, o.canonical_url,
     o.application_id, s.canonical_url AS source_url, s.platform, s.external_id
-    FROM praxis_opportunities o LEFT JOIN praxis_opportunity_sources s ON s.opportunity_id=o.id`).bind().all();
+    FROM praxis_opportunities o LEFT JOIN praxis_opportunity_sources s ON s.opportunity_id=o.id
+    WHERE o.account_id=?`).bind(account).all();
   const opportunities = new Map();
   for (const row of sources.results) {
     if ((applicationId && row.application_id === applicationId) || sameJob(identity, jobIdentity(row.canonical_url)) ||
@@ -106,14 +107,15 @@ async function matchingOpportunities(db, identity, applicationId) {
   return [...opportunities.values()];
 }
 
-export async function mergeApplications(db, principal, input) {
+export async function mergeApplications(db, account, principal, input) {
+  requireAccount(account);
   keys(input, ['key', 'source_id', 'target_id', 'source_revision', 'target_revision', 'confirmed', 'dry_run']);
   const source = identifier(input.source_id), target = identifier(input.target_id);
   revision(input.source_revision); revision(input.target_revision);
   if (source === target || (input.dry_run !== true && input.confirmed !== true)) throw new TypeError('Explicit merge confirmation required');
   const tx = input.dry_run === true ? null : await receipt(db, principal, 'merge_application', input);
   if (tx?.previous) return tx.previous;
-  const rows = await applicationCandidates(db);
+  const rows = await applicationCandidates(db, account);
   const sourceRow = rows.find(row => row.id === source && !row.merged_into_id);
   const targetRow = rows.find(row => row.id === target && !row.merged_into_id);
   if (!sourceRow || !targetRow) return { error:'not_found' };
@@ -126,13 +128,14 @@ export async function mergeApplications(db, principal, input) {
       preserves:['questions','answer_versions','attachments','opportunity_links','application_events','source_record']};
   }
   return tx.commit({ id:target, revision:input.target_revision + 1, merged_id:source }, [{
-    sql:'(SELECT count(*) FROM applications WHERE merged_into_id IS NULL AND ((id=? AND revision=?) OR (id=? AND revision=?)))=2',
-    args:[source, input.source_revision, target, input.target_revision],
+    sql:'(SELECT count(*) FROM applications WHERE account_id=? AND merged_into_id IS NULL AND ((id=? AND revision=?) OR (id=? AND revision=?)))=2',
+    args:[account, source, input.source_revision, target, input.target_revision],
   }], [db.prepare(`INSERT INTO praxis_application_merges(id,source_id,target_id,source_revision,target_revision,created_at)
     SELECT ?,?,?,?,?,? WHERE ${tx.guard}`).bind(tx.nonce, source, target, input.source_revision, input.target_revision, stamp(), ...tx.args)]);
 }
 
-export async function decideOpportunity(db, principal, input) {
+export async function decideOpportunity(db, account, principal, input) {
+  requireAccount(account);
   keys(input, ['key','id','revision','decision','reason','confirmed','personal_notes']);
   const id = identifier(input.id);
   revision(input.revision);
@@ -144,7 +147,7 @@ export async function decideOpportunity(db, principal, input) {
       (typeof input.personal_notes !== 'string' || input.personal_notes.length > 5000)) throw new TypeError('Invalid personal notes');
   const tx = await receipt(db,principal,'opportunity_decision',input);
   if (tx.previous) return tx.previous;
-  const current = await db.prepare('SELECT manual_state, application_id, revision, personal_notes FROM praxis_opportunities WHERE id=?').bind(id).first();
+  const current = await db.prepare('SELECT manual_state, application_id, revision, personal_notes FROM praxis_opportunities WHERE id=? AND account_id=?').bind(id, account).first();
   if (!current) return {error:'not_found'};
   if (current.revision !== input.revision) return {error:'revision_conflict'};
   if (current.application_id || current.manual_state === 'submitted') return {error:'opportunity_already_applied'};
@@ -153,8 +156,8 @@ export async function decideOpportunity(db, principal, input) {
       (previous === 'discarded' ? input.decision === 'select' : input.decision === 'restore')) return {error:'invalid_transition'};
   const notes = Object.hasOwn(input,'personal_notes') ? input.personal_notes : current.personal_notes;
   const conditions = [{
-    sql:'EXISTS (SELECT 1 FROM praxis_opportunities WHERE id=? AND revision=? AND application_id IS NULL AND manual_state=?)',
-    args:[id,input.revision,previous],
+    sql:'EXISTS (SELECT 1 FROM praxis_opportunities WHERE id=? AND account_id=? AND revision=? AND application_id IS NULL AND manual_state=?)',
+    args:[id,account,input.revision,previous],
   }];
   if (state === previous && notes === current.personal_notes) {
     return tx.commit({id,revision:current.revision,state,unchanged:true},conditions,[]);
@@ -223,7 +226,8 @@ function addAnswer(db, tx, applicationId, answer, time, conditions, writes) {
   );
 }
 
-export async function writeApplication(db, principal, operation, input) {
+export async function writeApplication(db, account, principal, operation, input) {
+  requireAccount(account);
   keys(input, ['key','id','revision','opportunity_id','opportunity_revision','confirmed','submitted_at',
     'company','role','job_url','platform','external_job_id','status','notes','requested_salary','currency',
     'salary_period','professional_intro','cover_letter','selected_skills','submission_evidence','answers']);
@@ -235,7 +239,7 @@ export async function writeApplication(db, principal, operation, input) {
   if (operation === 'status' && (!input.id || !input.status || Object.keys(input).some(key => !['key','id','revision','status'].includes(key)))) throw new TypeError('Only status may be changed');
   const tx = await receipt(db, principal, operation, input);
   if (tx.previous) return tx.previous;
-  const rows = await applicationCandidates(db);
+  const rows = await applicationCandidates(db, account);
   const explicitId = input.id ? identifier(input.id) : null;
   let declaredIdentity = jobIdentity(input.job_url,input.platform,input.external_job_id);
   // Confirming a record by its ID alone still names a job: the one recorded on it, which the feed may also hold.
@@ -244,13 +248,13 @@ export async function writeApplication(db, principal, operation, input) {
     rows.find(row => row.id === explicitId && !row.merged_into_id);
   if (recorded) declaredIdentity = applicationIdentity(recorded);
   const linkedByIdentity = submitting && !input.opportunity_id && (declaredIdentity.canonical || declaredIdentity.key)
-    ? (await matchingOpportunities(db,declaredIdentity)).filter(item => !recorded || !item.application_id || item.application_id === explicitId) : [];
+    ? (await matchingOpportunities(db,account,declaredIdentity)).filter(item => !recorded || !item.application_id || item.application_id === explicitId) : [];
   if (linkedByIdentity.length > 1) return {error:'opportunity_requires_review'};
   const opportunityId = input.opportunity_id ?? linkedByIdentity[0]?.id;
   const opportunityRevision = input.opportunity_id ? revision(input.opportunity_revision) : linkedByIdentity[0]?.revision;
   const opportunity = opportunityId ? await db.prepare(`SELECT o.*, s.platform, s.original_url, s.external_id
     FROM praxis_opportunities o LEFT JOIN praxis_opportunity_sources s ON s.opportunity_id=o.id
-    WHERE o.id=? ORDER BY s.created_at, s.id LIMIT 1`).bind(identifier(opportunityId)).first() : null;
+    WHERE o.id=? AND o.account_id=? ORDER BY s.created_at, s.id LIMIT 1`).bind(identifier(opportunityId), account).first() : null;
   if (opportunityId && !opportunity) return { error:'not_found' };
   const company = input.company ?? opportunity?.company, role = input.role ?? opportunity?.role;
   const jobUrl = input.job_url ?? opportunity?.original_url;
@@ -269,7 +273,7 @@ export async function writeApplication(db, principal, operation, input) {
   const matches = [...matched.values()];
   if (matches.length > 1) return { error:'possible_duplicate' };
   const target = explicitId ?? opportunity?.application_id ?? matches[0]?.id;
-  const current = target && await db.prepare('SELECT * FROM applications WHERE id=? AND merged_into_id IS NULL').bind(target).first();
+  const current = target && await db.prepare('SELECT * FROM applications WHERE id=? AND account_id=? AND merged_into_id IS NULL').bind(target, account).first();
   if (target && !current) return { error:'not_found' };
   if (current && !explicitId) return { error:'existing_application', id:current.id, revision:current.revision };
   if (matches[0] && explicitId && matches[0].id !== explicitId) return { error:'possible_duplicate' };
@@ -304,16 +308,16 @@ export async function writeApplication(db, principal, operation, input) {
   if (!current || input.job_url || input.platform || input.external_job_id) {
     // The cross-platform identity check is performed before the batch. Reject
     // a stale snapshot even when aliases have different indexed URLs.
-    conditions.push({sql:'(SELECT count(*) FROM applications)=? AND (SELECT coalesce(sum(revision),0) FROM applications)=?',
-      args:[rows.length,rows.reduce((sum,row) => sum + row.revision, 0)]});
+    conditions.push({sql:'(SELECT count(*) FROM applications WHERE account_id=?)=? AND (SELECT coalesce(sum(revision),0) FROM applications WHERE account_id=?)=?',
+      args:[account,rows.length,account,rows.reduce((sum,row) => sum + row.revision, 0)]});
   }
-  if (current) conditions.push({sql:'EXISTS(SELECT 1 FROM applications WHERE id=? AND revision=? AND merged_into_id IS NULL)',args:[appId,input.revision]});
-  if (opportunity) conditions.push({sql:'EXISTS(SELECT 1 FROM praxis_opportunities WHERE id=? AND revision=? AND (application_id IS NULL OR application_id=?))',
-    args:[opportunity.id, opportunityRevision, appId]});
+  if (current) conditions.push({sql:'EXISTS(SELECT 1 FROM applications WHERE id=? AND account_id=? AND revision=? AND merged_into_id IS NULL)',args:[appId,account,input.revision]});
+  if (opportunity) conditions.push({sql:'EXISTS(SELECT 1 FROM praxis_opportunities WHERE id=? AND account_id=? AND revision=? AND (application_id IS NULL OR application_id=?))',
+    args:[opportunity.id, account, opportunityRevision, appId]});
 
   const companyId = input.company || !current ? crypto.randomUUID() : current.company_id;
-  if (input.company || !current) push(`INSERT INTO companies(id,name,created_at,updated_at) SELECT ?,?,?,? WHERE ${tx.guard}`,
-    companyId, string(company, 300, 'company'), time, time);
+  if (input.company || !current) push(`INSERT INTO companies(id,account_id,name,created_at,updated_at) SELECT ?,?,?,?,? WHERE ${tx.guard}`,
+    companyId, account, string(company, 300, 'company'), time, time);
   if (platform && (!current || input.platform)) push(`INSERT INTO platforms(id,name,created_at) SELECT ?,?,? WHERE
     NOT EXISTS (SELECT 1 FROM platforms WHERE lower(name)=lower(?)) AND ${tx.guard} ON CONFLICT(name) DO NOTHING`,
     crypto.randomUUID(), platform, time, platform);
@@ -328,11 +332,11 @@ export async function writeApplication(db, principal, operation, input) {
     companyId, input.role ?? current.role, input.job_url ?? current.job_url, input.job_url ? identity.canonical : current.canonical_url,
     input.external_job_id ?? current.external_job_id, input.platform ?? null, status, submittedAt, archivedAt, time, ...metadata.map(key => values[key]), appId);
   } else {
-    push(`INSERT INTO applications(id,reference_number,company_id,platform_id,role,job_url,canonical_url,external_job_id,
+    push(`INSERT INTO applications(id,account_id,reference_number,company_id,platform_id,role,job_url,canonical_url,external_job_id,
       status,submitted_at,archived_at,created_at,updated_at${metadata.map(key => ',' + key).join('')})
-      SELECT ?,COALESCE((SELECT MAX(reference_number) FROM applications),0)+1,?,
+      SELECT ?,?,COALESCE((SELECT MAX(reference_number) FROM applications WHERE account_id=?),0)+1,?,
       (SELECT id FROM platforms WHERE lower(name)=lower(?) ORDER BY id LIMIT 1),?,?,?,?,?,?,?,?,?${metadata.map(() => ',?').join('')}
-      WHERE ${tx.guard}`, appId, companyId, platform ?? null, role, jobUrl ?? null, identity.canonical, externalId ?? null,
+      WHERE ${tx.guard}`, appId, account, account, companyId, platform ?? null, role, jobUrl ?? null, identity.canonical, externalId ?? null,
     status, submittedAt, archivedAt, time, time, ...metadata.map(key => values[key]));
   }
   for (const answer of answers) addAnswer(db, tx, appId, answer, time, conditions, writes);

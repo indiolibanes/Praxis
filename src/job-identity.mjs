@@ -37,11 +37,13 @@ export function applicationIdentity(row) {
   }
 }
 
-export async function applicationCandidates(db) {
+export async function applicationCandidates(db, account) {
+  if (typeof account !== 'string' || !account) throw new TypeError('Account required');
   const { results } = await db.prepare(`SELECT a.id, a.reference_number, a.role, a.job_url, a.canonical_url,
     a.external_job_id, a.merged_into_id, a.revision, a.submitted_at, a.status,
     p.name AS platform_name, c.name AS company_name
-    FROM applications a JOIN companies c ON c.id=a.company_id LEFT JOIN platforms p ON p.id=a.platform_id`).bind().all();
+    FROM applications a JOIN companies c ON c.id=a.company_id LEFT JOIN platforms p ON p.id=a.platform_id
+    WHERE a.account_id=?`).bind(account).all();
   return results;
 }
 

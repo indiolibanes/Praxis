@@ -1,4 +1,7 @@
 import { decideOpportunity, findDuplicates, getApplication, listApplications, mergeApplications, writeApplication } from '../src/application-lifecycle.mjs';
+import { createKnowledge, knowledgeHistory, reviseKnowledge, searchKnowledge } from '../src/knowledge-service.mjs';
+import { applicationMarkdown } from '../src/markdown-export.mjs';
+import { blocked as blockedName, buildPackage, destinations, templates } from '../web/share/src/scripts/praxis-handoff-core.js';
 
 export const applicationRead = 'praxis:applications:read';
 export const applicationWrite = 'praxis:applications:write';
@@ -47,6 +50,18 @@ const operations = [
   ['decide_opportunity', opportunityManage, 'Record the owner’s explicit decision to select, discard, or restore a feed opportunity. Discard requires a reason and does not create, withdraw, or reject an application. Use confirm_application to record a submission.', schema({
     key,id,revision,confirmed:{type:'boolean',const:true},decision:{type:'string',enum:['select','discard','restore']},reason:text(1000),
   }, ['key','id','revision','confirmed','decision'])],
+  ['search_knowledge', applicationRead, 'Search the reusable answer bank (bios, motivations, recurring form answers) by words in the title or text. Returns current versions with their revision for later edits.', schema({query:{type:'string',maxLength:200}})],
+  ['get_knowledge_history', applicationRead, 'Read every version of one answer-bank entry, oldest first. Versions are immutable.', schema({id}, ['id'])],
+  ['save_knowledge', applicationWrite, 'Create an answer-bank entry, or add a new version to one by passing its id and current revision. Never overwrites history. Mark AI-written text as unverified until the person reviews it.', schema({
+    id, expected_revision:revision, title:text(300), content:text(20000), language:{type:'string',pattern:'^[a-z]{2}(-[A-Z]{2})?$'},
+    verification_status:{type:'string',enum:['draft','reviewed','unknown']}, provenance:text(300),
+  }, ['content'])],
+  ['export_application_markdown', applicationRead, 'Export one application, with questions, answer versions and history, as Markdown ready for Obsidian or for the person to keep. Supply the stable ID.', schema({id}, ['id'])],
+  ['build_handoff_package', applicationRead, 'Build an “Open with Gemini” package: one Markdown document with the request and the given files, credential files refused and secrets redacted. Returns the text, the estimated tokens and the link to open for the chosen assistant. Nothing is sent anywhere; the person pastes it.', schema({
+    request:{type:'string',maxLength:20000}, template:{type:'string',enum:Object.keys(templates)},
+    destination:{type:'string',enum:Object.keys(destinations)},
+    files:{type:'array',maxItems:50,items:schema({name:text(300),text:{type:'string',maxLength:2*1024*1024}}, ['name','text'])},
+  })],
   ['find_duplicates', applicationRead, 'Find exact job identities and possible matches by normalized company and title. Review all matches before any merge.', schema({id,company:text(300),role:text(300),platform:text(300),external_job_id:text(300),job_url:text(4096)})],
   ['preview_merge', applicationMerge, 'Compare two records, detect disagreements, and preview the canonical target without making changes.', schema({
     source_id:id,target_id:id,source_revision:revision,target_revision:revision,
@@ -71,13 +86,14 @@ function pageOffset(input) {
   if (!Number.isSafeInteger(value) || value < 0 || value > offset.maximum) throw new TypeError('Invalid offset');
   return value;
 }
-async function historyPage(db, sql, recordId, start) {
+async function historyPage(db, sql, recordId, account, start) {
   if (!validId(recordId)) throw new TypeError('Invalid ID');
-  const {results} = await db.prepare(sql).bind(recordId, pageSize + 1, start).all();
+  const {results} = await db.prepare(sql).bind(recordId, account, pageSize + 1, start).all();
   return {items:results.slice(0,pageSize),next:results.length > pageSize ? start + pageSize : null};
 }
 
-export async function runApplicationTool(db, principal, name, input) {
+export async function runApplicationTool(db, account, principal, name, input) {
+  if (typeof account !== 'string' || !/^acct_[a-zA-Z0-9_-]{1,120}$/.test(account)) throw new TypeError('Account required');
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new TypeError('Expected object');
   const definition = applicationDefinitions.find(tool => tool.name === name);
   if (!definition || Object.keys(input).some(key => !Object.hasOwn(definition.inputSchema.properties, key))) throw new TypeError('Invalid arguments');
@@ -88,11 +104,11 @@ export async function runApplicationTool(db, principal, name, input) {
         if (typeof input.query !== 'string' || !input.query.trim() || input.query.length > 200) throw new TypeError('Invalid query');
         const {results} = await db.prepare(`SELECT a.id,a.reference_number,c.name AS company_name,a.role,a.status,a.submitted_at,a.revision
           FROM applications a JOIN companies c ON a.company_id=c.id
-          WHERE a.merged_into_id IS NULL AND instr(lower(c.name || ' ' || a.role), lower(?))>0
-          ORDER BY a.reference_number DESC LIMIT 101 OFFSET ?`).bind(input.query.trim(),start).all();
+          WHERE a.account_id=? AND a.merged_into_id IS NULL AND instr(lower(c.name || ' ' || a.role), lower(?))>0
+          ORDER BY a.reference_number DESC LIMIT 101 OFFSET ?`).bind(account,input.query.trim(),start).all();
         return {items:results.slice(0,100),next:results.length > 100 ? start + 100 : null};
       }
-      const {items,next} = await listApplications(db, start);
+      const {items,next} = await listApplications(db, account, start);
       return {items:items.map(summary),next};
     }
     case 'praxis_get_application': {
@@ -100,28 +116,70 @@ export async function runApplicationTool(db, principal, name, input) {
       let recordId = input.id;
       if (Object.hasOwn(input,'reference_number')) {
         if (!Number.isSafeInteger(input.reference_number) || input.reference_number < 1) throw new TypeError('Invalid reference number');
-        const row = await db.prepare('SELECT id FROM applications WHERE reference_number=?').bind(input.reference_number).first();
+        const row = await db.prepare('SELECT id FROM applications WHERE account_id=? AND reference_number=?').bind(account, input.reference_number).first();
         if (!row) return {error:'not_found'};
         recordId = row.id;
       }
       if (!validId(recordId)) throw new TypeError('Invalid ID');
-      return await getApplication(db, recordId) ?? {error:'not_found'};
+      return await getApplication(db, account, recordId) ?? {error:'not_found'};
     }
     case 'praxis_get_application_history':
-      return historyPage(db, `SELECT id,event_type,previous_status,new_status,event_at,description,source
-        FROM application_events WHERE application_id=? ORDER BY event_at DESC,id DESC LIMIT ? OFFSET ?`, input.id, pageOffset(input));
+      return historyPage(db, `SELECT e.id,e.event_type,e.previous_status,e.new_status,e.event_at,e.description,e.source
+        FROM application_events e JOIN applications p ON p.id=e.application_id WHERE e.application_id=? AND p.account_id=?
+        ORDER BY e.event_at DESC,e.id DESC LIMIT ? OFFSET ?`, input.id, account, pageOffset(input));
     case 'praxis_get_answer_history':
       return historyPage(db, `SELECT v.*, a.current_version_id, a.submitted_version_id
-        FROM answers a JOIN answer_versions v ON v.answer_id=a.id WHERE a.question_id=?
-        ORDER BY v.version_number DESC LIMIT ? OFFSET ?`, input.question_id, pageOffset(input));
-    case 'praxis_find_duplicates': return findDuplicates(db, input);
-    case 'praxis_decide_opportunity': return decideOpportunity(db, principal, input);
-    case 'praxis_preview_merge': return mergeApplications(db, principal, {...input, dry_run:true});
-    case 'praxis_merge_duplicates': return mergeApplications(db, principal, input);
-    case 'praxis_upsert_application': return writeApplication(db, principal, 'upsert', input);
-    case 'praxis_save_application_answers': return writeApplication(db, principal, 'answers', input);
-    case 'praxis_confirm_application': return writeApplication(db, principal, 'confirm', input);
-    case 'praxis_update_application_status': return writeApplication(db, principal, 'status', input);
+        FROM answers a JOIN answer_versions v ON v.answer_id=a.id JOIN questions q ON q.id=a.question_id
+        JOIN applications p ON p.id=q.application_id WHERE a.question_id=? AND p.account_id=?
+        ORDER BY v.version_number DESC LIMIT ? OFFSET ?`, input.question_id, account, pageOffset(input));
+    case 'praxis_find_duplicates': return findDuplicates(db, account, input);
+    case 'praxis_decide_opportunity': return decideOpportunity(db, account, principal, input);
+    case 'praxis_preview_merge': return mergeApplications(db, account, principal, {...input, dry_run:true});
+    case 'praxis_merge_duplicates': return mergeApplications(db, account, principal, input);
+    case 'praxis_upsert_application': return writeApplication(db, account, principal, 'upsert', input);
+    case 'praxis_save_application_answers': return writeApplication(db, account, principal, 'answers', input);
+    case 'praxis_confirm_application': return writeApplication(db, account, principal, 'confirm', input);
+    case 'praxis_update_application_status': return writeApplication(db, account, principal, 'status', input);
+    case 'praxis_search_knowledge': {
+      const query = input.query ?? '';
+      if (typeof query !== 'string' || query.length > 200) throw new TypeError('Invalid query');
+      return {items:await searchKnowledge(db, account, query.trim())};
+    }
+    case 'praxis_get_knowledge_history': {
+      if (!validId(input.id)) throw new TypeError('Invalid ID');
+      const items = await knowledgeHistory(db, account, input.id);
+      return items.length ? {items} : {error:'not_found'};
+    }
+    case 'praxis_save_knowledge': {
+      const values = {content:input.content, language:input.language, verification_status:input.verification_status ?? 'unknown', provenance:input.provenance ?? 'mcp'};
+      if (Object.hasOwn(input,'id')) {
+        if (!validId(input.id) || Object.hasOwn(input,'title')) throw new TypeError('Revise by ID and revision only');
+        return reviseKnowledge(db, account, input.id, {...values, expected_revision:input.expected_revision});
+      }
+      if (Object.hasOwn(input,'expected_revision')) throw new TypeError('Unexpected revision');
+      return createKnowledge(db, account, {...values, title:input.title});
+    }
+    case 'praxis_export_application_markdown': {
+      if (!validId(input.id)) throw new TypeError('Invalid ID');
+      const record = await getApplication(db, account, input.id);
+      if (!record) return {error:'not_found'};
+      if (record.truncated) return {error:'export_incomplete'};
+      return {filename:'praxis-' + String(record.item.reference_number).padStart(3,'0') + '.md', markdown:applicationMarkdown(record)};
+    }
+    case 'praxis_build_handoff_package': {
+      const files = input.files ?? [];
+      if (!Array.isArray(files) || files.length > 50) throw new TypeError('Invalid files');
+      const kept = [], skipped = [];
+      for (const file of files) {
+        if (!file || typeof file.name !== 'string' || typeof file.text !== 'string') throw new TypeError('Invalid file');
+        if (blockedName(file.name)) skipped.push({name:file.name, reason:'arquivo de credenciais, nunca incluído'});
+        else kept.push({name:file.name, text:file.text});
+      }
+      const built = buildPackage({request:input.request ?? '', template:input.template ?? 'free', files:kept, skipped});
+      const destination = destinations[input.destination ?? 'gemini'];
+      return {markdown:built.text, tokens:built.tokens, redactions:built.redactions, too_large:built.tooLarge,
+        skipped:skipped.map(item => item.name), open:destination.url, destination:destination.label};
+    }
     default: throw new TypeError('Unknown tool');
   }
 }

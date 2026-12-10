@@ -47,10 +47,15 @@ const opportunitySelection = `SELECT o.*, (SELECT s.platform FROM praxis_opportu
     FROM praxis_opportunities o`;
 // A job already sent through an application that was never linked to its feed record (an older entry, a manual
 // record, another platform) is treated: it leaves the active feed, and the history names the application.
-async function sentApplications(db, rows) {
+function requireAccount(account) {
+  if (typeof account !== 'string' || !/^acct_[a-zA-Z0-9_-]{1,120}$/.test(account)) throw new TypeError('Account required');
+  return account;
+}
+
+async function sentApplications(db, account, rows) {
   const unlinked = rows.filter(row => !row.application_id);
   if (!unlinked.length) return new Map();
-  const candidates = (await applicationCandidates(db)).filter(applicationSent);
+  const candidates = (await applicationCandidates(db, account)).filter(applicationSent);
   if (!candidates.length) return new Map();
   const { results: sources } = await db.prepare(`SELECT opportunity_id,canonical_url,platform,external_id
     FROM praxis_opportunity_sources WHERE opportunity_id IN (${unlinked.map(() => '?').join(',')})`).bind(...unlinked.map(row => row.id)).all();
@@ -68,32 +73,35 @@ async function sentApplications(db, rows) {
   return sent;
 }
 
-export async function listOpportunities(db, offset = 0, includeHandled = false) {
+export async function listOpportunities(db, account, offset = 0, includeHandled = false) {
+  requireAccount(account);
   if (!Number.isSafeInteger(offset) || offset < 0 || offset > 100000 || typeof includeHandled !== 'boolean') throw new TypeError('Invalid offset');
-  const handledFilter = includeHandled ? '' : " WHERE o.manual_state NOT IN ('submitted','discarded','closed','archived')";
-  const data = await db.prepare(opportunitySelection + handledFilter + ' ORDER BY o.relevance IS NULL, o.relevance DESC, o.discovered_at DESC LIMIT 101 OFFSET ?').bind(offset).all();
+  const handledFilter = includeHandled ? '' : " AND o.manual_state NOT IN ('submitted','discarded','closed','archived')";
+  const data = await db.prepare(opportunitySelection + ' WHERE o.account_id=?' + handledFilter + ' ORDER BY o.relevance IS NULL, o.relevance DESC, o.discovered_at DESC LIMIT 101 OFFSET ?').bind(account, offset).all();
   const page = data.results.slice(0,100);
-  const sent = await sentApplications(db, page);
+  const sent = await sentApplications(db, account, page);
   const items = page.filter(row => includeHandled || !sent.has(row.id)).map(({platform_names,...row})=>({...row,
     platforms:JSON.parse(platform_names || '[]'), ...(sent.has(row.id) && { matched_application: sent.get(row.id) })}));
   return {items,next:data.results.length > 100 ? offset+100 : null};
 }
-export async function getOpportunity(db,id) {
-  return db.prepare(opportunitySelection + ' WHERE o.id=?').bind(id).first();
+export async function getOpportunity(db,account,id) {
+  return db.prepare(opportunitySelection + ' WHERE o.id=? AND o.account_id=?').bind(id, requireAccount(account)).first();
 }
-export async function getFeedStatus(db) {
-  const rows = await db.prepare('SELECT id,status,received,created,updated,duplicates,rejected,errors_json,started_at,completed_at FROM praxis_feed_sync_runs ORDER BY started_at DESC LIMIT 20').all();
+export async function getFeedStatus(db, account) {
+  const rows = await db.prepare('SELECT id,status,received,created,updated,duplicates,rejected,errors_json,started_at,completed_at FROM praxis_feed_sync_runs WHERE account_id=? ORDER BY started_at DESC LIMIT 20').bind(requireAccount(account)).all();
   return rows.results.map(({errors_json,...run})=>({...run,errors:JSON.parse(errors_json).length}));
 }
 const hashText = async value => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))), byte => byte.toString(16).padStart(2, '0')).join('');
 
-export async function ingestOpportunities(db, payload, dryRun = false) {
+export async function ingestOpportunities(db, account, payload, dryRun = false) {
+  requireAccount(account);
   if (!payload || typeof payload !== 'object' || Array.isArray(payload) ||
       Object.keys(payload).some(k => !['schema_version','run_id','items'].includes(k)) || payload.schema_version !== 1 ||
       typeof payload.run_id !== 'string' || !/^[a-zA-Z0-9_-]{16,100}$/.test(payload.run_id) ||
       !Array.isArray(payload.items) || payload.items.length > 50) throw new TypeError('Invalid batch');
   const hash = await hashText(JSON.stringify(payload));
   const previous = await db.prepare('SELECT * FROM praxis_feed_sync_runs WHERE id=?').bind(payload.run_id).first();
+  if (previous && previous.account_id !== account) throw new TypeError('Run ID is already in use');
   if (previous) {
     if (previous.request_hash !== hash) throw new TypeError('Run ID conflict');
     if (['running','failed'].includes(previous.status)) throw new TypeError('Run incomplete; use a new run ID');
@@ -102,10 +110,10 @@ export async function ingestOpportunities(db, payload, dryRun = false) {
   const now = new Date().toISOString();
   const result = {received:payload.items.length, created:0, updated:0, duplicates:0, rejected:0, errors:[], replayed:false, dry_run:dryRun};
   const valid = [];
-  const candidates = await applicationCandidates(db);
+  const candidates = await applicationCandidates(db, account);
   const { results: sources } = await db.prepare(`SELECT o.canonical_url AS opportunity_url,
     s.canonical_url, s.platform, s.external_id FROM praxis_opportunity_sources s
-    JOIN praxis_opportunities o ON o.id=s.opportunity_id`).bind().all();
+    JOIN praxis_opportunities o ON o.id=s.opportunity_id WHERE o.account_id=?`).bind(account).all();
   const seen = new Set();
   const planned = new Set();
   for (let index = 0; index < payload.items.length; index++) {
@@ -139,8 +147,8 @@ export async function ingestOpportunities(db, payload, dryRun = false) {
       seen.add(item.source_url);
       const match = await db.prepare(`SELECT o.id,o.canonical_url FROM praxis_opportunities o
         LEFT JOIN praxis_opportunity_sources s ON s.opportunity_id=o.id
-        WHERE o.canonical_url=? OR s.canonical_url=? OR (s.platform=? AND s.external_id=? AND s.external_id IS NOT NULL) LIMIT 2`)
-        .bind(item.canonical_url,item.source_url,item.platform,item.external_id).all();
+        WHERE o.account_id=? AND (o.canonical_url=? OR s.canonical_url=? OR (s.platform=? AND s.external_id=? AND s.external_id IS NOT NULL)) LIMIT 2`)
+        .bind(account,item.canonical_url,item.source_url,item.platform,item.external_id).all();
       const ids = [...new Set(match.results.map(row => row.id))];
       if (ids.length > 1 || (ids.length === 1 && match.results.some(row => row.canonical_url !== item.canonical_url))) {
         result.duplicates++; result.errors.push({index, code:'ambiguous_duplicate'}); continue;
@@ -156,16 +164,16 @@ export async function ingestOpportunities(db, payload, dryRun = false) {
   if (dryRun) return result;
   const statements = [];
   const counted = new Set();
-  const columns = ['id','canonical_url',...curatorFields,'discovered_at','created_at','updated_at'];
+  const columns = ['id','account_id','canonical_url',...curatorFields,'discovered_at','created_at','updated_at'];
   for (const item of valid) {
-    const values = columns.map(column => column === 'created_at' || column === 'updated_at' ? now : item[column]);
+    const values = columns.map(column => column === 'account_id' ? account : column === 'created_at' || column === 'updated_at' ? now : item[column]);
     const updates = curatorFields.map(key => key === 'availability'
       ? "availability=CASE WHEN excluded.availability='unknown' THEN praxis_opportunities.availability ELSE excluded.availability END"
       : key + '=COALESCE(excluded.' + key + ',praxis_opportunities.' + key + ')').join(',');
     const count = !counted.has(item.canonical_url);
     counted.add(item.canonical_url);
     statements.push(db.prepare(`INSERT INTO praxis_opportunities (${columns.join(',')}) VALUES (${columns.map(() => '?').join(',')})
-      ON CONFLICT(canonical_url) DO NOTHING`).bind(...values));
+      ON CONFLICT(account_id, canonical_url) DO NOTHING`).bind(...values));
     if (count) {
       statements.push(db.prepare(`UPDATE praxis_feed_sync_runs
         SET created=created+changes(), updated=updated+1-changes() WHERE id=? AND status='running'`)
@@ -174,23 +182,23 @@ export async function ingestOpportunities(db, payload, dryRun = false) {
     const assignments = updates.replaceAll(/excluded\.([a-z_]+)/g,'?');
     const updateValues = curatorFields.flatMap(key => key === 'availability' ? [item[key],item[key]] : [item[key]]);
     statements.push(db.prepare(`UPDATE praxis_opportunities SET ${assignments}, updated_at=?, revision=revision+1
-      WHERE canonical_url=? AND id<>?`).bind(...updateValues,now,item.canonical_url,item.id));
-    statements.push(db.prepare(`INSERT INTO praxis_opportunity_sources (id,opportunity_id,platform,external_id,original_url,canonical_url,created_at)
-      SELECT ?,id,?,?,?,?,? FROM praxis_opportunities WHERE canonical_url=?
-      ON CONFLICT(canonical_url) DO UPDATE SET original_url=CASE
+      WHERE account_id=? AND canonical_url=? AND id<>?`).bind(...updateValues,now,account,item.canonical_url,item.id));
+    statements.push(db.prepare(`INSERT INTO praxis_opportunity_sources (id,account_id,opportunity_id,platform,external_id,original_url,canonical_url,created_at)
+      SELECT ?,account_id,id,?,?,?,?,? FROM praxis_opportunities WHERE account_id=? AND canonical_url=?
+      ON CONFLICT(account_id, canonical_url) DO UPDATE SET original_url=CASE
         WHEN praxis_opportunity_sources.opportunity_id=excluded.opportunity_id THEN excluded.original_url
         ELSE NULL END`)
-      .bind(crypto.randomUUID(),item.platform,item.external_id,item.job_url,item.source_url,now,item.canonical_url));
-    statements.push(db.prepare('INSERT INTO praxis_opportunity_events(id,opportunity_id,event_type,actor,details,created_at) SELECT ?,id,?,?,?,? FROM praxis_opportunities WHERE canonical_url=?')
-      .bind(crypto.randomUUID(),'curated','curator',JSON.stringify(Object.fromEntries(curatorFields.map(key=>[key,item[key]]))),now,item.canonical_url));
+      .bind(crypto.randomUUID(),item.platform,item.external_id,item.job_url,item.source_url,now,account,item.canonical_url));
+    statements.push(db.prepare('INSERT INTO praxis_opportunity_events(id,opportunity_id,event_type,actor,details,created_at) SELECT ?,id,?,?,?,? FROM praxis_opportunities WHERE account_id=? AND canonical_url=?')
+      .bind(crypto.randomUUID(),'curated','curator',JSON.stringify(Object.fromEntries(curatorFields.map(key=>[key,item[key]]))),now,account,item.canonical_url));
   }
   const status = result.rejected || result.errors.length ? 'partial' : 'complete';
   try {
-    await db.prepare(`INSERT INTO praxis_feed_sync_runs(id,request_hash,status,received,created,updated,duplicates,rejected,errors_json,started_at,completed_at)
-      VALUES(?,?,'running',?,0,0,0,0,'[]',?,NULL)`).bind(payload.run_id,hash,result.received,now).run();
+    await db.prepare(`INSERT INTO praxis_feed_sync_runs(id,account_id,request_hash,status,received,created,updated,duplicates,rejected,errors_json,started_at,completed_at)
+      VALUES(?,?,?,'running',?,0,0,0,0,'[]',?,NULL)`).bind(payload.run_id,account,hash,result.received,now).run();
   } catch (error) {
     const existing = await db.prepare('SELECT * FROM praxis_feed_sync_runs WHERE id=?').bind(payload.run_id).first();
-    if (existing && existing.request_hash === hash && ['complete','partial'].includes(existing.status)) return {received:existing.received,created:existing.created,updated:existing.updated,duplicates:existing.duplicates,rejected:existing.rejected,errors:JSON.parse(existing.errors_json),replayed:true,dry_run:false};
+    if (existing && existing.account_id === account && existing.request_hash === hash && ['complete','partial'].includes(existing.status)) return {received:existing.received,created:existing.created,updated:existing.updated,duplicates:existing.duplicates,rejected:existing.rejected,errors:JSON.parse(existing.errors_json),replayed:true,dry_run:false};
     if (existing) throw new TypeError('Run ID is already in use');
     throw error;
   }
@@ -209,7 +217,8 @@ export async function ingestOpportunities(db, payload, dryRun = false) {
   return result;
 }
 
-export async function updateOpportunity(db, id, input) {
+export async function updateOpportunity(db, account, id, input) {
+  requireAccount(account);
   if (!input || typeof input !== 'object' || Array.isArray(input) ||
       Object.keys(input).some(key => !['state','personal_notes','revision','application_id','confirmed','discard_reason'].includes(key)) ||
       !Number.isSafeInteger(input.revision) || input.revision < 1 ||
@@ -219,10 +228,10 @@ export async function updateOpportunity(db, id, input) {
       (!own(input,'state') && !own(input,'personal_notes'))) throw new TypeError('Invalid update');
   if (input.state === 'submitted') {
     if (input.confirmed !== true || typeof input.application_id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(input.application_id)) throw new TypeError('Explicit confirmation and an application ID are required');
-    const application = await db.prepare("SELECT id FROM applications WHERE id=? AND (submitted_at IS NOT NULL OR status='submitted')").bind(input.application_id).first();
+    const application = await db.prepare("SELECT id FROM applications WHERE id=? AND account_id=? AND (submitted_at IS NOT NULL OR status='submitted')").bind(input.application_id, account).first();
     if (!application) throw new TypeError('Submitted application not found');
   } else if (own(input,'application_id') || own(input,'confirmed')) throw new TypeError('Confirmation is only accepted for submitted applications');
-  const current = await db.prepare('SELECT manual_state,personal_notes,revision FROM praxis_opportunities WHERE id=?').bind(id).first();
+  const current = await db.prepare('SELECT manual_state,personal_notes,revision FROM praxis_opportunities WHERE id=? AND account_id=?').bind(id, account).first();
   if (!current) return {error:'not_found'};
   if (current.revision !== input.revision) return {error:'revision_conflict'};
   const state = input.state ?? current.manual_state, notes = own(input,'personal_notes') ? input.personal_notes : current.personal_notes;
@@ -239,7 +248,8 @@ export async function updateOpportunity(db, id, input) {
 }
 
 // An explicit owner action records a submitted application without inventing its submission date.
-export async function confirmOpportunityApplication(db,id,input) {
+export async function confirmOpportunityApplication(db,account,id,input) {
+  requireAccount(account);
   if (!input || input.confirmed !== true || !Number.isSafeInteger(input.revision) || input.revision < 1 ||
       Object.keys(input).some(key=>!['revision','confirmed','submitted_at'].includes(key))) throw new TypeError('Explicit confirmation and revision are required');
   const submittedAt = input.submitted_at ?? null;
@@ -247,16 +257,16 @@ export async function confirmOpportunityApplication(db,id,input) {
       !Number.isFinite(Date.parse(submittedAt + 'T00:00:00Z')) || new Date(submittedAt + 'T00:00:00Z').toISOString().slice(0,10) !== submittedAt)) {
     throw new TypeError('Invalid submission date');
   }
-  const item=await db.prepare(opportunitySelection + ' WHERE o.id=?').bind(id).first();
+  const item=await db.prepare(opportunitySelection + ' WHERE o.id=? AND o.account_id=?').bind(id, account).first();
   if (!item) return {error:'not_found'};
   if (item.application_id && item.manual_state === 'submitted') return {id,application_id:item.application_id,replayed:true};
   if (item.revision !== input.revision) return {error:'revision_conflict'};
   if (item.application_id) {
-    const result=await updateOpportunity(db,id,{revision:input.revision,state:'submitted',application_id:item.application_id,confirmed:true});
+    const result=await updateOpportunity(db,account,id,{revision:input.revision,state:'submitted',application_id:item.application_id,confirmed:true});
     return result.error ? result : {id,application_id:item.application_id,replayed:false};
   }
   const sourceRows = await db.prepare('SELECT canonical_url,platform,external_id FROM praxis_opportunity_sources WHERE opportunity_id=?').bind(id).all();
-  const candidates = await applicationCandidates(db);
+  const candidates = await applicationCandidates(db, account);
   const matches = new Map(sourceRows.results.flatMap(source => matchingApplications(candidates,
     jobIdentity(source.canonical_url, source.platform, source.external_id))).map(app => [app.id, app]));
   for (const app of matchingApplications(candidates, jobIdentity(item.canonical_url))) matches.set(app.id, app);
@@ -266,14 +276,14 @@ export async function confirmOpportunityApplication(db,id,input) {
   const now=new Date().toISOString(), applicationId=existing?.id || crypto.randomUUID(), companyId=crypto.randomUUID();
   const actions=[];
   if (!existing) {
-    actions.push(db.prepare(`INSERT INTO companies(id,name,created_at,updated_at)
-      SELECT ?,?,?,? WHERE EXISTS (SELECT 1 FROM praxis_opportunities WHERE id=? AND revision=? AND application_id IS NULL)`)
-      .bind(companyId,item.company,now,now,id,input.revision));
-    actions.push(db.prepare(`INSERT INTO applications(id,reference_number,company_id,platform_id,role,job_url,canonical_url,status,submitted_at,source,created_at,updated_at)
-      SELECT ?,COALESCE((SELECT MAX(reference_number) FROM applications),0)+1,?,
+    actions.push(db.prepare(`INSERT INTO companies(id,account_id,name,created_at,updated_at)
+      SELECT ?,?,?,?,? WHERE EXISTS (SELECT 1 FROM praxis_opportunities WHERE id=? AND revision=? AND application_id IS NULL)`)
+      .bind(companyId,account,item.company,now,now,id,input.revision));
+    actions.push(db.prepare(`INSERT INTO applications(id,account_id,reference_number,company_id,platform_id,role,job_url,canonical_url,status,submitted_at,source,created_at,updated_at)
+      SELECT ?,?,COALESCE((SELECT MAX(reference_number) FROM applications WHERE account_id=?),0)+1,?,
         (SELECT id FROM platforms WHERE lower(name)=lower(?) LIMIT 1),?,?,?,'submitted',?,'praxis_opportunities',?,?
       WHERE EXISTS (SELECT 1 FROM praxis_opportunities WHERE id=? AND revision=? AND application_id IS NULL)`)
-      .bind(applicationId,companyId,item.platform,item.role,item.job_url,item.canonical_url,submittedAt,now,now,id,input.revision));
+      .bind(applicationId,account,account,companyId,item.platform,item.role,item.job_url,item.canonical_url,submittedAt,now,now,id,input.revision));
     actions.push(db.prepare(`INSERT INTO application_events(id,application_id,event_type,new_status,event_at,description,source,created_at)
       SELECT ?,id,'created','submitted',?,'User confirmed a previously submitted application.','praxis_opportunities',?
       FROM applications WHERE id=?`).bind(crypto.randomUUID(),now,now,applicationId));
