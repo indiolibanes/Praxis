@@ -4,6 +4,7 @@ import {createQuestion,listQuestions,saveAnswer,answerHistory,confirmSubmittedAn
 
 import { runApplicationTool } from '../../../../../../mcp/application-tools.mjs';
 import { getAccount, inviteAccount, listAccounts, setAccountStatus } from '../../../../../../src/accounts.mjs';
+import { suggestDraft } from '../../../../../../src/draft-suggestions.mjs';
 
 const headers={'Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow','Referrer-Policy':'no-referrer'};
 const json=(data,status=200)=>Response.json(data,{status,headers});
@@ -17,7 +18,7 @@ async function body(request){
   let data;try{data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))}catch{throw new TypeError('Invalid JSON')}
   if(!data || typeof data!=='object' || Array.isArray(data))throw new TypeError('Expected object');return data;
 }
-export async function onRequest({request,env,params,data}){
+export async function onRequest({request,env,params,data}, { standalone = false } = {}){
   const db=env.PRAXIS_DB, parts=params.path||[], method=request.method;
   if(!Array.isArray(parts) || parts.some(p=>!identifier(p)))return json({error:'invalid_path'},400);
   // Every route works inside the signed-in person's account; there is no cross-account route.
@@ -25,6 +26,13 @@ export async function onRequest({request,env,params,data}){
   const writer=owner || data.share?.role==='member';
   if(!account)return json({error:'account_required'},403);
   try {
+    if (standalone && parts.length === 1 && parts[0] === 'draft-suggestion') {
+      const enabled = writer && env.PRAXIS_APPLICATIONS_OWNER_WRITE === 'true';
+      const ai = env.PRAXIS_DRAFT_AI_ENABLED === 'true' ? env.PRAXIS_DRAFT_AI : undefined;
+      if (method === 'GET') return json({ enabled, ai:enabled && typeof ai?.run === 'function' });
+      if (method !== 'POST' || !enabled) return json({error:'write_denied'},403);
+      return json(await suggestDraft(db, account, await body(request), ai));
+    }
     if (parts.length === 1 && parts[0] === 'me' && method === 'GET') {
       const me = await getAccount(db, account);
       return me ? json({account:me}) : json({error:'account_required'},403);

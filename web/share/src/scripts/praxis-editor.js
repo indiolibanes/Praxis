@@ -1,4 +1,5 @@
 const endpoint = '/api/praxis/v1/lifecycle';
+const suggestionEndpoint = '/api/praxis/v1/draft-suggestion';
 export async function lifecycle(tool, args) {
   const request = { credentials:'same-origin', headers:{Accept:'application/json'} };
   if (tool) {
@@ -42,6 +43,84 @@ export function feedback(parent) {
   return item;
 }
 
+async function attachDraftSuggestion(parent, role, intro, skills) {
+  try {
+    const response = await fetch(suggestionEndpoint, {credentials:'same-origin'});
+    if (!response.ok) return;
+    const { enabled, ai } = await response.json();
+    if (!enabled || !parent.isConnected) return;
+    const suggest = button(parent, ai ? 'Sugerir com IA' : 'Reaproveitar dados salvos');
+    if (ai) {
+      const notice = document.createElement('p');
+      notice.className = 'control-hint';
+      notice.textContent = 'Ao pedir uma sugestão, a IA da Cloudflare compara o cargo com suas apresentações e competências anteriores.';
+      parent.append(notice);
+    }
+    const message = feedback(parent);
+    const preview = document.createElement('div');
+    parent.append(preview);
+    suggest.addEventListener('click', async () => {
+      const job = role().trim();
+      if (!job) { message.textContent = 'Informe o cargo para pedir uma sugestão.'; return; }
+      suggest.disabled = true;
+      preview.replaceChildren();
+      message.textContent = 'Buscando dados de candidaturas anteriores…';
+      try {
+        const result = await fetch(suggestionEndpoint, {
+          method:'POST', credentials:'same-origin', headers:{ 'Content-Type':'application/json' },
+          body:JSON.stringify({ role:job }),
+        });
+        if (!result.ok) throw new Error('Suggestion failed');
+        const { suggestion, method } = await result.json();
+        if (job !== role().trim()) {
+          message.textContent = 'O cargo mudou. Peça uma sugestão para o cargo atual.';
+          return;
+        }
+        if (!suggestion) {
+          message.textContent = method === 'ai'
+            ? 'A IA não encontrou dados salvos relevantes para esta vaga.'
+            : 'Ainda não há uma apresentação ou competências salvas para reaproveitar.';
+          return;
+        }
+        message.textContent = method === 'ai'
+          ? 'A IA selecionou estes dados. Confira se ainda estão atualizados.'
+          : 'Encontrei dados salvos. Confira se são relevantes para esta vaga.';
+        const source = document.createElement('a');
+        source.href = '?view=applications&app=' + encodeURIComponent(suggestion.source.id);
+        source.target = '_blank';
+        source.rel = 'noopener';
+        source.textContent = 'Origem: candidatura #' + suggestion.source.reference;
+        preview.append(source);
+        const values = [[intro, suggestion.introduction], [skills, suggestion.skills.join('\n')]];
+        for (const [, value] of values.filter(([, value]) => value)) {
+          const text = document.createElement('p');
+          text.className = 'praxis-answer';
+          text.textContent = value;
+          preview.append(text);
+        }
+        const apply = button(preview, 'Preencher campos vazios');
+        apply.addEventListener('click', () => {
+          if (job !== role().trim()) {
+            message.textContent = 'O cargo mudou. Peça uma sugestão para o cargo atual.';
+            preview.replaceChildren();
+            return;
+          }
+          const available = values.filter(([field, value]) => value && !field.value.trim());
+          for (const [field, value] of available) field.value = value;
+          message.textContent = available.length
+            ? 'Revise os dados preenchidos e salve o rascunho quando estiver pronto.'
+            : 'Os campos disponíveis para esta sugestão já estão preenchidos.';
+          if (available.length) available[0][0].focus();
+        });
+      } catch {
+        message.textContent = 'Não foi possível buscar uma sugestão. Você pode preencher o rascunho manualmente.';
+      } finally { suggest.disabled = false; }
+    });
+  } catch {
+    // The editor remains usable when suggestions are unavailable.
+  }
+}
+
 export function submissionForm(parent, { opportunity, record, questions = [], draft = false } = {}) {
   if (parent.querySelector('[data-praxis-submission]')) return;
   const panel = document.createElement('div');
@@ -55,14 +134,18 @@ export function submissionForm(parent, { opportunity, record, questions = [], dr
     job_url:field(panel, 'Link original da vaga (opcional)', 'url', '', 4096),
   } : null;
   const date = draft ? null : field(panel, 'Data de envio (opcional)', 'date', record?.submitted_at ?? '');
-  const intro = field(panel, 'Apresentação profissional (opcional)', 'textarea', '', 20000);
-  const letter = field(panel, 'Carta de apresentação (opcional)', 'textarea', '', 20000);
+  const suggestion = draft ? document.createElement('div') : null;
+  if (suggestion) panel.append(suggestion);
+  const intro = field(panel, 'Apresentação profissional (opcional)', 'textarea', draft ? record?.professional_intro ?? '' : '', 20000);
+  const letter = field(panel, 'Carta de apresentação (opcional)', 'textarea', draft ? record?.cover_letter ?? '' : '', 20000);
   const evidence = field(panel, 'Evidência do envio (opcional)', 'text', '', 1500);
   const salary = field(panel, 'Pretensão salarial (opcional)', 'number');
   salary.min = '0'; salary.max = '1000000000'; salary.step = '0.01';
   const currency = field(panel, 'Moeda (ex.: BRL)', 'text', '', 3);
   const period = field(panel, 'Periodicidade (ex.: mensal)', 'text', '', 40);
-  const skills = field(panel, 'Competências (uma por linha)', 'textarea', '', 3200);
+  const savedSkills = draft && record ? JSON.parse(record.selected_skills_json || '[]') : [];
+  const skills = field(panel, 'Competências (uma por linha)', 'textarea', Array.isArray(savedSkills) ? savedSkills.join('\n') : '', 3200);
+  if (suggestion) void attachDraftSuggestion(suggestion, () => opportunity?.role ?? record?.role ?? identity.role.value, intro, skills);
   const answers = [];
   const pickQuestion = row => {
     const previous = row.selection.value;
@@ -126,7 +209,9 @@ export function submissionForm(parent, { opportunity, record, questions = [], dr
     if (draft && !existing.id) payload.status = 'preparing';
     if (!draft) Object.assign(payload,{confirmed:true,submitted_at:date.value || null});
     if (intro.value.trim()) payload.professional_intro = intro.value;
+    else if (draft && record?.professional_intro) payload.professional_intro = null;
     if (letter.value.trim()) payload.cover_letter = letter.value;
+    else if (draft && record?.cover_letter) payload.cover_letter = null;
     if (evidence.value.trim()) payload.submission_evidence = [evidence.value];
     if (salary.value) {
       if (!salary.checkValidity() || !/^[A-Za-z]{3}$/.test(currency.value.trim()) || !period.value.trim()) {
@@ -137,6 +222,7 @@ export function submissionForm(parent, { opportunity, record, questions = [], dr
       payload.salary_period = period.value.trim();
     }
     if (skills.value.trim()) payload.selected_skills = skills.value.split(/\r?\n/).map(skill => skill.trim()).filter(Boolean);
+    else if (savedSkills?.length) payload.selected_skills = [];
     const fingerprint = JSON.stringify(payload);
     if (fingerprint !== previous) { key = crypto.randomUUID(); previous = fingerprint; }
     save.disabled = true;
@@ -155,7 +241,9 @@ export function submissionForm(parent, { opportunity, record, questions = [], dr
       } else if (data.error === 'submission_date_conflict') {
         message.textContent = 'A data informada difere da registrada. Confira a data antes de salvar.';
       } else if (data.error) {
-        message.textContent = 'Não foi possível registrar o envio. Recarregue a página se o registro tiver mudado.';
+        message.textContent = draft
+          ? 'Não foi possível salvar o rascunho. Recarregue a página se o registro tiver mudado.'
+          : 'Não foi possível registrar o envio. Recarregue a página se o registro tiver mudado.';
       } else location.assign('?view=applications&app=' + encodeURIComponent(data.id));
     } catch { message.textContent = 'Falha na comunicação. Tente novamente.'; }
     finally { save.disabled = false; }

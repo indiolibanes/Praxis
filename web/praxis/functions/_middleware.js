@@ -42,8 +42,8 @@ export async function onRequest(context) {
               && env.PRAXIS_RADAR_SYNC === 'true' && Boolean(env.PRAXIS_CURATOR_INBOX),
           });
         }
-        const handler = area === 'praxis' ? applications : opportunities;
-        return handler({ ...context, params: { path: path.split('/') } });
+        const route = { ...context, params: { path: path.split('/') } };
+        return area === 'praxis' ? applications(route, { standalone:true }) : opportunities(route);
       }
       if (url.pathname === '/career' || url.pathname === '/career/') {
         return new Response(null, { status: 302, headers: { Location: '/' + url.search, ...feedHeaders } });
