@@ -6,7 +6,18 @@ const latestRun = { partial: 'A tentativa mais recente foi parcial.', failed: 'A
 
 const plural = (count, one, many) => count + ' ' + (count === 1 ? one : many);
 
-const dateLabel = value => /^\d{4}-\d{2}-\d{2}/.test(value || '') ? value.slice(0, 10).split('-').reverse().join('/') : null;
+const radarZone = 'America/Campo_Grande';
+const radarDate = new Intl.DateTimeFormat('sv-SE', { timeZone: radarZone });
+const radarClock = new Intl.DateTimeFormat('pt-BR', { timeZone: radarZone, hour: '2-digit', minute: '2-digit' });
+
+export function radarDay(value) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return value;
+  const instant = Date.parse(value);
+  return Number.isFinite(instant) ? radarDate.format(instant) : '';
+}
+
+export const radarTime = date => radarClock.format(date);
+export const dateLabel = value => radarDay(value).split('-').reverse().join('/') || null;
 
 export function describeSync({ created, updated, applied, pending, rejected }) {
   const parts = [];

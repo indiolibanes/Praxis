@@ -2,7 +2,7 @@ import { lifecycle, submissionForm } from './praxis-editor.js';
 import { messages, requestShare } from './share-http.js';
 import { enter, settle } from './praxis-motion.js';
 import { facts, row, salaryRange } from './praxis-format.js';
-import { captureView, describeRefresh, describeSync, idsOf } from './praxis-refresh.js';
+import { captureView, dateLabel, describeRefresh, describeSync, idsOf, radarDay, radarTime } from './praxis-refresh.js';
 import indeedLogo from '../assets/indeed.svg?inline';
 const api = '/api/praxis-opportunities/v1/';
 const showHandled = new URLSearchParams(location.search).get('history') === '1';
@@ -11,7 +11,7 @@ const availability = {open:'Aberta',closed:'Encerrada',unknown:'Não verificada'
 const labels = {seniority:'Senioridade',work_mode:'Modalidade',location:'Localização',professional_area:'Área profissional',employment_type:'Regime',availability:'Disponibilidade',manual_state:'Situação'};
 const el = (parent,tag,text,cls) => { const node=document.createElement(tag); if(text != null) node.textContent=String(text); if(cls) node.className=cls; parent.append(node); return node; };
 const link = (parent,text,url) => { const node=el(parent,'a',text); node.href=url; return node; };
-const displayDate = value => /^\d{4}-\d{2}-\d{2}/.test(value || '') ? value.slice(0,10).split('-').reverse().join('/') : 'Não informada';
+const displayDate = value => dateLabel(value) || 'Não informada';
 const valueLabel = (field,value) => field === 'manual_state' ? states[value] || value : field === 'availability' ? availability[value] || value : value;
 const salary = item => salaryRange(item.salary_min, item.salary_max, item.currency, item.salary_period);
 function safeLink(parent, title, address) {
@@ -202,7 +202,7 @@ export async function feed(parent,message,previousRefresh,kept=null) {
     const selectedItems=items.filter(item=>fold(item.company+' '+item.role).includes(query)
       && (!selectedPlatform || (item.platforms?.length ? item.platforms : [item.platform]).includes(selectedPlatform))
       && Object.entries(filters).every(([key,select])=>!select.value || item[key]===select.value)
-      && (!from.value || item.discovered_at.slice(0,10)>=from.value)
+      && (!from.value || radarDay(item.discovered_at)>=from.value)
       && (!relevance.value || (relevance.value==='unknown' ? item.relevance == null :
         item.relevance != null && (relevance.value==='high' ? item.relevance>=80 : relevance.value==='medium' ? item.relevance>=50 && item.relevance<80 : item.relevance<50))));
     selectedItems.sort((a,b)=>{
@@ -234,7 +234,7 @@ export async function feed(parent,message,previousRefresh,kept=null) {
     }
     advanced.open=view.panelOpen;
     feedback.textContent=(kept.sync?describeSync(kept.sync)+' ':'')+describeRefresh({previousIds:kept.ids,items,runs:status.items,configured:status.configured,
-      checkedAt:new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})});
+      checkedAt:radarTime(new Date())});
   }
   render();
   const restoreFocus=previousRefresh && (document.activeElement===previousRefresh || document.activeElement===document.body);
