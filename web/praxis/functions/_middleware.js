@@ -22,8 +22,8 @@ export async function onRequest(context) {
         if (!apiRoute) return denied(404, 'not_found');
         const [, area, path] = apiRoute;
         if (area === 'praxis' && path === 'session' && request.method === 'GET') {
-          const { roles, readOnly } = context.data.share;
-          return feedJson({ roles, readOnly });
+          const { roles, readOnly, role, accountEmail } = context.data.share;
+          return feedJson({ roles, readOnly, account: { role, email: accountEmail } });
         }
         if (area === 'praxis-opportunities' && path === 'sync' && request.method === 'POST') {
           if (env.PRAXIS_RADAR_SYNC !== 'true' || !env.PRAXIS_CURATOR_INBOX) return denied(503, 'service_unavailable');

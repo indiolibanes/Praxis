@@ -234,6 +234,8 @@ html:has(.praxis-workspace) .vault-header .brand__mark { border-radius: 50%; box
   .praxis-workspace [data-praxis-nav] a:nth-child(4) { animation-delay: calc(var(--duration-stagger) * 3); }
   .praxis-workspace [data-praxis-nav] a:nth-child(5) { animation-delay: calc(var(--duration-stagger) * 4); }
   .praxis-workspace [data-praxis-nav] a:nth-child(6) { animation-delay: calc(var(--duration-stagger) * 5); }
+  .praxis-workspace [data-praxis-nav] a:nth-child(7) { animation-delay: calc(var(--duration-stagger) * 6); }
+  .praxis-workspace [data-praxis-nav] a:nth-child(8) { animation-delay: calc(var(--duration-stagger) * 7); }
   .praxis-workspace [data-praxis-nav] svg { transition: transform var(--duration-slow) var(--motion-emphasized), box-shadow var(--duration-slow) var(--motion-standard), background-color var(--duration-fast) var(--motion-standard); }
   .praxis-workspace [data-praxis-nav] a:hover svg { transform: translateY(-4px) rotate(-6deg); }
   .praxis-workspace [data-praxis-nav] a:active svg { transform: scale(.92); }

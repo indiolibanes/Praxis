@@ -41,3 +41,52 @@ body { margin: 0; line-height: 1.5; }
 }
 .praxis-workspace [data-praxis-nav] a:hover > span { background: var(--nx-soft-hover); }
 .praxis-workspace [data-praxis-nav] a[aria-current] > span { background: var(--nx-purple); color: #fff; }
+
+/* Signed-in account, top right of the hero. */
+.praxis-hero { position: relative; }
+.praxis-workspace a.praxis-account-pill {
+  justify-self: start; margin-top: 1rem; width: fit-content;
+  display: inline-flex; align-items: center; gap: .5rem; min-height: var(--control-min-size);
+  padding: .3rem .9rem .3rem .3rem; border-radius: var(--radius-full);
+  background: rgb(255 255 255 / .14); color: #fff; font: 700 .85rem/1 var(--font-reading); text-decoration: none;
+}
+.praxis-workspace a.praxis-account-pill:hover, .praxis-workspace a.praxis-account-pill[aria-current] { background: rgb(255 255 255 / .26); }
+.praxis-account-pill:focus-visible { outline: 3px solid var(--nx-gold, #e9c75b); outline-offset: 3px; }
+.praxis-account-pill__initial {
+  display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 50%;
+  background: var(--nx-gold, #e9c75b); color: #17151a; font-size: .95rem;
+}
+
+/* Accounts view. */
+.praxis-account-card { display: grid; gap: .25rem; margin: 1rem 0 1.5rem; padding: 1.25rem 1.4rem; border-radius: var(--radius-panel); background: var(--nx-soft); }
+.praxis-account-card .overline { margin: 0; }
+.praxis-account-card__name { font-size: 1.25rem; overflow-wrap: anywhere; }
+.praxis-account-card .control-hint { margin: .25rem 0 0; }
+.praxis-invite { max-width: 34rem; }
+.praxis-accounts { display: grid; gap: .75rem; margin: 1.5rem 0 0; padding: 0; list-style: none; }
+.praxis-account {
+  display: grid; grid-template-columns: 1fr; align-items: center; gap: .6rem 1rem;
+  padding: 1rem 1.1rem; border: 1px solid var(--nx-rule); border-radius: var(--radius-block);
+}
+.praxis-account__who { display: grid; min-width: 0; }
+.praxis-account__who strong, .praxis-account__email { overflow-wrap: anywhere; }
+.praxis-account__email { color: var(--nx-muted); font-size: .85rem; }
+.praxis-account__chips { display: flex; flex-wrap: wrap; gap: .35rem; }
+.praxis-account__chips .praxis-chip { margin: 0; }
+.praxis-chip--invited { background: color-mix(in srgb, var(--nx-gold, #e9c75b) 30%, transparent); color: var(--nx-ink); }
+.praxis-chip--disabled { background: transparent; box-shadow: inset 0 0 0 1px var(--nx-rule); color: var(--nx-muted); }
+.praxis-account > .praxis-button { grid-column: 1 / -1; justify-self: start; }
+@media (min-width: 40rem) {
+  .praxis-workspace a.praxis-account-pill { position: absolute; top: 1.25rem; right: var(--praxis-column, 1.25rem); margin: 0; }
+  .praxis-account { grid-template-columns: 1fr auto auto; }
+  .praxis-account > .praxis-button { grid-column: auto; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .praxis-account-pill { transition: background-color var(--duration-fast) var(--motion-standard), transform var(--duration-fast) var(--motion-standard); }
+  .praxis-account-pill:active { transform: scale(.96); }
+  .praxis-account--new { animation: praxis-account-arrive var(--duration-reveal) var(--motion-emphasized); }
+}
+@keyframes praxis-account-arrive {
+  from { opacity: 0; transform: translateY(.5rem) scale(.98); box-shadow: 0 0 0 3px var(--nx-gold, #e9c75b); }
+  to { opacity: 1; transform: none; box-shadow: 0 0 0 0 transparent; }
+}

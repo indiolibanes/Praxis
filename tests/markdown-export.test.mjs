@@ -38,7 +38,7 @@ test('application export route returns a private markdown attachment and refuses
     })) }, { results: [] }, { results: [] }],
   });
   const request = new Request('https://example.test/api/praxis/v1/applications/synthetic/markdown');
-  const context = { request, env: { PRAXIS_DB: makeDb(0) }, params: { path: ['applications', 'synthetic', 'markdown'] }, data: {} };
+  const context = { request, env: { PRAXIS_DB: makeDb(0) }, params: { path: ['applications', 'synthetic', 'markdown'] }, data: { share: { account: 'acct_owner', role: 'owner' } } };
   const ok = await onRequest(context);
   assert.equal(ok.status, 200);
   assert.match(ok.headers.get('Content-Type'), /^text\/markdown/);

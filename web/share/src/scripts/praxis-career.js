@@ -5,6 +5,7 @@ import { countUp, enter, settle } from './praxis-motion.js';
 import { facts, money, row } from './praxis-format.js';
 import { feed as opportunityFeed, integration as feedIntegration } from './praxis-opportunities.js';
 import { handoff } from './praxis-handoff.js';
+import { accounts } from './praxis-accounts.js';
 
 const results = document.querySelector('[data-praxis-results]');
 const message = document.querySelector('[data-praxis-message]');
@@ -368,6 +369,15 @@ async function load() {
   const [session, data] = await Promise.all([getVaultSession(), dataRequest]);
   if (!session.roles.praxis) throw { code: 'collection_denied' };
   mode.textContent = session.readOnly ? 'Sessão autenticada · somente leitura' : 'Sessão autenticada · ambiente de teste';
+  // Standalone shell only: show who is signed in, linking to the account page.
+  const pill = document.querySelector('[data-praxis-account]');
+  if (pill && session.account?.email) {
+    pill.querySelector('[data-praxis-account-initial]').textContent = session.account.email.slice(0, 1).toUpperCase();
+    pill.querySelector('[data-praxis-account-label]').textContent = session.account.role === 'owner' ? 'Contas' : 'Minha conta';
+    pill.title = session.account.email;
+    if (view === 'accounts') pill.setAttribute('aria-current', 'page');
+    pill.hidden = false;
+  }
   message.textContent = '';
   if (view === 'applications' && selected) return detail(data);
   if (view === 'applications') return listApplications(data);
@@ -375,6 +385,7 @@ async function load() {
   if (view === 'knowledge') return knowledge();
   if (view === 'history') return history();
   if (view === 'handoff') return handoff(results);
+  if (view === 'accounts') { document.title = 'Contas · Praxis'; return accounts(results, session); }
   if (view === 'mail') {
     add(results, 'h2', 'Correio', 'praxis-heading');
     add(results, 'p', 'A Praxis vai ler as caixas de e-mail profissionais, ligar respostas de recrutadores às candidaturas e preparar rascunhos de resposta e de follow-up.');

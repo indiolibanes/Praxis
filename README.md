@@ -49,7 +49,8 @@ the last click is always a person’s.
 | ● | **Applications** | One record per application, an immutable copy of what was really submitted, a full event history, Markdown export. |
 | ● | **Opportunities** | A curated feed of openings with relevance, platform tabs, filters and a one-tap decision. A missing listing is never assumed closed. |
 | ● | **Answers & knowledge** | Versioned answers to the questions every form asks, searchable and reusable. |
-| ● | **MCP server** | The same operations for AI clients, through a hardened remote server with separate read and write scopes. |
+| ● | **Accounts** | One installation, several people. Each account sees only its own records; the owner invites and pauses. See [accounts](docs/accounts.md). |
+| ● | **MCP server** | The same operations for AI clients — applications, the answer bank, Markdown export and Open with Gemini packages — with separate read and write scopes, per account. |
 | ○ | **Mail** | Professional mail over IMAP, full history: classify, link replies to applications, draft answers. Nothing leaves without approval. |
 | ○ | **Profile master** | One canonical profile that produces tailored CVs in pt-BR, English and Italian. It never invents experience. |
 | ○ | **Job radar** | Public job feeds scored for engineering, design, animation, QA, writing, screenwriting and other creative roles. |
@@ -124,7 +125,7 @@ const token = "[REDACTED]";
 
 1. **The person decides.** Praxis prepares, fills in and drafts. Submitting, sending and merging are explicit human actions, every time.
 2. **Fail closed.** Missing configuration, preview hosts and unknown identities are refused, not tolerated.
-3. **Data stays separate.** Every deployment has its own database and its own access policy. Praxis shares no storage, login or code with any other project.
+3. **Data stays separate.** Every account sees only its own records, and every deployment has its own database and access policy. Praxis shares no storage, login or code with any other project.
 4. **Synthetic data only.** The repository contains no personal data, no real identifiers and no secrets. Tests use invented records.
 5. **Calm by default.** Motion respects `prefers-reduced-motion`, and Serious mode removes the playful layer entirely.
 6. **Say what was not verified.** Every change states what could not be checked: visual QA, a real Cloudflare account, a real phone.

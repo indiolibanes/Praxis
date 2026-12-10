@@ -4,8 +4,9 @@ Set the Cloudflare Pages root to `web/praxis`, the build command to
 `cd ../.. && npm ci --no-audit --no-fund && npm run build`, and the output
 directory to `dist` relative to the project root. Use Node 22 or newer.
 
-Configure a dedicated owner-only Cloudflare Access application for
-`praxis.indiolibanes.dev`. Set `ACCESS_TEAM_DOMAIN`, `PRAXIS_SITE_ACCESS_AUD`,
+Configure a dedicated Cloudflare Access application for
+`praxis.indiolibanes.dev` that admits the owner and the people you invite
+(see `docs/accounts.md`); Praxis itself refuses anyone without an active account. Set `ACCESS_TEAM_DOMAIN`, `PRAXIS_SITE_ACCESS_AUD`,
 `PRAXIS_SESSION_NOT_BEFORE`, `PRAXIS_SITE_OWNER` and `PRAXIS_PRODUCTION_BRANCH`
 in production. Bind `PRAXIS_DB` to the existing Praxis D1 database and
 enable it with `PRAXIS_ENABLED=true`. The application enforces the canonical

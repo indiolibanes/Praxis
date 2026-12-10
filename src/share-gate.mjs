@@ -1,6 +1,8 @@
 const productionOrigin = 'https://share.horologiarius.com';
 const previewOrigin = 'https://feat-praxis-read-only-access.horologiarius-share.pages.dev';
 const praxisOrigin = 'https://praxis.indiolibanes.dev';
+import { OWNER_ACCOUNT, resolveAccount } from './accounts.mjs';
+
 const collections = ['pi', 'relatorio', 'praxis'];
 
 export const privateHeaders = {
@@ -72,28 +74,40 @@ export async function guardShare(context, accessPlugin, { collection, api = fals
             typeof jwt.email !== 'string' || !jwt.email.trim() || !Number.isFinite(jwt.exp) ||
             !Number.isFinite(jwt.iat) || jwt.iat > now + 60) return denied(403, 'invalid_identity');
         if (jwt.exp <= now || jwt.iat < cutoff) return denied(401, 'session_expired');
-        let roles;
+        let roles, account = null;
         try {
           const email = jwt.email.trim().toLowerCase();
-          roles = standalone
-            ? { praxis: env.PRAXIS_SITE_OWNER?.trim().toLowerCase() === email ? 'owner' : undefined }
-            : rolesFor(env, email);
+          if (standalone) {
+            // Standalone Praxis: the identity must map to an active account in the database.
+            if (env.PRAXIS_ENABLED !== 'true' || !env.PRAXIS_DB || !env.PRAXIS_SITE_OWNER) return denied(503, 'service_unavailable');
+            account = await resolveAccount(env.PRAXIS_DB, email, env.PRAXIS_SITE_OWNER);
+            roles = { praxis: account?.role };
+          } else {
+            roles = rolesFor(env, email);
+            // Share keeps its single-owner view; its readers see the owner's records only.
+            if (roles.praxis) account = { id: OWNER_ACCOUNT, role: roles.praxis };
+          }
         }
         catch { return denied(503, 'service_unavailable'); }
         const role = roles[collection];
-        if (collection && !role) return denied(403, 'collection_denied');
+        if (collection && !role) return denied(403, standalone ? 'account_required' : 'collection_denied');
         const readOnly = target === 'production' || env.PRAXIS_READ_ONLY !== 'false';
         if (!api && !reading) return denied(405, 'method_not_allowed');
-        data.share = { roles, role, target, readOnly };
+        data.share = { roles, role, target, readOnly, account: account?.id ?? null, accountEmail: account?.email ?? null };
         if (api && collection === 'praxis') {
-          const ownerFeedWrite = opportunityWrite && ((request.method === 'PATCH' && /^\/api\/praxis-opportunities\/v1\/opportunities\/[a-zA-Z0-9_-]{1,128}$/.test(pathname)) || (request.method === 'POST' && /^\/api\/praxis-opportunities\/v1\/opportunities\/[a-zA-Z0-9_-]{1,128}\/(?:confirm-application|decision)$/.test(pathname))) && role === 'owner' && env.PRAXIS_OPPORTUNITIES_OWNER_WRITE === 'true';
+          // Standalone members write their own records; on Share only the owner writes.
+          const writer = role === 'owner' || (standalone && role === 'member');
+          const ownerFeedWrite = opportunityWrite && ((request.method === 'PATCH' && /^\/api\/praxis-opportunities\/v1\/opportunities\/[a-zA-Z0-9_-]{1,128}$/.test(pathname)) || (request.method === 'POST' && /^\/api\/praxis-opportunities\/v1\/opportunities\/[a-zA-Z0-9_-]{1,128}\/(?:confirm-application|decision)$/.test(pathname))) && writer && env.PRAXIS_OPPORTUNITIES_OWNER_WRITE === 'true';
           const ownerLifecycleWrite = request.method === 'POST' && pathname === '/api/praxis/v1/lifecycle'
-            && role === 'owner' && env.PRAXIS_APPLICATIONS_OWNER_WRITE === 'true';
+            && writer && env.PRAXIS_APPLICATIONS_OWNER_WRITE === 'true';
+          const ownerAccountsWrite = standalone && role === 'owner'
+            && ((request.method === 'POST' && pathname === '/api/praxis/v1/accounts')
+              || (request.method === 'PATCH' && /^\/api\/praxis\/v1\/accounts\/acct_[a-zA-Z0-9_-]{1,120}$/.test(pathname)));
           const ownerRadarSync = standalone && request.method === 'POST'
             && pathname === '/api/praxis-opportunities/v1/sync'
             && role === 'owner' && env.PRAXIS_RADAR_SYNC === 'true';
-          if (!reading && readOnly && !ownerFeedWrite && !ownerLifecycleWrite && !ownerRadarSync) return denied(405, 'read_only');
-          if (!reading && role !== 'owner') return denied(403, 'write_denied');
+          if (!reading && readOnly && !ownerFeedWrite && !ownerLifecycleWrite && !ownerRadarSync && !ownerAccountsWrite) return denied(405, 'read_only');
+          if (!reading && !writer) return denied(403, 'write_denied');
           if (env.PRAXIS_ENABLED !== 'true' || !env.PRAXIS_DB) return denied(503, 'service_unavailable');
           const minute = Math.floor(now / 60);
           const limit = await env.PRAXIS_DB.prepare(`INSERT INTO praxis_rate_limits(principal,minute,requests)

@@ -21,7 +21,7 @@ const ownerHarness = `
   let offset = 0;
   Date.now = () => realNow() + offset;
   const worker = createWorker({
-    identify: request => request.headers.get('X-Test-Owner') === 'true' ? 'local-owner' : null,
+    identify: request => request.headers.get('X-Test-Owner') === 'true' ? {subject:'local-owner', account:'acct_owner', role:'owner'} : null,
     tools: env => createPraxisTools(env, async (url, init) => {
       if (init.headers['CF-Access-Client-Id'] !== 'local-id' || init.headers['CF-Access-Client-Secret'] !== 'local-secret') throw Error();
       const path = new URL(url);
@@ -53,10 +53,11 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
   const status = async (result, expected) => assert.equal(result.status, expected, result.status === expected ? undefined : await result.text());
   try {
     const db = await mf.getD1Database('PRAXIS_APPLICATIONS_DB');
-    for (const filename of ['0001_initial.sql','0002_rate_limits.sql','0003_opportunities.sql','0004_application_lifecycle.sql']) {
+    for (const filename of ['0001_initial.sql','0002_rate_limits.sql','0003_opportunities.sql','0004_application_lifecycle.sql','0005_accounts.sql']) {
       const sql = readFileSync(new URL('../../migrations/' + filename, import.meta.url),'utf8');
       await db.batch(unstable_splitSqlQuery(sql).map(statement => db.prepare(statement)));
     }
+    await db.prepare("UPDATE praxis_accounts SET email=?, status='active', activated_at='2026-12-01' WHERE id='acct_owner'").bind(owner).run();
     const discovery = await (await fetch('/.well-known/oauth-authorization-server')).json();
     assert.equal(discovery.issuer, origin);
     assert.deepEqual(discovery.code_challenge_methods_supported,['S256']);
@@ -123,7 +124,7 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
     const handshake=await rpc('initialize',{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'local-test',version:'1'}});
     assert.equal(handshake.serverInfo.name,'praxis-mcp');
     const {tools}=await rpc('tools/list',{});
-    assert.equal(tools.length,16);
+    assert.equal(tools.length,21);
     const listApplications = {name:'praxis_list_applications',arguments:{}};
     const missingApplicationRead = await rpc('tools/call',listApplications);
     assert.equal(missingApplicationRead.isError,true);
@@ -188,7 +189,7 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
       return sdk;
     };
     let sdk = await connect();
-    assert.equal(sdk.getServerVersion().version,'1.2.2');
+    assert.equal(sdk.getServerVersion().version,'2.0.0');
     const catalog = await sdk.listTools();
     assert.ok(!catalog.nextCursor && catalog.tools.some(tool => tool.name === 'praxis_preview_merge'));
     assert.equal((await sdk.callTool({name:'praxis_connection_status'})).structuredContent.application_storage,'empty');
@@ -218,7 +219,7 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
       request:new Request('https://share.horologiarius.com/', json ? {
         method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(json),
       } : undefined),
-      params:{path},data:{share:{role},cloudflareAccess:{JWT:{payload:{sub:'local-owner'}}}},
+      params:{path},data:{share:{role,account:'acct_owner'},cloudflareAccess:{JWT:{payload:{sub:'local-owner'}}}},
       env:{PRAXIS_DB:db,PRAXIS_APPLICATIONS_OWNER_WRITE:'true',PRAXIS_OPPORTUNITIES_OWNER_WRITE:'true'},
     });
     const draft = {tool:'praxis_upsert_application',arguments:{
@@ -242,8 +243,8 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
     assert.equal(onShare.item.submitted_at,'2021-02-17');
     assert.equal(onShare.questions[0].submitted_version_id,null);
     assert.deepEqual(onShare.questions[0].versions.map(v=>v.verification_status),['unknown','draft']);
-    await db.prepare(`INSERT INTO praxis_opportunities(id,canonical_url,company,role,discovered_at,created_at,updated_at)
-      VALUES('sdk-opportunity','https://example.test/jobs/discard','Synthetic','Disposable feed fixture','2026-12-03','2026-12-03','2026-12-03')`).run();
+    await db.prepare(`INSERT INTO praxis_opportunities(id,account_id,canonical_url,company,role,discovered_at,created_at,updated_at)
+      VALUES('sdk-opportunity','acct_owner','https://example.test/jobs/discard','Synthetic','Disposable feed fixture','2026-12-03','2026-12-03','2026-12-03')`).run();
     const decision = {key:'sdk-confirm-discard',id:'sdk-opportunity',revision:1,confirmed:true,decision:'discard',reason:'No longer accepting applications'};
     const discarded = (await call('praxis_decide_opportunity',decision)).structuredContent;
     assert.equal(discarded.state,'discarded');
@@ -264,6 +265,10 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
       body:' '.repeat(160 * 1024 + 1)});
     await status(oversized,413);
     await status(await mcp('tools/list',{},'synthetic-relay-grant'),401);
+    // Pausing an account cuts off grants that were already issued to it.
+    await db.prepare("UPDATE praxis_accounts SET status='disabled' WHERE id='acct_owner'").run();
+    await status(await mcp('tools/list',{},token),401);
+    await db.prepare("UPDATE praxis_accounts SET status='active' WHERE id='acct_owner'").run();
     await status(await fetch('/test-expire'),204);
     await status(await mcp('tools/list',{},appTokens.access_token),401);
   } finally { await mf.dispose(); }

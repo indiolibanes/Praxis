@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { guardShare } from '../src/share-gate.mjs';
+import { inviteAccount, setAccountStatus } from '../src/accounts.mjs';
+import { d1 } from './sqlite-d1.mjs';
 
 const issuer = 'https://example.cloudflareaccess.com';
 const aud = 'a'.repeat(64);
@@ -29,29 +31,62 @@ function fixture({ origin = prod, method = 'GET', token = true, claims = {}, bin
 const verified = () => (context) => context.next();
 const praxis = { collection: 'praxis', api: true };
 
+const standaloneOrigin = 'https://praxis.indiolibanes.dev';
+const siteAud = 'b'.repeat(64);
+function standalone({ db, path = '/api/praxis/v1/applications', method = 'GET', host = standaloneOrigin, browserOrigin = standaloneOrigin,
+  email = 'owner@example.test', audience = siteAud, bindings = {} } = {}) {
+  const context = fixture({ claims: { email, aud: audience }, bindings: {
+    PRAXIS_DB: db, PRAXIS_SITE_ACCESS_AUD: siteAud, PRAXIS_SITE_OWNER: 'owner@example.test', PRAXIS_SESSION_NOT_BEFORE: String(now - 60),
+    PRAXIS_RADAR_SYNC: 'true', PRAXIS_APPLICATIONS_OWNER_WRITE: 'true', PRAXIS_PRODUCTION_BRANCH: 'main', CF_PAGES_BRANCH: 'main', ...bindings,
+  } });
+  context.request = new Request(host + path, { method, headers: { Origin: browserOrigin, 'Cf-Access-Jwt-Assertion': 'synthetic' } });
+  return context;
+}
+const standaloneOptions = { ...praxis, standalone: true };
+
 test('manual ingestion requires the standalone host, owner, dedicated audience and same origin', async () => {
-  const origin = 'https://praxis.indiolibanes.dev';
+  const db = d1();
   const path = '/api/praxis-opportunities/v1/sync';
-  const siteAud = 'b'.repeat(64);
-  const options = { ...praxis, standalone: true };
-  const make = ({ host = origin, browserOrigin = origin, email = 'owner@example.test', audience = siteAud, enabled = 'true' } = {}) => {
-    const context = fixture({ claims: { email, aud: audience }, bindings: {
-      PRAXIS_SITE_ACCESS_AUD: siteAud, PRAXIS_SITE_OWNER: 'owner@example.test', PRAXIS_SESSION_NOT_BEFORE: String(now - 60),
-      PRAXIS_RADAR_SYNC: enabled, PRAXIS_PRODUCTION_BRANCH: 'main', CF_PAGES_BRANCH: 'main',
-    } });
-    context.request = new Request(host + path, { method: 'POST', headers: {
-      Origin: browserOrigin, 'Cf-Access-Jwt-Assertion': 'synthetic',
-    } });
-    return context;
+  await guardShare(standalone({ db }), verified, standaloneOptions);
+  await inviteAccount(db, 'acct_owner', { email: 'member@example.test' });
+  for (const [options, expected] of [
+    [{}, 200],
+    [{ host: 'https://praxis.pages.dev' }, 403],
+    [{ browserOrigin: prod }, 403],
+    [{ email: 'reader@example.test' }, 403],
+    [{ email: 'member@example.test' }, 405],
+    [{ audience: aud }, 403],
+    [{ bindings: { PRAXIS_RADAR_SYNC: 'false' } }, 405],
+  ]) assert.equal((await guardShare(standalone({ db, path, method: 'POST', ...options }), verified, standaloneOptions)).status, expected, JSON.stringify(options));
+});
+
+test('standalone accounts: the owner claims the bootstrap account, invitees activate, strangers and disabled people are refused', async () => {
+  const db = d1();
+  const seen = [];
+  const capture = context => { seen.push(context.data.share); return Response.json({}); };
+  const run = async (email, extra = {}) => {
+    const context = standalone({ db, email, ...extra });
+    context.next = () => capture(context);
+    return (await guardShare(context, verified, standaloneOptions)).status;
   };
-  for (const [context, expected] of [
-    [make(), 200],
-    [make({ host: 'https://praxis.pages.dev' }), 403],
-    [make({ browserOrigin: prod }), 403],
-    [make({ email: 'reader@example.test' }), 403],
-    [make({ audience: aud }), 403],
-    [make({ enabled: 'false' }), 405],
-  ]) assert.equal((await guardShare(context, verified, options)).status, expected);
+  assert.equal(await run('stranger@example.test'), 403);
+  assert.equal(await run('owner@example.test'), 200);
+  assert.deepEqual([seen.at(-1).account, seen.at(-1).role], ['acct_owner', 'owner']);
+  assert.equal(db.sql.prepare("SELECT email FROM praxis_accounts WHERE id='acct_owner'").get().email, 'owner@example.test');
+  // A changed owner setting cannot take over an account that is already claimed.
+  assert.equal(await run('new-owner@example.test', { bindings: { PRAXIS_SITE_OWNER: 'new-owner@example.test' } }), 403);
+  const { account } = await inviteAccount(db, 'acct_owner', { email: 'Friend@Example.test', display_name: 'Friend' });
+  assert.equal(account.status, 'invited');
+  assert.equal(await run('friend@example.test'), 200);
+  assert.deepEqual([seen.at(-1).account, seen.at(-1).role], [account.id, 'member']);
+  assert.equal(db.sql.prepare('SELECT status FROM praxis_accounts WHERE id=?').get(account.id).status, 'active');
+  // Members write their own records but cannot manage accounts.
+  assert.equal(await run('friend@example.test', { method: 'POST', path: '/api/praxis/v1/lifecycle' }), 200);
+  assert.equal(await run('friend@example.test', { method: 'POST', path: '/api/praxis/v1/accounts' }), 405);
+  assert.equal(await run('owner@example.test', { method: 'POST', path: '/api/praxis/v1/accounts' }), 200);
+  await setAccountStatus(db, account.id, { status: 'disabled' });
+  assert.equal(await run('friend@example.test'), 403);
+  await assert.rejects(setAccountStatus(db, 'acct_owner', { status: 'disabled' }), /Invalid account/);
 });
 
 test('owner and authorized reader can read, but a PI reader and an unknown identity cannot', async () => {

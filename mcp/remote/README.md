@@ -131,6 +131,15 @@ and `npx wrangler deploy --dry-run`. Preserve the existing Access application
 for `/authorize` and the exact Worker custom domain. The DO migration creates
 only the Praxis replay store. Avoid uploading the test harness.
 
+Accounts: the Access identity is mapped to a Praxis account at consent time and only the
+account ID is stored in the grant. Every call re-checks that the account is active; pausing an
+account revokes its connector. `PRAXIS_MCP_OWNER_EMAIL` now only identifies the owner who may
+claim the owner account and use the curator tools. See `docs/accounts.md`.
+
+Tools added in 2.0: `praxis_search_knowledge`, `praxis_get_knowledge_history`,
+`praxis_save_knowledge`, `praxis_export_application_markdown` and
+`praxis_build_handoff_package` (an Open with Gemini package; nothing is sent anywhere).
+
 Required Worker bindings: `ACCESS_TEAM_DOMAIN`, `PRAXIS_MCP_OWNER_AUD`,
 `PRAXIS_MCP_OWNER_EMAIL`, `PRAXIS_MCP_ENVIRONMENT`,
 `PRAXIS_CF_ACCESS_CLIENT_ID` and `PRAXIS_CF_ACCESS_CLIENT_SECRET`.
