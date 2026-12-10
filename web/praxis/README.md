@@ -1,0 +1,24 @@
+# Standalone Praxis
+
+Set the Cloudflare Pages root to `web/praxis`, the build command to
+`cd ../.. && npm ci --no-audit --no-fund && npm run build`, and the output
+directory to `dist` relative to the project root. Use Node 22 or newer.
+
+Configure a dedicated owner-only Cloudflare Access application for
+`praxis.indiolibanes.dev`. Set `ACCESS_TEAM_DOMAIN`, `PRAXIS_SITE_ACCESS_AUD`,
+`PRAXIS_SESSION_NOT_BEFORE`, `PRAXIS_SITE_OWNER` and `PRAXIS_PRODUCTION_BRANCH`
+in production. Bind `PRAXIS_DB` to the existing Praxis D1 database and
+enable it with `PRAXIS_ENABLED=true`. The application enforces the canonical
+origin, branch, verified audience and owner identity. Preview and Pages aliases
+are denied. Configure Pages to fail closed.
+
+For manual ingestion, bind the existing curator KV namespace as
+`PRAXIS_CURATOR_INBOX` and set `PRAXIS_RADAR_SYNC=true`. The action drains
+available daily batches for today and yesterday in America/Campo_Grande.
+It uses the same run IDs and D1 ingestion contract as the curator Worker.
+The daily automation still conducts the search. The standalone project
+does not expose the machine feed API.
+
+Verify the custom domain and authenticated browser routes before redirecting
+portfolio traffic. To roll back, restore the previous portfolio rule. Keep
+the database and curator inbox intact.

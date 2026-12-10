@@ -2,7 +2,7 @@ import { lifecycle, submissionForm } from './praxis-editor.js';
 import { messages, requestShare } from './share-http.js';
 import { enter, settle } from './praxis-motion.js';
 import { facts, row, salaryRange } from './praxis-format.js';
-import { captureView, describeRefresh, idsOf } from './praxis-refresh.js';
+import { captureView, describeRefresh, describeSync, idsOf } from './praxis-refresh.js';
 import indeedLogo from '../assets/indeed.svg?inline';
 const api = '/api/praxis-opportunities/v1/';
 const showHandled = new URLSearchParams(location.search).get('history') === '1';
@@ -127,18 +127,25 @@ export async function feed(parent,message,previousRefresh,kept=null) {
   if(next !== null) el(content,'p','O feed atingiu o limite de consulta desta visualização.','control-hint');
   heading(content,'Oportunidades');
   const actions=el(content,'div',null,'praxis-actions');
-  const refresh=el(actions,'button','Recarregar vagas','praxis-button praxis-button--primary');
+  const refresh=el(actions,'button',status.manualSync?'Atualizar banco de dados':'Recarregar vagas','praxis-button praxis-button--primary');
   refresh.type='button';
   const feedback=el(content,'p','','praxis-feedback');
   feedback.setAttribute('role','status');
   refresh.addEventListener('click', async () => {
     refresh.disabled=true;
-    feedback.textContent='Consultando o banco de vagas…';
+    feedback.textContent=status.manualSync?'Sincronizando lotes do radar…':'Consultando o banco de vagas…';
+    let sync;
     try {
+      if(status.manualSync) {
+        const response=await fetch(api+'sync',{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'manual'});
+        if(response.type==='opaqueredirect' || response.status===401) throw {code:'authentication_required'};
+        if(!response.ok) throw {code:response.status===503?'service_unavailable':'operation_failed'};
+        sync=await response.json();
+      }
       // The reload keeps filters and platform, and compares ids to report what really changed.
-      await feed(parent,message,refresh,{ids:idsOf(items),view:snapshot()});
+      await feed(parent,message,refresh,{ids:idsOf(items),view:snapshot(),sync});
     } catch(error) {
-      feedback.textContent=messages[error?.code] || messages.network;
+      feedback.textContent=(sync?describeSync(sync)+' ':'')+(messages[error?.code] || messages.network);
     } finally {
       refresh.disabled=false;
     }
@@ -226,7 +233,7 @@ export async function feed(parent,message,previousRefresh,kept=null) {
       platformButtons.forEach((tab,index)=>tab.setAttribute('aria-pressed',String(index===platformValues.indexOf(view.platform)+1)));
     }
     advanced.open=view.panelOpen;
-    feedback.textContent=describeRefresh({previousIds:kept.ids,items,runs:status.items,configured:status.configured,
+    feedback.textContent=(kept.sync?describeSync(kept.sync)+' ':'')+describeRefresh({previousIds:kept.ids,items,runs:status.items,configured:status.configured,
       checkedAt:new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})});
   }
   render();

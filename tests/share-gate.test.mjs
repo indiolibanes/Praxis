@@ -29,6 +29,31 @@ function fixture({ origin = prod, method = 'GET', token = true, claims = {}, bin
 const verified = () => (context) => context.next();
 const praxis = { collection: 'praxis', api: true };
 
+test('manual ingestion requires the standalone host, owner, dedicated audience and same origin', async () => {
+  const origin = 'https://praxis.indiolibanes.dev';
+  const path = '/api/praxis-opportunities/v1/sync';
+  const siteAud = 'b'.repeat(64);
+  const options = { ...praxis, standalone: true };
+  const make = ({ host = origin, browserOrigin = origin, email = 'owner@example.test', audience = siteAud, enabled = 'true' } = {}) => {
+    const context = fixture({ claims: { email, aud: audience }, bindings: {
+      PRAXIS_SITE_ACCESS_AUD: siteAud, PRAXIS_SITE_OWNER: 'owner@example.test', PRAXIS_SESSION_NOT_BEFORE: String(now - 60),
+      PRAXIS_RADAR_SYNC: enabled, PRAXIS_PRODUCTION_BRANCH: 'main', CF_PAGES_BRANCH: 'main',
+    } });
+    context.request = new Request(host + path, { method: 'POST', headers: {
+      Origin: browserOrigin, 'Cf-Access-Jwt-Assertion': 'synthetic',
+    } });
+    return context;
+  };
+  for (const [context, expected] of [
+    [make(), 200],
+    [make({ host: 'https://praxis.pages.dev' }), 403],
+    [make({ browserOrigin: prod }), 403],
+    [make({ email: 'reader@example.test' }), 403],
+    [make({ audience: aud }), 403],
+    [make({ enabled: 'false' }), 405],
+  ]) assert.equal((await guardShare(context, verified, options)).status, expected);
+});
+
 test('owner and authorized reader can read, but a PI reader and an unknown identity cannot', async () => {
   for (const email of ['owner@example.test', 'reader@example.test', 'pi@example.test', 'unknown@example.test']) {
     const response = await guardShare(fixture({ claims: { email } }), verified, praxis);

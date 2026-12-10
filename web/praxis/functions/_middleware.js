@@ -1,0 +1,56 @@
+import accessPlugin from '@cloudflare/pages-plugin-cloudflare-access';
+import { denied, guardShare } from '../../../src/share-gate.mjs';
+import { feedJson, feedHeaders } from '../../../src/feed-http.mjs';
+import { onRequest as applications } from '../../share/functions/api/praxis/v1/[[path]].js';
+import { onRequest as opportunities } from '../../share/functions/api/praxis-opportunities/v1/[[path]].js';
+import { syncRecentBatches } from '../sync.mjs';
+
+const policies = {
+  'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'",
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+};
+
+export async function onRequest(context) {
+  const { request, env } = context;
+  const url = new URL(request.url);
+  const apiRoute = /^\/api\/(praxis|praxis-opportunities)\/v1\/([a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*)\/?$/.exec(url.pathname);
+  const api = url.pathname.startsWith('/api/');
+  const response = await guardShare({
+    ...context,
+    next: async () => {
+      if (api) {
+        if (!apiRoute) return denied(404, 'not_found');
+        const [, area, path] = apiRoute;
+        if (area === 'praxis' && path === 'session' && request.method === 'GET') {
+          const { roles, readOnly } = context.data.share;
+          return feedJson({ roles, readOnly });
+        }
+        if (area === 'praxis-opportunities' && path === 'sync' && request.method === 'POST') {
+          if (env.PRAXIS_RADAR_SYNC !== 'true' || !env.PRAXIS_CURATOR_INBOX) return denied(503, 'service_unavailable');
+          return feedJson(await syncRecentBatches(env.PRAXIS_DB, env.PRAXIS_CURATOR_INBOX));
+        }
+        if (area === 'praxis-opportunities' && path === 'status' && request.method === 'GET') {
+          const status = await opportunities({ ...context, params: { path: ['status'] } });
+          if (!status.ok) return status;
+          return feedJson({
+            ...await status.json(),
+            manualSync: context.data.share.role === 'owner'
+              && env.PRAXIS_RADAR_SYNC === 'true' && Boolean(env.PRAXIS_CURATOR_INBOX),
+          });
+        }
+        const handler = area === 'praxis' ? applications : opportunities;
+        return handler({ ...context, params: { path: path.split('/') } });
+      }
+      if (url.pathname === '/career' || url.pathname === '/career/') {
+        return new Response(null, { status: 302, headers: { Location: '/' + url.search, ...feedHeaders } });
+      }
+      if (url.pathname !== '/' && !/^\/assets\/[a-z0-9.-]+$/.test(url.pathname)) {
+        return denied(404, 'not_found');
+      }
+      return context.next();
+    },
+  }, accessPlugin, { collection: 'praxis', standalone: true, api, opportunityWrite: true });
+  const headers = new Headers(response.headers);
+  for (const [name, value] of Object.entries({ ...feedHeaders, ...policies })) headers.set(name, value);
+  return new Response(response.body, { status: response.status, headers });
+}

@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { ingestOpportunities, listOpportunities, updateOpportunity, confirmOpportunityApplication } from '../src/opportunities.mjs';
 import { guardCurator } from '../src/feed-gate.mjs';
+import { syncRecentBatches } from '../web/praxis/sync.mjs';
 
 function database() {
   const sql = new DatabaseSync(':memory:');
@@ -34,6 +35,21 @@ function database() {
 }
 const fixture = {company:'Example Co',role:'Example role',platform:'Example board',job_url:'https://example.test/jobs/1?utm_source=synthetic',discovered_at:'2026-01-01T00:00:00Z',availability:'open',relevance:90};
 const batch = (run_id,items) => ({schema_version:1,run_id,items});
+
+test('manual radar sync persists valid queued jobs once and reports timestamps rejected by validation', async () => {
+  const db = database();
+  const day = 'praxis-radar-2026-12-09';
+  const priorDay = 'praxis-radar-2026-12-08';
+  const entries = new Map([
+    ['batch:' + day, JSON.stringify(batch(day, [fixture]))],
+    ['batch:' + priorDay, JSON.stringify(batch(priorDay, [{ ...fixture, discovered_at: '2026-12-08' }]))],
+  ]);
+  const inbox = { get: async (key, mode) => mode === 'json' ? JSON.parse(entries.get(key) ?? 'null') : entries.get(key) };
+  const now = Date.parse('2026-12-10T02:00:00Z');
+  assert.deepEqual(await syncRecentBatches(db, inbox, now), { created: 1, updated: 0, applied: 1, pending: 0, rejected: 1 });
+  assert.equal((await listOpportunities(db)).items.length, 1);
+  assert.deepEqual(await syncRecentBatches(db, inbox, now), { created: 0, updated: 0, applied: 0, pending: 0, rejected: 1 });
+});
 
 test('dry run, idempotency, preservation, and failure recovery', async () => {
   const db=database();
