@@ -22,6 +22,16 @@ It uses the same run IDs and D1 ingestion contract as the curator Worker.
 The daily automation still conducts the search. The standalone project
 does not expose the machine feed API.
 
+Draft suggestions reuse professional introductions and skills from the
+signed-in person's prior Praxis applications. To enable job-specific
+selection, bind Workers AI as `PRAXIS_DRAFT_AI` and set
+`PRAXIS_DRAFT_AI_ENABLED=true`. An explicit suggestion request sends the
+job title and bounded professional excerpts to the model. The response can
+select an existing excerpt by index. It cannot introduce new text into the
+draft. Without Workers AI, the editor offers eligible saved text for manual
+review. The user applies suggestions to blank fields and saves the draft
+through the existing application flow.
+
 Verify the custom domain and authenticated browser routes before redirecting
 portfolio traffic. To roll back, restore the previous portfolio rule. Keep
 the database and curator inbox intact.

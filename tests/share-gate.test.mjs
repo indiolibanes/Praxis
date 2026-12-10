@@ -82,10 +82,15 @@ test('standalone accounts: the owner claims the bootstrap account, invitees acti
   assert.equal(db.sql.prepare('SELECT status FROM praxis_accounts WHERE id=?').get(account.id).status, 'active');
   // Members write their own records but cannot manage accounts.
   assert.equal(await run('friend@example.test', { method: 'POST', path: '/api/praxis/v1/lifecycle' }), 200);
+  const suggestion = { method:'POST', path:'/api/praxis/v1/draft-suggestion' };
+  assert.equal(await run('friend@example.test', suggestion), 200);
+  assert.equal(await run('friend@example.test', { ...suggestion, browserOrigin:prod }), 403);
+  assert.equal(await run('friend@example.test', { ...suggestion, bindings:{ PRAXIS_APPLICATIONS_OWNER_WRITE:'false' } }), 405);
   assert.equal(await run('friend@example.test', { method: 'POST', path: '/api/praxis/v1/accounts' }), 405);
   assert.equal(await run('owner@example.test', { method: 'POST', path: '/api/praxis/v1/accounts' }), 200);
   await setAccountStatus(db, account.id, { status: 'disabled' });
   assert.equal(await run('friend@example.test'), 403);
+  assert.equal(await run('friend@example.test', suggestion), 403);
   await assert.rejects(setAccountStatus(db, 'acct_owner', { status: 'disabled' }), /Invalid account/);
 });
 

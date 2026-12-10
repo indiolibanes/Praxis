@@ -100,13 +100,15 @@ export async function guardShare(context, accessPlugin, { collection, api = fals
           const ownerFeedWrite = opportunityWrite && ((request.method === 'PATCH' && /^\/api\/praxis-opportunities\/v1\/opportunities\/[a-zA-Z0-9_-]{1,128}$/.test(pathname)) || (request.method === 'POST' && /^\/api\/praxis-opportunities\/v1\/opportunities\/[a-zA-Z0-9_-]{1,128}\/(?:confirm-application|decision)$/.test(pathname))) && writer && env.PRAXIS_OPPORTUNITIES_OWNER_WRITE === 'true';
           const ownerLifecycleWrite = request.method === 'POST' && pathname === '/api/praxis/v1/lifecycle'
             && writer && env.PRAXIS_APPLICATIONS_OWNER_WRITE === 'true';
+          const draftSuggestion = standalone && writer && request.method === 'POST'
+            && pathname === '/api/praxis/v1/draft-suggestion' && env.PRAXIS_APPLICATIONS_OWNER_WRITE === 'true';
           const ownerAccountsWrite = standalone && role === 'owner'
             && ((request.method === 'POST' && pathname === '/api/praxis/v1/accounts')
               || (request.method === 'PATCH' && /^\/api\/praxis\/v1\/accounts\/acct_[a-zA-Z0-9_-]{1,120}$/.test(pathname)));
           const ownerRadarSync = standalone && request.method === 'POST'
             && pathname === '/api/praxis-opportunities/v1/sync'
             && role === 'owner' && env.PRAXIS_RADAR_SYNC === 'true';
-          if (!reading && readOnly && !ownerFeedWrite && !ownerLifecycleWrite && !ownerRadarSync && !ownerAccountsWrite) return denied(405, 'read_only');
+          if (!reading && readOnly && !ownerFeedWrite && !ownerLifecycleWrite && !draftSuggestion && !ownerRadarSync && !ownerAccountsWrite) return denied(405, 'read_only');
           if (!reading && !writer) return denied(403, 'write_denied');
           if (env.PRAXIS_ENABLED !== 'true' || !env.PRAXIS_DB) return denied(503, 'service_unavailable');
           const minute = Math.floor(now / 60);
