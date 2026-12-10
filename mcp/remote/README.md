@@ -9,17 +9,27 @@
 | Issuer | `https://praxis-mcp.horologiarius.com` |
 | Authorization server metadata | `https://praxis-mcp.horologiarius.com/.well-known/oauth-authorization-server` |
 | Protected resource metadata | `https://praxis-mcp.horologiarius.com/.well-known/oauth-protected-resource/mcp` |
-| Client registration | ChatGPT CIMD with `private_key_jwt` preferred; /register supports DCR |
-| Authorization | Code + PKCE S256, browser identity from Cloudflare Access, owner consent |
+| Client registration | ChatGPT CIMD with `private_key_jwt`; Claude and ChatGPT DCR at `/register` |
+| Authorization | Code + PKCE S256, browser identity from Cloudflare Access, account consent |
 | Revocation | RFC 7009 at the metadata's `revocation_endpoint` (/token) |
 
 ChatGPT's published CIMD and the OpenAI authentication guide confirm the exact callback
 `https://chatgpt.com/connector_platform_oauth_redirect`. The authorization server
 returns `iss` on successful callbacks and on errors where a redirect is safe.
-Invalid or unregistered redirects fail locally. DCR is restricted to the same
-exact callback by default and is not proof of client identity; Access consent remains
-mandatory. CIMD is restricted to `https://chatgpt.com/oauth/client.json`;
-the token endpoint requires a client assertion for that ID.
+Invalid or unregistered redirects fail locally. CIMD is restricted to
+`https://chatgpt.com/oauth/client.json` and the ChatGPT callback. The token
+endpoint requires a client assertion for that ID.
+
+For Claude's hosted connector, add the MCP URL above under **Customize → Connectors → Add custom connector**.
+Select **OAuth → Automatic registration (DCR)**. Praxis accepts the exact callback
+`https://claude.ai/api/mcp/auth_callback`. DCR identifies a registration; the
+Cloudflare Access sign-in and per-account consent still control data access.
+The initial challenge offers application read and write scopes. Select only
+the application permissions you want to grant on the Praxis consent screen.
+
+In ChatGPT, add the URL under **Plugins → Add custom MCP server**, or refresh
+the existing Praxis plugin. Workspace policies govern installation and access
+to write tools.
 
 For independent testing in an isolated environment, set
 `PRAXIS_MCP_LOOPBACK_CLIENT=true`. Register a public client using
