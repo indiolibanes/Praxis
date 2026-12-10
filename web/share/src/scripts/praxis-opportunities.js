@@ -2,6 +2,7 @@ import { lifecycle, submissionForm } from './praxis-editor.js';
 import { messages, requestShare } from './share-http.js';
 import { enter, settle } from './praxis-motion.js';
 import { facts, row, salaryRange } from './praxis-format.js';
+import { captureView, describeRefresh, idsOf } from './praxis-refresh.js';
 import indeedLogo from '../assets/indeed.svg?inline';
 const api = '/api/praxis-opportunities/v1/';
 const showHandled = new URLSearchParams(location.search).get('history') === '1';
@@ -110,7 +111,7 @@ function syncMetrics(parent,items,runs) {
     const metric=el(metrics,'div',null,'praxis-metric'); el(metric,'dt',label); el(metric,'dd',value);
   }
 }
-export async function feed(parent,message,previousRefresh) {
+export async function feed(parent,message,previousRefresh,kept=null) {
   const [first,status]=await Promise.all([requestShare(api+'opportunities'+(showHandled?'?history=1':'')),requestShare(api+'status')]);
   if(status.ownerWrite) document.querySelector('[data-praxis-mode]').textContent='Sessão autenticada · edição de oportunidades habilitada';
   const items=[...first.items];
@@ -134,8 +135,8 @@ export async function feed(parent,message,previousRefresh) {
     refresh.disabled=true;
     feedback.textContent='Consultando o banco de vagas…';
     try {
-      const {feedback:nextFeedback}=await feed(parent,message,refresh);
-      nextFeedback.textContent='Lista de vagas atualizada.';
+      // The reload keeps filters and platform, and compares ids to report what really changed.
+      await feed(parent,message,refresh,{ids:idsOf(items),view:snapshot()});
     } catch(error) {
       feedback.textContent=messages[error?.code] || messages.network;
     } finally {
@@ -213,6 +214,21 @@ export async function feed(parent,message,previousRefresh) {
   };
   for(const control of [search,...Object.values(filters),relevance,from,sort]) control.addEventListener(control===search?'input':'change',render);
   clear.addEventListener('click',()=>{ for(const control of [search,...Object.values(filters),relevance,from]) control.value=''; render(); });
+  const snapshot=()=>captureView({query:search.value,platform:selectedPlatform,
+    selects:Object.fromEntries(Object.entries(filters).map(([key,select])=>[key,select.value])),
+    relevance:relevance.value,from:from.value,sort:sort.value,panelOpen:advanced.open});
+  if(kept) {
+    const view=kept.view;
+    search.value=view.query; relevance.value=view.relevance; from.value=view.from; sort.value=view.sort;
+    for(const [key,value] of Object.entries(view.selects)) if(filters[key]) filters[key].value=value;
+    if(platformValues.includes(view.platform)) {
+      selectedPlatform=view.platform;
+      platformButtons.forEach((tab,index)=>tab.setAttribute('aria-pressed',String(index===platformValues.indexOf(view.platform)+1)));
+    }
+    advanced.open=view.panelOpen;
+    feedback.textContent=describeRefresh({previousIds:kept.ids,items,runs:status.items,configured:status.configured,
+      checkedAt:new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})});
+  }
   render();
   const restoreFocus=previousRefresh && (document.activeElement===previousRefresh || document.activeElement===document.body);
   parent.replaceChildren(content);
