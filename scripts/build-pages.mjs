@@ -24,6 +24,8 @@ await Promise.all([
     loader: { '.svg': 'dataurl' },
   }),
   copyFile(resolve(site, 'index.html'), resolve(output, 'index.html')),
+  copyFile(resolve(site, '404.html'), resolve(output, '404.html')),
+  copyFile(resolve(site, '_routes.json'), resolve(output, '_routes.json')),
   copyFile(resolve(root, 'docs/assets/praxis-mark.svg'), resolve(output, 'assets/mark.svg')),
   build({
     stdin: { contents: "@import './shell.css';\n@import '../share/src/styles/praxis-workspace.css';", loader: 'css', resolveDir: site },

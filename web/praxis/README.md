@@ -11,6 +11,8 @@ in production. Bind `PRAXIS_DB` to the existing Praxis D1 database and
 enable it with `PRAXIS_ENABLED=true`. The application enforces the canonical
 origin, branch, verified audience and owner identity. Preview and Pages aliases
 are denied. Configure Pages to fail closed.
+Allow HTTP certificate validation at `/.well-known/acme-challenge/*` only.
+The routing exclusion serves no application data or assets on that path.
 
 For manual ingestion, bind the existing curator KV namespace as
 `PRAXIS_CURATOR_INBOX` and set `PRAXIS_RADAR_SYNC=true`. The action drains
