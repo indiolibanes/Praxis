@@ -91,7 +91,7 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
     const challenge=await fetch('/mcp'); await status(challenge,401);
     assert.match(challenge.headers.get('WWW-Authenticate'), /oauth-protected-resource\/mcp/);
     const connectionScopes = challenge.headers.get('WWW-Authenticate').match(/scope="([^"]+)"/)[1];
-    assert.equal(connectionScopes, [read,applicationRead,applicationWrite].join(' '));
+    assert.equal(connectionScopes, [read,write,applicationRead,applicationWrite].join(' '));
     await status(await fetch('/authorize'),403);
     const register = (redirect, method = 'client_secret_post') => fetch('/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
       redirect_uris:[redirect],grant_types:['authorization_code','refresh_token'],response_types:['code'],token_endpoint_auth_method:method,
@@ -173,6 +173,11 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
     assert.deepEqual((await rpc('tools/call',{name:'praxis_list_applications',arguments:{}},claudeAccess)).structuredContent,{items:[],next:null});
     assert.deepEqual((await rpc('tools/call',{name:'praxis_upsert_application',arguments:{}},claudeAccess)).structuredContent,
       {error:'insufficient_scope',required_scope:applicationWrite});
+    // The owner can grant ingestion from the first connection; it is never granted unless its checkbox is ticked.
+    const ingestionCode = await start(connectionScopes + ' offline_access', {write:'on'}, 'allow', {}, claudeClient, claudeRedirect);
+    const ingestionGrant = await fetch('/token',form(ingestionCode));
+    await status(ingestionGrant,200);
+    assert.equal((await ingestionGrant.json()).scope, [read,write,'offline_access'].join(' '));
     for (const clientId of [claudeMetadataClient, claudeConfidentialClient]) {
       const code = await start(connectionScopes + ' offline_access', {application_read:'on'}, 'allow', {}, {client_id:clientId}, claudeRedirect);
       const credentials = {};
@@ -262,7 +267,7 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
       return sdk;
     };
     let sdk = await connect();
-    assert.equal(sdk.getServerVersion().version,'2.0.2');
+    assert.equal(sdk.getServerVersion().version,'2.0.3');
     const catalog = await sdk.listTools();
     assert.ok(!catalog.nextCursor && catalog.tools.some(tool => tool.name === 'praxis_preview_merge'));
     assert.equal((await sdk.callTool({name:'praxis_connection_status'})).structuredContent.application_storage,'empty');

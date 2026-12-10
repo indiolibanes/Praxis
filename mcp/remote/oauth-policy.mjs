@@ -11,7 +11,7 @@ export const localClientRedirect = 'http://127.0.0.1:8765/callback';
 export const read = 'praxis:opportunities:read';
 export const write = 'praxis:opportunities:write';
 export const scopes = [read, write, applicationRead, applicationWrite, applicationMerge, opportunityManage];
-export const connectionScopes = [read, applicationRead, applicationWrite].join(' ');
+export const connectionScopes = [read, write, applicationRead, applicationWrite].join(' ');
 const registeredRedirects = [chatgptRedirect, claudeRedirect, localClientRedirect];
 const metadataRedirects = new Map([
   [chatgptClient, chatgptRedirect],

@@ -24,8 +24,10 @@ For Claude's hosted connector, add the MCP URL above under **Customize → Conne
 Select **OAuth → Use Claude's published identity** or **Automatic registration (DCR)**.
 Both use the exact callback `https://claude.ai/api/mcp/auth_callback`. Cloudflare
 Access sign-in and per-account consent control data access for either method.
-The initial challenge offers application read and write scopes. Select only
-the application permissions you want to grant on the Praxis consent screen.
+The initial challenge offers opportunity ingestion and application read and write
+scopes. Claude does not request more scopes later, so they are offered up front.
+Select only the permissions you want to grant on the Praxis consent screen;
+ingestion is shown to the owner only and stays unchecked by default.
 
 In ChatGPT, add the URL under **Plugins → Add custom MCP server**, or refresh
 the existing Praxis plugin. Workspace policies govern installation and access
