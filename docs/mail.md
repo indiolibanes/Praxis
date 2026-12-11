@@ -67,8 +67,9 @@ Mail and Outlook are present in the catalog with onboarding disabled.
 Administrators can allow another pair, such as the user's Atomic provider
 settings, with `PRAXIS_MAIL_CUSTOM_PAIRS` on the gateway, as a comma-separated
 list of `imap.provider.tld:smtp.provider.tld` pairs. The gateway checks all
-DNS answers, pins a public address for the socket and verifies TLS for the
-provider hostname. The provider may require a separate SMTP app password.
+DNS answers and verifies TLS for the provider hostname. The Node gateway
+pins a public address. The Worker uses the approved hostname through
+Cloudflare's public TCP proxy. The provider may require a separate SMTP app password.
 
 Apply `migrations/0010_webmail.sql` to the same isolated Praxis D1 used by
 the standalone site. The migration creates storage under the
