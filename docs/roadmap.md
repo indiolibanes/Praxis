@@ -16,3 +16,8 @@ Each phase is one branch and one reviewed pull request. No phase starts before t
 | 10 | `chore/praxis-home` | Standalone app at `praxis.indiolibanes.dev` with its own Access application and D1; Share keeps a shortcut. |
 
 Presentation page: `indiolibanes.dev/praxis` (repository `indiolibanes/portfolio`).
+
+## Subscription Watchdog
+
+See [Subscription Watchdog](subscription-watchdog.md) for the standalone route,
+database boundary, notification schedule and operational configuration.

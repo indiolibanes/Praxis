@@ -1,3 +1,4 @@
+import { runWatchdog } from '../../src/watchdog/sentinel.mjs';
 import { purgeExpiredRadar, purgeRemovedRadarSources, radarStatus, scanRadarSource } from '../../src/radar-catalog.mjs';
 import { radarSources } from '../../src/radar-sources.mjs';
 import { deliverRadar } from '../../src/radar-mail.mjs';
@@ -20,6 +21,8 @@ export async function runPersonalRadar(env, now, fetcher = fetch) {
 
 export default {
   scheduled(event, env, ctx) {
-    ctx.waitUntil(runPersonalRadar(env, new Date(event.scheduledTime)));
+    const scheduled = new Date(event.scheduledTime);
+    ctx.waitUntil(runPersonalRadar(env, scheduled));
+    ctx.waitUntil(runWatchdog(env, scheduled));
   },
 };
