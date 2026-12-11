@@ -88,8 +88,10 @@ export function calendarView(state,month,selected,ui) {
   for (const item of events) distinct.set(item.on,(distinct.get(item.on) ?? 0)+1);
   return `<section class="watch-calendar">
     <div class="watch-section-head"><h3>${escape(monthTitle.format(utc(start)))}</h3><div class="watch-actions">
-      ${action('previousMonth','previous-month')}${action('nextMonth','next-month')}</div>
-    </div>
+      <button class="praxis-button watch-calendar-arrow" type="button" data-watch-action="previous-month" data-id="" aria-label="${label('previousMonth')}">‹</button>
+      ${action('today','calendar-today')}
+      <button class="praxis-button watch-calendar-arrow" type="button" data-watch-action="next-month" data-id="" aria-label="${label('nextMonth')}">›</button>
+    </div></div>
     <div class="watch-calendar-grid">
       ${Array.from({length:7},(_,index) => `<span class="watch-weekday" aria-hidden="true">
         ${escape(weekday.format(new Date(Date.UTC(2024,0,1+index,12))))}</span>`).join('')}

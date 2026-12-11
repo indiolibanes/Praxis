@@ -1,6 +1,13 @@
 const copy = {
   title:['Controle de assinaturas','Subscription Watchdog','Controllo abbonamenti'],
   subtitle:['Acompanhe renovações, cobranças e reembolsos em um só lugar.','Track renewals, charges, and refunds in one place.','Controlla rinnovi, addebiti e rimborsi in un unico posto.'],
+  praxisNav:['Menu da Praxis','Praxis menu','Menu Praxis'],
+  searchSubscriptions:['Buscar assinaturas','Search subscriptions','Cerca abbonamenti'],
+  searchHint:['Serviço, categoria ou plano','Service, category or plan','Servizio, categoria o piano'],
+  noMatches:['Nenhuma assinatura encontrada para esta busca.','No subscriptions match this search.','Nessun abbonamento corrisponde alla ricerca.'],
+  resultCount:['{n} de {total} assinaturas','{n} of {total} subscriptions','{n} di {total} abbonamenti'],
+  nextEvent:['Próxima data importante','Next important date','Prossima data importante'],
+  openCalendar:['Ver calendário','View calendar','Apri calendario'],
   overview:['Panorama','Overview','Panoramica'], subscriptions:['Assinaturas','Subscriptions','Abbonamenti'],
   timeline:['Calendário','Calendar','Calendario'], inbox:['Correio financeiro','Financial inbox','Posta finanziaria'],
   refunds:['Reembolsos','Refunds','Rimborsi'], settings:['Configurações','Settings','Impostazioni'],
