@@ -82,3 +82,25 @@ Disable `PRAXIS_FEED_ENABLED` and `PRAXIS_OPPORTUNITIES_OWNER_WRITE`, revoke the
 The feed groups opportunities by their associated platforms and retains all verified source associations. Each card offers an explicit user confirmation for an already submitted application and a recoverable discard action. The controls are available to the owner only after the separate write flag is enabled.
 
 The bundled Indeed mark is from [Simple Icons](https://github.com/simple-icons/simple-icons/blob/develop/icons/indeed.svg), whose icon set uses the CC0 1.0 license. The mark retains Indeed's blue on white. Other platforms use a text initial until an appropriate verified asset is available.
+
+## Matching against the résumé
+
+On the standalone site the feed ranks opportunities against the signed-in
+person's résumé (`?view=resume`). The comparison runs in the browser
+(`web/share/src/scripts/praxis-match.js`) and sends nothing anywhere. It reads
+the target roles and experience titles, the skills named in the posting, the
+preferred work modes, the chosen states and cities (binding only for on-site
+and hybrid work), the schedule and contract, and the seniority against the
+months of experience. Each card shows a score from 0 to 100 with the reasons
+and the gaps. An opening outside the preferred work mode or region is marked
+"Fora do seu perfil", and a filter hides those openings. A person who accepts
+relocation keeps out-of-region openings with a note.
+
+The curator reads the same preferences with `praxis_get_search_profile`
+(scope `praxis:applications:read`). The brief holds roles, skills, education,
+courses, languages, preferences and the home city and state. It holds no name,
+contact, CPF, address or photo. Use it to choose search terms and regions and
+to write `relevance` and `alignment_reason` when ingesting a batch.
+
+The member radar still collects only Mato Grosso do Sul and São Paulo. Other
+states need new sources before radar alerts can cover them.

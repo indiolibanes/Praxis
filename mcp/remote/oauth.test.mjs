@@ -202,7 +202,7 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
     const handshake=await rpc('initialize',{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'local-test',version:'1'}});
     assert.equal(handshake.serverInfo.name,'praxis-mcp');
     const {tools}=await rpc('tools/list',{});
-    assert.equal(tools.length,21);
+    assert.equal(tools.length,22);
     const listApplications = {name:'praxis_list_applications',arguments:{}};
     const missingApplicationRead = await rpc('tools/call',listApplications);
     assert.equal(missingApplicationRead.isError,true);
