@@ -45,12 +45,20 @@ function minorValue(value,currency) {
   if (fraction.length > digits) throw new TypeError('invalid_amount_precision');
   return Number(whole)*10**digits + Number(fraction.padEnd(digits,'0'));
 }
+function conversionFields(value,prefix = '') {
+  return input(prefix+'brl','brl',value?.fx ? value.fx.brlMinor / 100 : null,'text','inputmode="decimal"')
+    + date(prefix+'fxDate','fxDate',value?.fx?.date)
+    + input(prefix+'fxSource','fxSource',value?.fx?.source);
+}
 function readMoney(form,prefix = '',existing = null) {
   const value = formValue(form,prefix+'amount');
   if (value == null) return null;
   const currency = formValue(form,prefix+'currency')?.toUpperCase();
   const minor = minorValue(value,currency);
-  return { minor,currency,fx:existing?.minor === minor && existing.currency === currency ? existing.fx : null };
+  const brl = formValue(form,prefix+'brl');
+  const fx = brl != null ? {brlMinor:minorValue(brl,'BRL'),source:formValue(form,prefix+'fxSource'),date:formValue(form,prefix+'fxDate')}
+    : !form.has(prefix+'brl') && existing?.minor === minor && existing.currency === currency ? existing.fx : null;
+  return {minor,currency,fx};
 }
 function readOffsets(form) {
   return (formValue(form,'offsets') ?? '').split(',').map(value => value.trim()).filter(Boolean).map(value => Number(value));
@@ -75,23 +83,28 @@ export function subscriptionFields(item = {}) {
       + input('paymentLast4','last4',item.paymentLast4,'text','inputmode="numeric" pattern="[0-9]{4}" maxlength="4"')
       + input('managementUrl','manageUrl',item.managementUrl,'url') + input('cancellationUrl','cancelUrl',item.cancellationUrl,'url')
       + input('source','source',item.source) + input('confidence','confidence',item.confidence,'number','min="0" max="100"')
-      + input('brl','brl',item.amount?.fx ? item.amount.fx.brlMinor / 100 : null,'text','inputmode="decimal"')
-      + date('fxDate','fxDate',item.amount?.fx?.date) + input('fxSource','fxSource',item.amount?.fx?.source)
+      + conversionFields(item.amount)
+      + field('logoUpload','<input type="file" name="logoImage" accept="image/png,image/jpeg">')
+      + (item.logoImage ? field('logoRemove','<input type="checkbox" name="removeLogo" value="true">') : '')
       + input('offsets','offsets',item.offsets?.join(', '),'text',`placeholder="${label('offsetsHint')}"`)
       + text('notes','notes',item.notes,'maxlength="3000"')
       + text('documents','links',linkText(item.documents),`placeholder="${label('linksHint')}"`)
     )}`;
 }
-export function readSubscription(form, existing) {
+export async function readSubscription(form, existing) {
   const data = Object.fromEntries([
     'name','status','nextRenewalOn','trialEndOn','intent','intervalUnit','logo','category','plan','provider','email',
     'startedOn','accessEndsOn','paymentLast4','managementUrl','cancellationUrl','source','notes',
   ].map(key => [key,formValue(form,key)]));
+  let logoImage = form.has('removeLogo') ? null : existing?.logoImage ?? null;
+  const file = form.get('logoImage');
+  if (file?.size) {
+    if (file.size > 12_288 || !['image/png','image/jpeg'].includes(file.type)) throw new TypeError('invalid_logo');
+    logoImage = 'data:'+file.type+';base64,'+btoa(String.fromCharCode(...new Uint8Array(await file.arrayBuffer())));
+  }
   const amount = readMoney(form);
-  const brl = formValue(form,'brl');
-  if (amount && brl != null) amount.fx = {brlMinor:minorValue(brl,'BRL'),source:formValue(form,'fxSource'),date:formValue(form,'fxDate')};
   return {
-    ...data,amount,autoRenew:formValue(form,'autoRenew') == null ? null : form.get('autoRenew') === 'true',
+    ...data,amount,logoImage,autoRenew:formValue(form,'autoRenew') == null ? null : form.get('autoRenew') === 'true',
     intervalCount:numberValue(form,'intervalCount'),anchorDay:numberValue(form,'anchorDay'),
     confidence:numberValue(form,'confidence'),documents:linkValues(form,existing?.documents),
     offsets:formValue(form,'offsets') == null ? existing?.offsets?.length === 0 ? [] : null : readOffsets(form),
@@ -116,7 +129,8 @@ export function caseFields(items, item = {}) {
       + text('communications','communications',item.communications?.join('\n'))
       + text('documents','links',linkText(item.documents),`placeholder="${label('linksHint')}"`)
       + text('response','response',item.response,'maxlength="4000"')
-      + amounts(item.receivedAmount,'receivedAmount','received')
+      + conversionFields(item.amount)
+      + amounts(item.receivedAmount,'receivedAmount','received') + conversionFields(item.receivedAmount,'received')
       + timestamp('receivedAt','receivedAt',item.receivedAt)
     )}
     <div class="watch-draft watch-fields">
@@ -155,9 +169,9 @@ export function readCase(form,item) {
   };
 }
 export function ledgerFields() {
-  return `<div class="watch-fields">${select('kind','kind',values(['charge','price_change','avoided_charge']),'charge')}
+  return `<div class="watch-fields">${select('kind','kind',values(['charge','unexpected_charge','price_change','avoided_charge']),'charge')}
     ${amounts(null)}${date('occurredAt','occurredAt',null)}
-    ${text('notes','notes',null,'maxlength="1500"')}${text('documents','links',null,`placeholder="${label('linksHint')}"`)}</div>`;
+    ${text('notes','notes',null,'maxlength="1500"')}${text('documents','links',null,`placeholder="${label('linksHint')}"`)}</div>${detail(conversionFields(null))}`;
 }
 export function readLedger(form) {
   return { kind:formValue(form,'kind'),amount:readMoney(form),occurredAt:formValue(form,'occurredAt'),
@@ -168,8 +182,11 @@ export function settingsFields(prefs) {
     ${input('timeZone','zone',prefs.timeZone,'text','required maxlength="100"')}
     ${input('offsets','offsets',prefs.offsets.join(', '),'text',`placeholder="${label('offsetsHint')}"`)}
     ${input('retentionDays','retention',prefs.retentionDays,'number','required min="30" max="3650"')}
+    ${select('digest','digest',values(['off','daily','weekly']),prefs.digest ?? 'off')}
+    ${input('priorityEmail','priorityEmail',prefs.priorityEmail,'email',`placeholder="${label('priorityHint')}" maxlength="254"`)}
   </div>`;
 }
 export function readSettings(form) {
-  return {timeZone:formValue(form,'timeZone'),offsets:readOffsets(form),retentionDays:numberValue(form,'retentionDays')};
+  return {timeZone:formValue(form,'timeZone'),offsets:readOffsets(form),retentionDays:numberValue(form,'retentionDays'),
+    digest:formValue(form,'digest'),priorityEmail:formValue(form,'priorityEmail')};
 }

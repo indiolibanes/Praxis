@@ -1,3 +1,5 @@
+import { imapText } from './adapters.mjs';
+import { scanImap } from './watchdog-scan.mjs';
 import { lookup } from 'node:dns/promises';
 import { ImapFlow } from 'imapflow';
 import { convert } from 'html-to-text';
@@ -194,6 +196,8 @@ export function createWorkspaceMail({
         }
         const lock = await client.getMailboxLock(query.folder,{readOnly:action !== 'flags'});
         try {
+          if (action === 'watchdog-scan') return await scanImap(client,client.mailbox,query,
+            (uid,validity) => imapText(client,uid,validity,8000));
           const validity = validFolder(client,query.validity);
           return action === 'list-messages' ? await listMessages(client,query,validity)
             : await messageContent(client,action,query);

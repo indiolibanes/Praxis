@@ -1,3 +1,5 @@
+import { purgeDigests } from './notifications.mjs';
+import { purgeMailEvidence } from './mail-store.mjs';
 import { addDays, canRenew, daysBetween, defaultSettings, localDay, nextCycle, renewalAt } from './model.mjs';
 
 export function dueAlerts(subscription, settings, now) {
@@ -55,11 +57,15 @@ async function purge(db, now) {
   const at = now.toISOString();
   const defaultCutoff = addDays(at.slice(0,10),-defaultSettings.retentionDays);
   for (const [table, timeColumn] of [['praxis_watchdog_alerts','updated_at'],['praxis_watchdog_audit','at']]) {
+    const historical = table === 'praxis_watchdog_alerts' ? ' AND due_on<?' : '';
     await db.prepare(`DELETE FROM ${table} AS record
       WHERE ${timeColumn}<COALESCE((
         SELECT date(?, '-' || json_extract(data,'$.retentionDays') || ' days')
-        FROM praxis_watchdog_settings WHERE account_id=record.account_id),?)`).bind(at,defaultCutoff).run();
+        FROM praxis_watchdog_settings WHERE account_id=record.account_id),?)${historical}`)
+      .bind(at,defaultCutoff,...(historical ? [addDays(at.slice(0,10),-1)] : [])).run();
   }
+  await purgeMailEvidence(db,now);
+  await purgeDigests(db,now);
   await db.prepare('DELETE FROM praxis_watchdog_runs WHERE scheduled_at<?').bind(addDays(at.slice(0,10),-30)).run();
 }
 

@@ -1,6 +1,6 @@
 import { feedJson } from '../../src/feed-http.mjs';
 import {
-  folderQuery, mailboxInput, maxMailboxes, missingMessage, providerUnavailable, readMailJson,
+  configuredMailboxLimit, folderQuery, mailboxInput, missingMessage, providerUnavailable, readMailJson,
   validMailboxId, WebmailError, workspaceMailWrite,
 } from '../../src/webmail-contract.mjs';
 import { mailGateway, requestMailGateway } from './mail-api.mjs';
@@ -64,6 +64,7 @@ export async function workspaceMailApi(request, env, identity, path, fetcher = f
   try {
     const key = await keyPromise;
     if (path === 'accounts') {
+      const maxMailboxes = configuredMailboxLimit(env.PRAXIS_WEBMAIL_MAX_ACCOUNTS);
       const items = await listMailboxes(db,account);
       if (request.method === 'GET') return feedJson({items,limit:maxMailboxes});
       const box = mailboxInput(await readMailJson(request));
@@ -71,7 +72,7 @@ export async function workspaceMailApi(request, env, identity, path, fetcher = f
       if (items.length >= maxMailboxes) throw new WebmailError('mail_limit',409);
       const verify = await provider(gateway,env,fetcher,account,'verify',box);
       if (verify?.verified !== true) throw providerUnavailable();
-      return feedJson(await addMailbox(db,key,account,box),201);
+      return feedJson(await addMailbox(db,key,account,box,maxMailboxes),201);
     }
     const route = routePattern.exec(path);
     if (!route || !validMailboxId(route[1])) throw missingMessage();
