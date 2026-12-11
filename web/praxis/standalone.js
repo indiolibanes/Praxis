@@ -24,7 +24,9 @@ install.addEventListener('click', async () => {
 });
 
 const view = new URLSearchParams(location.search).get('view');
-if (view === 'radar') {
+if (location.pathname === '/webmail' || view === 'mail') {
+  await import('./mail.js');
+} else if (view === 'radar') {
   await import('./radar.js');
 } else {
   await import('./praxis.js');

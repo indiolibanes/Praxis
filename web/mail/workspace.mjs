@@ -1,0 +1,209 @@
+import { lookup } from 'node:dns/promises';
+import { ImapFlow } from 'imapflow';
+import { convert } from 'html-to-text';
+import ipaddr from 'ipaddr.js';
+import { simpleParser } from 'mailparser';
+import nodemailer from 'nodemailer';
+import { bodyLimit, pageSize } from './config.mjs';
+import { validMailHostname } from '../../src/mail-providers.mjs';
+import { folderChanged, maxMessageBytes, missingMessage, WebmailError } from '../../src/webmail-contract.mjs';
+
+const seen = '\\Seen';
+const defaultPairs = [
+  'imap.gmail.com:smtp.gmail.com',
+  'imap.purelymail.com:smtp.purelymail.com',
+  'imap.fastmail.com:smtp.fastmail.com',
+];
+
+export function approvedPairs(value = '') {
+  const additional = value.split(',').map(pair => pair.trim().toLowerCase()).filter(Boolean);
+  if (additional.some(pair => {
+    const [imap, smtp, extra] = pair.split(':');
+    return extra !== undefined || !validMailHostname(imap) || !validMailHostname(smtp);
+  })) throw new Error('Invalid additional mail provider');
+  return new Set([...defaultPairs, ...additional]);
+}
+
+export async function publicAddress(host, resolve = lookup) {
+  const addresses = await resolve(host, { all:true });
+  if (!addresses.length || addresses.some(({ address }) => ipaddr.parse(address).range() !== 'unicast')) {
+    throw new WebmailError('mail_server_invalid',400);
+  }
+  return (addresses.find(({ family }) => family === 4) ?? addresses[0]).address;
+}
+
+const trim = (value, length) => typeof value === 'string' ? value.slice(0,length) : '';
+const addresses = value => (value || []).slice(0,20).map(({name,address}) => ({
+  name:trim(name,160), address:trim(address,254),
+}));
+const viewDate = date => date instanceof Date ? date.toJSON() : null;
+
+function summary(row) {
+  const envelope = row.envelope ?? {};
+  return { uid:row.uid, subject:trim(envelope.subject,300), from:addresses(envelope.from), to:addresses(envelope.to),
+    unread:!row.flags?.has(seen), date:viewDate(row.internalDate || envelope.date) };
+}
+
+function contentDisposition(name) {
+  const clean = trim(name,180).replace(/[\u0000-\u001f\u007f/\\]/g,'_').toWellFormed().trim() || 'attachment';
+  return "attachment; filename*=UTF-8''" + encodeURIComponent(clean).replace(/['()*]/g, char => '%' + char.charCodeAt(0).toString(16));
+}
+
+function rejected(error) {
+  return error.responseCode >= 400 || ['EAUTH','EENVELOPE','ECONNREFUSED','EDNS','ETLS'].includes(error.code)
+    || /^(CONN|EHLO|HELO|AUTH|MAIL FROM|RCPT TO)/.test(error.command || '');
+}
+
+function authFailure(error) {
+  return error.code === 'EAUTH' || error.authenticationFailed || error.responseCode === 535;
+}
+
+function validFolder(client, validity) {
+  const current = String(client.mailbox.uidValidity);
+  if (validity && validity !== current) throw folderChanged();
+  return current;
+}
+
+async function listMessages(client, query, validity) {
+  let last = client.mailbox.exists;
+  if (query.before) {
+    const anchor = await client.fetchOne(query.before,{uid:true},{uid:true});
+    if (!anchor) throw folderChanged();
+    last = anchor.seq - 1;
+  }
+  if (last < 1) return { items:[], uidValidity:validity, next:null };
+  const first = Math.max(1,last - pageSize + 1);
+  const rows = await client.fetchAll(first + ':' + last, {uid:true,envelope:true,flags:true,internalDate:true});
+  const items = rows.reverse().map(summary);
+  return { items, uidValidity:validity, next:first > 1 ? items.at(-1)?.uid ?? null : null };
+}
+
+async function messageContent(client, action, query) {
+  const row = await client.fetchOne(query.uid,{uid:true,envelope:true,flags:true,internalDate:true,size:true},{uid:true});
+  if (!row) throw missingMessage();
+  if (action === 'flags') {
+    const operation = query.read ? 'messageFlagsAdd' : 'messageFlagsRemove';
+    if (!await client[operation](query.uid,[seen],{uid:true})) throw missingMessage();
+    return { unread:!query.read };
+  }
+  const basic = { ...summary(row), replyTo:addresses(row.envelope?.replyTo),
+    messageId:trim(row.envelope?.messageId,512), text:'', attachments:[] };
+  if (row.size > maxMessageBytes) {
+    if (action === 'attachment') throw new WebmailError('mail_invalid',413);
+    return { ...basic, oversized:true };
+  }
+  const raw = await client.fetchOne(query.uid,{source:{maxLength:maxMessageBytes + 1}},{uid:true});
+  if (!raw?.source) throw missingMessage();
+  if (raw.source.length > maxMessageBytes) throw new WebmailError('mail_invalid',413);
+  const parsed = await simpleParser(raw.source,{skipHtmlToText:true,skipTextToHtml:true,skipImageLinks:true});
+  const files = parsed.attachments.slice(0,32);
+  if (action === 'attachment') {
+    const file = files[query.index];
+    if (!file) throw missingMessage();
+    return new Response(file.content, { headers:{
+      'Content-Type':'application/octet-stream', 'Content-Disposition':contentDisposition(file.filename),
+    } });
+  }
+  const source = parsed.text || (parsed.html ? convert(parsed.html,{
+    wordwrap:false, limits:{maxInputLength:bodyLimit + 1,maxDepth:75},
+    selectors:[{selector:'img',format:'skip'},{selector:'a',options:{ignoreHref:true}}],
+  }) : '');
+  return { ...basic, text:source.slice(0,bodyLimit), truncated:source.length > bodyLimit || parsed.html?.length > bodyLimit,
+    attachments:files.map((file,index) => ({ index, name:trim(file.filename,180), size:file.size })) };
+}
+
+export function createWorkspaceMail({
+  pairs = approvedPairs(), resolve = publicAddress, requireImplicitTls = false,
+  imap = options => new ImapFlow(options),
+  smtp = options => nodemailer.createTransport(options),
+  compile = nodemailer.createTransport({streamTransport:true,buffer:true,newline:'windows'}),
+} = {}) {
+  async function withImap(settings, task) {
+    const target = settings.imap;
+    const client = imap({
+      host:await resolve(target.host), servername:target.host, port:target.port, secure:target.secure,
+      doSTARTTLS:!target.secure, tls:{rejectUnauthorized:true},
+      auth:{user:settings.imapUser,pass:settings.password}, logger:false, disableAutoIdle:true,
+      connectionTimeout:5500, greetingTimeout:5500, socketTimeout:8500,
+    });
+    client.on('error', () => {});
+    const timer = setTimeout(() => client.close(),12000);
+    try {
+      await client.connect();
+      return await task(client);
+    } finally {
+      clearTimeout(timer);
+      client.close();
+    }
+  }
+
+  async function smtpTransport(settings) {
+    const target = settings.smtp;
+    return smtp({
+      host:await resolve(target.host), servername:target.host, port:target.port, secure:target.secure,
+      requireTLS:!target.secure, tls:{servername:target.host,rejectUnauthorized:true},
+      auth:{user:settings.smtpUser,pass:settings.smtpPassword}, connectionTimeout:5500,
+      greetingTimeout:5500,socketTimeout:8500,disableFileAccess:true,disableUrlAccess:true,logger:false,
+    });
+  }
+
+  async function send(box, draft) {
+    const { settings } = box;
+    const prepared = await compile.sendMail({from:box.email,to:draft.to,subject:draft.subject,text:draft.text,
+      inReplyTo:draft.inReplyTo,references:draft.inReplyTo,disableFileAccess:true,disableUrlAccess:true});
+    let result;
+    let transport;
+    try {
+      transport = await smtpTransport(settings);
+      result = await transport.sendMail({envelope:prepared.envelope,raw:prepared.message});
+    } catch (error) {
+      if (error instanceof WebmailError) throw error;
+      throw !transport || rejected(error) ? new WebmailError('mail_send_rejected',502)
+        : new WebmailError('mail_send_uncertain',502);
+    }
+    if (!result.accepted?.length) throw new WebmailError('mail_send_rejected',502);
+    if (settings.serverSavesSent) return { sentCopy:true };
+    try {
+      const copy = await withImap(settings, async client => {
+        const sent = (await client.list()).find(folder => folder.specialUse === '\\Sent' && !folder.flags.has('\\Noselect'));
+        return sent ? client.append(sent.path,prepared.message,[seen]) : false;
+      });
+      return { sentCopy:Boolean(copy) };
+    } catch {
+      return { sentCopy:false };
+    }
+  }
+
+  return async function workspaceMail(action, box, query) {
+    const { settings } = box;
+    if (!pairs.has(settings.imap.host + ':' + settings.smtp.host)
+      || (requireImplicitTls && (!settings.imap.secure || !settings.smtp.secure))) {
+      throw new WebmailError('mail_server_invalid',400);
+    }
+    if (action === 'send') return send(box,query);
+    try {
+      if (action === 'verify') {
+        await Promise.all([withImap(settings, client => client.list()), smtpTransport(settings).then(transport => transport.verify())]);
+        return { verified:true };
+      }
+      return await withImap(settings, async client => {
+        if (action === 'list-folders') {
+          const rows = await client.list();
+          return {items:rows.filter(row => !row.flags.has('\\Noselect')).slice(0,200).map(row =>
+            ({path:row.path,name:row.name || row.path,specialUse:row.specialUse || null}))};
+        }
+        const lock = await client.getMailboxLock(query.folder,{readOnly:action !== 'flags'});
+        try {
+          const validity = validFolder(client,query.validity);
+          return action === 'list-messages' ? await listMessages(client,query,validity)
+            : await messageContent(client,action,query);
+        } finally {
+          lock.release();
+        }
+      });
+    } catch (error) {
+      if (error instanceof WebmailError) throw error;
+      throw authFailure(error) ? new WebmailError('mail_credentials',422) : new WebmailError('mail_server_unavailable',502);
+    }
+  };
+}

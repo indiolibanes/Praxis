@@ -5,6 +5,8 @@ import { onRequest as applications } from '../../share/functions/api/praxis/v1/[
 import { onRequest as opportunities } from '../../share/functions/api/praxis-opportunities/v1/[[path]].js';
 import { syncRecentBatches } from '../sync.mjs';
 import { personalRadarEnabled, radarApi } from '../radar-api.mjs';
+import { mailApi } from '../mail-api.mjs';
+import { workspaceMailApi } from '../mail-workspace-api.mjs';
 
 const policies = {
   'Content-Security-Policy': "default-src 'none'; manifest-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'",
@@ -14,15 +16,18 @@ const policies = {
 export async function onRequest(context) {
   const { request, env } = context;
   const url = new URL(request.url);
-  const apiRoute = /^\/api\/(praxis|praxis-opportunities|praxis-radar)\/v1\/([a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*)\/?$/.exec(url.pathname);
+  const apiRoute = /^\/api\/(praxis|praxis-opportunities|praxis-radar|praxis-mail)\/v1\/([a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*)\/?$/.exec(url.pathname);
+  const webmailRoute = /^\/api\/praxis-mail\/v2\/([a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*)\/?$/.exec(url.pathname);
   const api = url.pathname.startsWith('/api/');
   const response = await guardShare({
     ...context,
     next: async () => {
       if (api) {
+        if (webmailRoute) return workspaceMailApi(request, env, context.data.share, webmailRoute[1]);
         if (!apiRoute) return denied(404, 'not_found');
         const [, area, path] = apiRoute;
         if (area === 'praxis-radar') return radarApi(request, env, context.data.share, path);
+        if (area === 'praxis-mail') return mailApi(request, env, context.data.share, path);
         if (area === 'praxis' && path === 'session' && request.method === 'GET') {
           const { roles, readOnly, role, accountEmail } = context.data.share;
           return feedJson({ roles, readOnly, account: { role, email: accountEmail },
@@ -48,7 +53,11 @@ export async function onRequest(context) {
       if (url.pathname === '/career' || url.pathname === '/career/') {
         return new Response(null, { status: 302, headers: { Location: '/' + url.search, ...feedHeaders } });
       }
-      if (url.pathname !== '/' && !/^\/assets\/(?:[a-z0-9.-]+|radar-[A-Z0-9]+\.js)$/.test(url.pathname)) {
+      if (url.pathname === '/webmail/' || (url.pathname === '/' && url.searchParams.get('view') === 'mail')) {
+        url.searchParams.delete('view');
+        return new Response(null, { status:302, headers:{ Location:'/webmail' + url.search,...feedHeaders } });
+      }
+      if (url.pathname !== '/webmail' && url.pathname !== '/' && !/^\/assets\/(?:[a-z0-9.-]+|radar-[A-Z0-9]+\.js)$/.test(url.pathname)) {
         return denied(404, 'not_found');
       }
       return context.next();
@@ -56,5 +65,6 @@ export async function onRequest(context) {
   }, accessPlugin, { collection: 'praxis', standalone: true, api, opportunityWrite: true });
   const headers = new Headers(response.headers);
   for (const [name, value] of Object.entries({ ...feedHeaders, ...policies })) headers.set(name, value);
+  if (url.pathname === '/webmail') headers.set('Referrer-Policy','same-origin');
   return new Response(response.body, { status: response.status, headers });
 }
