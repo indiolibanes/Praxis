@@ -32,3 +32,17 @@ A create uses a client-generated ID and an immutable hash of its normalized inpu
 ## Verification
 
 `npm test` exercises file-backed SQLite persistence across connections, migration and foreign keys, revision and account fencing, payment masks, date arithmetic, deduplication and scheduler recovery. `npm run build` generates the Pages entry point and all UI assets. Production deployment and the import of a privately supplied case require a verified, authorized target. No real case is included with this code.
+
+## Mail Intelligence
+
+Apply `0012_watchdog_mail.sql`, then set `PRAXIS_WATCHDOG_MAIL=true` on Pages and the scheduled Worker. The scheduled Worker requires the existing private `PRAXIS_MAIL_GATEWAY` binding or approved HTTPS gateway, the existing gateway token, the relevant mail enablement flags, and the existing `PRAXIS_WEBMAIL_KEY` if self-service IMAP is used. The legacy operator-managed gateway continues to supply IMAP and JMAP connections. Keep gateway credentials in its secret manager. Mail scanning is opt-in per mailbox from **Correio financeiro** and is independent of the manual registry. Disconnecting self-service IMAP also revokes its Watchdog scan.
+
+The gateway reads the inbox in bounded pages of eight messages and analyzes at most 8,000 bytes of inline body per message part. Automatic scanning skips attachments and links. The scheduler prioritizes the live cursor from the previous 24 hours before processing an older window of up to 180 days. Each scheduled run selects at most eight due mailboxes. IMAP checkpoints use UIDVALIDITY and UID. JMAP checkpoints use receive time and a query anchor, with a replay on a removed anchor. One mailbox's failure does not roll back another mailbox's checkpoint. The Watchdog stores recognized categories, candidate dates and amounts, sender domain and confidence for manual review. It deduplicates message and content hashes across authorized mailboxes without persisting subjects, messages or provider credentials. A result can prefill an editor, but saving the subscription requires a human action. Gateway responses and notices never authorize external actions.
+
+The new self-service IMAP limit can be set to 5–20 through `PRAXIS_WEBMAIL_MAX_ACCOUNTS` on Pages. It defaults to five. Legacy configuration continues to allow five operator-managed mailboxes per account. Raising the limit does not increase provider concurrence or the scheduled batch. Verify gateway latency and live mailbox processing before using the maximum.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET, PUT | `/mail-sources` | Read mailbox state and opt in, revoke or restart retrospective import. |
+| GET | `/evidence` | Read recent structured notices and their review state. |
+| PATCH | `/evidence/:id` | Mark an evidence item reviewed or dismissed. |

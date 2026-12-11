@@ -7,6 +7,9 @@ export const tables = {
   settings:'praxis_watchdog_settings',
   alerts:'praxis_watchdog_alerts',
   audit:'praxis_watchdog_audit',
+  evidence:'praxis_watchdog_evidence',
+  mail_sources:'praxis_watchdog_mail_sources',
+  mail_matches:'praxis_watchdog_mail_matches',
 };
 export const changed = result => Number(result.meta?.changes) === 1;
 
@@ -37,14 +40,18 @@ export async function exportAccount(db, account) {
   const results = await db.batch(Object.values(tables).map(table =>
     db.prepare(`SELECT * FROM ${table} WHERE account_id=?`).bind(account)));
   return Object.fromEntries(Object.keys(tables).map((key,index) => [
-    key,results[index].results.map(row => row.data ? unpack(row) : omitAccount(row)),
+    key,results[index].results.map(row => key === 'mail_sources' ? publicSource(row) : row.data ? unpack(row) : omitAccount(row)),
   ]));
+}
+function publicSource(row) {
+  const { cursor, history_cursor, lease, ...record } = row;
+  return omitAccount(record);
 }
 export function omitAccount(row) {
   const { account_id, ...record } = row;
   return record;
 }
 export async function eraseAccount(db, account) {
-  await db.batch([tables.subscriptions,tables.settings,tables.audit].map(table =>
+  await db.batch([tables.subscriptions,tables.settings,tables.mail_sources,tables.evidence,tables.audit].map(table =>
     db.prepare(`DELETE FROM ${table} WHERE account_id=?`).bind(account)));
 }

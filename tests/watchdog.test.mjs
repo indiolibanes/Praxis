@@ -15,7 +15,7 @@ const origin = 'https://praxis.example.test';
 const now = new Date('2028-02-26T18:00:00Z');
 const id = 'synthetic_subscription';
 const caseId = 'synthetic_refund_case';
-const schema = [...migrations,'0010_webmail.sql','0011_watchdog.sql'];
+const schema = [...migrations,'0010_webmail.sql','0011_watchdog.sql','0012_watchdog_mail.sql'];
 const initial = {name:'Example Notes',status:'active',autoRenew:true,nextRenewalOn:'2028-02-29',anchorDay:31,
   intervalUnit:'months',intervalCount:1,amount:{minor:4900,currency:'BRL'},email:'test@example.test'};
 const env = db => ({PRAXIS_DB:db,PRAXIS_WATCHDOG_ENABLED:'true'});

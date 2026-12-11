@@ -1,6 +1,7 @@
 import { canRenew, daysBetween, localDay, nextCycle, renewalAt } from '../../src/watchdog/model.mjs';
 import { requestPraxis } from './http.js';
 import { showOptionalViews } from './session.js';
+import { evidenceDraft, inboxItems, inboxSources, matchService } from './watchdog-inbox.mjs';
 import { label, lang } from './watchdog-copy.mjs';
 import {
   caseFields, draftOptions, escape, fillDraft, formatMoney, ledgerFields, readCase, readLedger,
@@ -22,6 +23,7 @@ const params = new URLSearchParams(location.search);
 let view = views.includes(params.get('tab')) ? params.get('tab') : 'overview';
 let state;
 let editor;
+let sources;
 const dated = new Intl.DateTimeFormat(lang,{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
 const dateText = on => on ? dated.format(new Date(on.slice(0,10)+'T12:00:00Z')) : label('unknown');
 const action = (key, command, id = '', primary = false) => `<button type="button" class="praxis-button${primary ? ' watch-primary' : ''}" data-watch-action="${command}" data-id="${escape(id)}">${label(key)}</button>`;
@@ -97,18 +99,21 @@ function caseView() {
     </li>`).join('')}</ul>` : empty('noCases',state.subscriptions.length ? '' : action('add','add-subscription'))}`;
 }
 
+const inboxUi = {action,dateText,empty};
 const sections = {
   overview:() => `<div class="watch-metrics">
     ${[['recurring',state.subscriptions.filter(canRenew).length],['upcoming',upcoming().filter(item => item.days < 31).length],
       ['followups',state.cases.filter(item => ['requested','awaiting_response','approved'].includes(item.status)).length]]
       .map(([key,value]) => `<article><p>${label(key)}</p><strong>${value}</strong></article>`).join('')}
     </div><div class="watch-overview">
-      <section><h3>${label('alerts')}</h3>${alertsView()}</section>
+      <section><h3>${label('alerts')}</h3>${alertsView()}
+      ${state.evidence.some(item => item.state === 'pending') ? `<p><a href="?tab=inbox${lang !== 'pt-BR' ? '&lang='+lang : ''}" data-watch-view="inbox">${label('inbox')} · ${state.evidence.filter(item => item.state === 'pending').length}</a></p>` : ''}
+      </section>
       <section><h3>${label('upcoming')}</h3>${eventRows(upcoming().slice(0,5))}</section>
     </div>`,
   subscriptions:subscriptionsView,
   timeline:() => `<h3>${label('timeline')}</h3>${eventRows(upcoming())}`,
-  inbox:() => empty('inboxPending',`<a class="praxis-button" href="/webmail">${label('openMail')}</a>`),
+  inbox:() => `<h3>${label('inbox')}</h3>${inboxItems(state.evidence,inboxUi)}${inboxSources(sources,inboxUi)}`,
   refunds:caseView,
   settings:() => `<h3>${label('settings')}</h3><form class="praxis-form watch-settings" data-settings>
     ${settingsFields(state.settings)}<button class="praxis-button watch-primary">${label('save')}</button></form>
@@ -128,11 +133,17 @@ function setView(key) {
   url.searchParams.set('tab',key);
   history.replaceState(null,'',url);
   render();
+  if (key === 'inbox') void loadSources();
+}
+async function loadSources() {
+  try { sources = await requestPraxis(base+'mail-sources'); }
+  catch { sources = {enabled:false,items:[]}; }
+  if (view === 'inbox') render();
 }
 async function refresh() {
-  const [subscriptions,cases,ledger,alerts,settings] = await Promise.all(
-    ['subscriptions','cases','ledger','alerts','settings'].map(path => requestPraxis(base+path)));
-  state = {subscriptions:subscriptions.items,cases:cases.items,ledger:ledger.items,alerts:alerts.items,settings};
+  const [subscriptions,cases,ledger,alerts,settings,evidence] = await Promise.all(
+    ['subscriptions','cases','ledger','alerts','settings','evidence'].map(path => requestPraxis(base+path)));
+  state = {subscriptions:subscriptions.items,cases:cases.items,ledger:ledger.items,alerts:alerts.items,settings,evidence:evidence.items};
   render();
 }
 async function load() {
@@ -141,6 +152,7 @@ async function load() {
   status.textContent = label('load');
   try {
     await refresh();
+    if (view === 'inbox') void loadSources();
     status.textContent = '';
   } catch {
     panel.setAttribute('aria-busy','false');
@@ -149,10 +161,10 @@ async function load() {
   }
 }
 
-function showEditor(type, item, subscriptionId) {
+function showEditor(type, item, subscriptionId, draft) {
   const kind = type === 'subscription' ? 'subscriptions' : type === 'case' ? 'cases' : 'ledger';
   editor = {type,kind,item,subscriptionId,id:item?.id ?? crypto.randomUUID()};
-  const content = type === 'subscription' ? subscriptionFields(item)
+  const content = type === 'subscription' ? subscriptionFields(draft ?? item)
     : type === 'case' ? caseFields(state.subscriptions,item) : ledgerFields();
   const title = type === 'ledger' ? 'addLedger' : item ? 'edit' : type === 'case' ? 'addCase' : 'add';
   editorRoot.innerHTML = `<form class="praxis-form watch-editor">
@@ -229,9 +241,24 @@ async function command(name,id,control) {
   if (name === 'add-case') return showEditor('case');
   if (name === 'edit-case') return showEditor('case',state.cases.find(record => record.id === id));
   if (name === 'add-ledger') return showEditor('ledger',null,id);
+  if (name === 'evidence-draft') {
+    const evidence = state.evidence.find(record => record.id === id);
+    if (!evidence) return;
+    const matching = matchService(state.subscriptions,evidence.senderDomain);
+    return showEditor('subscription',matching,null,evidenceDraft(evidence,matching));
+  }
   control.disabled = true;
   try {
-    if (['snoozed','resolved','dismissed'].includes(name)) {
+    if (name.startsWith('source-')) {
+      const item = sources.items[Number(id)];
+      const result = await mutate('mail-sources','PUT',{
+        mode:item.mode,mailboxId:item.mailbox_id,enabled:name !== 'source-disable',restart:name === 'source-restart',
+        lookbackDays:Number(control.closest('li').querySelector('input')?.value ?? 30),
+      });
+      sources = {...sources,items:result.items};
+    } else if (name.startsWith('evidence-')) {
+      await mutate('evidence/'+id,'PATCH',{state:name.slice('evidence-'.length)});
+    } else if (['snoozed','resolved','dismissed'].includes(name)) {
       const row = state.alerts[Number(id)];
       await mutate('alerts','PATCH',{
         action:name,subscriptionId:row.subscription_id,kind:row.kind,dueOn:row.due_on,offsetDays:row.offset_days,

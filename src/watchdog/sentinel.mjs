@@ -1,3 +1,4 @@
+import { purgeMailEvidence } from './mail-store.mjs';
 import { addDays, canRenew, daysBetween, defaultSettings, localDay, nextCycle, renewalAt } from './model.mjs';
 
 export function dueAlerts(subscription, settings, now) {
@@ -60,6 +61,7 @@ async function purge(db, now) {
         SELECT date(?, '-' || json_extract(data,'$.retentionDays') || ' days')
         FROM praxis_watchdog_settings WHERE account_id=record.account_id),?)`).bind(at,defaultCutoff).run();
   }
+  await purgeMailEvidence(db,now);
   await db.prepare('DELETE FROM praxis_watchdog_runs WHERE scheduled_at<?').bind(addDays(at.slice(0,10),-30)).run();
 }
 

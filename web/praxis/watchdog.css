@@ -84,3 +84,9 @@
   .watch-severity::before { border: 1px solid CanvasText; }
   .watchdog .watch-tabs a[aria-current] { outline: 1px solid Highlight; }
 }
+.watch-mail-sources h3 { margin-bottom: .65rem; }
+.watch-lookback {
+  width: 4.25rem; min-height: 2.65rem; padding-inline: .35rem; border: 1px solid var(--watch-line);
+  border-radius: .5rem; background: var(--nx-soft); color: var(--nx-ink); font: inherit;
+}
+.watch-evidence { min-width: 0; }

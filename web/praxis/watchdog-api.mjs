@@ -1,6 +1,7 @@
 import { feedBody, feedJson } from '../../src/feed-http.mjs';
 import { recordId, watchdogPrefix, watchdogWrite } from '../../src/watchdog/contract.mjs';
 import { choice, dispute, fields, instant, integer, localDay, settings, subscription, transaction } from '../../src/watchdog/model.mjs';
+import { configureSource, mailEvidenceList, mailSources, reviewEvidence } from '../../src/watchdog/mail-store.mjs';
 import { insertAlerts } from '../../src/watchdog/sentinel.mjs';
 import { changed, eraseAccount, exportAccount, fingerprint, getRecord, listRecords, omitAccount, settingsFor, tables, unpack } from '../../src/watchdog/store.mjs';
 
@@ -105,7 +106,7 @@ async function setAlert(db, account, input, now) {
   return saved?.state === action ? feedJson(omitAccount(saved)) : saved ? conflict() : notFound();
 }
 
-export async function watchdogApi(request, env, identity, path, now = new Date()) {
+export async function watchdogApi(request, env, identity, path, now = new Date(), fetcher = fetch) {
   const { PRAXIS_DB:db } = env;
   if (env.PRAXIS_WATCHDOG_ENABLED !== 'true' || !db) return error(503,'watchdog_unavailable');
   if (!identity?.account || !['owner','member'].includes(identity.role)) return error(403,'account_required');
@@ -117,6 +118,11 @@ export async function watchdogApi(request, env, identity, path, now = new Date()
   if (extra || (id && !recordId(id))) return notFound();
   try {
     if (request.method === 'GET') {
+      if (path === 'evidence') return feedJson({items:await mailEvidenceList(db,account)});
+      if (path === 'mail-sources') {
+        const enabled = env.PRAXIS_WATCHDOG_MAIL === 'true';
+        return feedJson({enabled,items:enabled ? await mailSources(env,account,fetcher) : []});
+      }
       if (path === 'settings') return feedJson(await settingsFor(db,account));
       if (path === 'alerts') return feedJson({items:await listAlerts(db,account,now)});
       if (path === 'data') return feedJson(await exportAccount(db,account));
@@ -133,6 +139,22 @@ export async function watchdogApi(request, env, identity, path, now = new Date()
     }
     const input = await feedBody(request);
     if (request.method === 'POST') return await create(db,account,path,input,now);
+    if (path === 'mail-sources') {
+      if (env.PRAXIS_WATCHDOG_MAIL !== 'true') return error(503,'mail_unavailable');
+      fields(input,['mode','mailboxId','enabled','lookbackDays','restart']);
+      choice(input.mode,['workspace','legacy']);
+      if (typeof input.mailboxId !== 'string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(input.mailboxId) ||
+          typeof input.enabled !== 'boolean' || (input.restart != null && typeof input.restart !== 'boolean')) {
+        throw new TypeError('invalid_source');
+      }
+      integer(input.lookbackDays,1,180);
+      if (!await configureSource(env,account,input,now,fetcher)) return notFound();
+      return feedJson({items:await mailSources(env,account,fetcher)});
+    }
+    if (area === 'evidence' && request.method === 'PATCH') {
+      const state = choice(fields(input,['state']).state,['reviewed','dismissed']);
+      return (await reviewEvidence(db,account,id,state,now.toISOString())) ? feedJson({id,state}) : notFound();
+    }
     if (request.method === 'PUT') return await update(db,account,area,id,input,now);
     if (request.method === 'PATCH') return await setAlert(db,account,input,now);
     if (path === 'data') {
