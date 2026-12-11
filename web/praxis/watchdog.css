@@ -1,7 +1,4 @@
 .watchdog-page .praxis-workspace { --praxis-column: max(1rem, calc((100% - 71rem) / 2)); }
-@media (min-width: 64rem) {
-  .watchdog-page .praxis-workspace [data-praxis-nav] { grid-template-columns: repeat(11,minmax(0,1fr)); }
-}
 .watchdog {
   --watch-glass: color-mix(in srgb, var(--nx-soft) 67%, var(--nx-bg));
   --watch-line: color-mix(in srgb, var(--nx-link) 16%,var(--nx-rule));
