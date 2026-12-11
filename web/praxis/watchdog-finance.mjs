@@ -21,7 +21,7 @@ function descriptive(total) {
 }
 export function financeMetrics(summary) {
   return `<div class="watch-metrics watch-finance-metrics">${[
-    ['monthly',summary.monthlyEquivalent],['annual',summary.windows.year],['spend',summary.spentThisMonth],
+    ['monthly',summary.monthlyEquivalent],['annual',summary.windows.year],['spendMonth',summary.spentThisMonth],
   ].map(([key,total]) => `<article><p>${label(key)}</p><strong>${escape(valueText(total))}</strong>
     ${descriptive(total) ? '<small>'+descriptive(total)+'</small>' : ''}</article>`).join('')}</div>`;
 }

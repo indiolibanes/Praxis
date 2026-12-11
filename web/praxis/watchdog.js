@@ -3,6 +3,7 @@ import { requestPraxis } from './http.js';
 import { showOptionalViews } from './session.js';
 import { evidenceDraft, inboxItems, inboxSources, matchService } from './watchdog-inbox.mjs';
 import { adjacentMonth, calendarView, financeDetails, financeMetrics } from './watchdog-finance.mjs';
+import { digestView, disablePush, enablePush, pushSupported } from './watchdog-notifications.mjs';
 import { label, lang } from './watchdog-copy.mjs';
 import {
   caseFields, draftOptions, escape, fillDraft, formatMoney, ledgerFields, readCase, readLedger,
@@ -29,7 +30,13 @@ let month;
 let selectedDay;
 let currency = 'normalized';
 const dated = new Intl.DateTimeFormat(lang,{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
-const dateText = on => on ? dated.format(new Date(on.slice(0,10)+'T12:00:00Z')) : label('unknown');
+const relativeDay = days => days === 0 ? label('today') : days === 1 ? label('tomorrow')
+  : days === -1 ? label('yesterday') : label(days < 0 ? 'elapsed' : 'days').replace('{n}',Math.abs(days));
+function dateText(on) {
+  if (!on) return label('unknown');
+  const day = on.length === 10 ? on : localDay(new Date(on),state.settings.timeZone);
+  return dated.format(new Date(day+'T12:00:00Z'));
+}
 const action = (key, command, id = '', primary = false) => `<button type="button" class="praxis-button${primary ? ' watch-primary' : ''}" data-watch-action="${command}" data-id="${escape(id)}">${label(key)}</button>`;
 const empty = (text, control = '') => `<div class="watch-empty"><p>${label(text)}</p>${control}</div>`;
 const nameOf = id => state.subscriptions.find(item => item.id === id)?.name ?? label('unknown');
@@ -89,7 +96,7 @@ function eventRows(events) {
   if (!events.length) return empty('noTimeline');
   return `<ol class="watch-list watch-events">${events.map(({item,on,kind,days,amount}) => `<li>
     <time datetime="${on}">${escape(dateText(on))}</time>${serviceMark(item)}
-    <div><strong>${escape(item.name)}</strong><p>${label(kind)} · ${days === 0 ? label('today') : label(days < 0 ? 'elapsed' : 'days').replace('{n}',Math.abs(days))}</p></div>
+    <div><strong>${escape(item.name)}</strong><p>${label(kind)} · ${relativeDay(days)}</p></div>
     ${amount ? '<strong>'+escape(formatMoney(amount))+'</strong>' : ''}
     ${action('open','open-subscription',item.id)}
   </li>`).join('')}</ol>`;
@@ -114,13 +121,16 @@ const sections = {
       ${state.evidence.some(item => item.state === 'pending') ? `<p><a href="?tab=inbox${lang !== 'pt-BR' ? '&lang='+lang : ''}" data-watch-view="inbox">${label('inbox')} · ${state.evidence.filter(item => item.state === 'pending').length}</a></p>` : ''}
       </section>
       <section><h3>${label('upcoming')}</h3>${eventRows(upcoming().slice(0,5))}</section>
-    </div>${financeDetails(state.summary,currency,financeUi)}`,
+    </div>${digestView(state.digest.latest,dateText)}${financeDetails(state.summary,currency,financeUi)}`,
   subscriptions:subscriptionsView,
   timeline:() => calendarView(state,month ?? state.summary.today.slice(0,7),selectedDay,financeUi),
   inbox:() => `<h3>${label('inbox')}</h3>${inboxItems(state.evidence,inboxUi)}${inboxSources(sources,inboxUi)}`,
   refunds:caseView,
   settings:() => `<h3>${label('settings')}</h3><form class="praxis-form watch-settings" data-settings>
     ${settingsFields(state.settings)}<button class="praxis-button watch-primary">${label('save')}</button></form>
+    <section><h4>${label('push')}</h4><div class="watch-actions">
+      ${state.push.enabled && pushSupported() ? action('pushEnable','push-enable') : '<p>'+label('pushUnavailable')+'</p>'}
+      ${pushSupported() ? action('pushDisable','push-disable') : ''}</div></section>
     <div class="watch-actions">${action('export','export')}${action('erase','erase')}</div>`,
 };
 function render() {
@@ -145,9 +155,9 @@ async function loadSources() {
   if (view === 'inbox') render();
 }
 async function refresh() {
-  const [subscriptions,cases,ledger,alerts,settings,evidence,summary] = await Promise.all(
-    ['subscriptions','cases','ledger','alerts','settings','evidence','summary'].map(path => requestPraxis(base+path)));
-  state = {subscriptions:subscriptions.items,cases:cases.items,ledger:ledger.items,alerts:alerts.items,settings,evidence:evidence.items,summary};
+  const [subscriptions,cases,ledger,alerts,settings,evidence,summary,push,digest] = await Promise.all(
+    ['subscriptions','cases','ledger','alerts','settings','evidence','summary','push','digest'].map(path => requestPraxis(base+path)));
+  state = {subscriptions:subscriptions.items,cases:cases.items,ledger:ledger.items,alerts:alerts.items,settings,evidence:evidence.items,summary,push,digest};
   render();
 }
 async function load() {
@@ -266,7 +276,9 @@ async function command(name,id,control) {
   }
   control.disabled = true;
   try {
-    if (name.startsWith('source-')) {
+    if (name === 'push-enable') await enablePush(state.push,mutate);
+    else if (name === 'push-disable') await disablePush(mutate);
+    else if (name.startsWith('source-')) {
       const item = sources.items[Number(id)];
       const result = await mutate('mail-sources','PUT',{
         mode:item.mode,mailboxId:item.mailbox_id,enabled:name !== 'source-disable',restart:name === 'source-restart',

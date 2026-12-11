@@ -8,6 +8,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { chatgptClient, chatgptRedirect, claudeConfidentialClient, claudeMetadataClient, claudeRedirect, localClientRedirect, origin, resource, read, write } from './oauth-policy.mjs';
+import { financialRead, financialWrite } from '../watchdog-tools.mjs';
 import { applicationRead, applicationWrite, applicationMerge, opportunityManage } from '../application-tools.mjs';
 import { onRequest as shareApplications } from '../../web/share/functions/api/praxis/v1/[[path]].js';
 import { onRequest as shareOpportunities } from '../../web/share/functions/api/praxis-opportunities/v1/[[path]].js';
@@ -69,14 +70,14 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
     compatibilityDate:'2026-12-02', compatibilityFlags:['global_fetch_strictly_public'],
     d1Databases:['PRAXIS_APPLICATIONS_DB'],
     kvNamespaces:['OAUTH_KV'],durableObjects:{OAUTH_REPLAY:{className:'PraxisOAuthReplay',useSQLite:true}},
-    bindings:{ PRAXIS_MCP_OWNER_EMAIL:owner,PRAXIS_MCP_ENVIRONMENT:'production',PRAXIS_CF_ACCESS_CLIENT_ID:'local-id',PRAXIS_CF_ACCESS_CLIENT_SECRET:'local-secret',PRAXIS_MCP_LOOPBACK_CLIENT:'true' },
+    bindings:{ PRAXIS_MCP_OWNER_EMAIL:owner,PRAXIS_MCP_ENVIRONMENT:'production',PRAXIS_CF_ACCESS_CLIENT_ID:'local-id',PRAXIS_CF_ACCESS_CLIENT_SECRET:'local-secret',PRAXIS_MCP_LOOPBACK_CLIENT:'true',PRAXIS_MCP_WATCHDOG:'true' },
   }));
   const fetch = (path, options) => mf.dispatchFetch(url(path), options);
   const form = (obj, opts = {}) => ({method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',...opts},body:new URLSearchParams(obj).toString(),redirect:'manual'});
   const status = async (result, expected) => assert.equal(result.status, expected, result.status === expected ? undefined : await result.text());
   try {
     const db = await mf.getD1Database('PRAXIS_APPLICATIONS_DB');
-    for (const filename of ['0001_initial.sql','0002_rate_limits.sql','0003_opportunities.sql','0004_application_lifecycle.sql','0005_accounts.sql']) {
+    for (const filename of ['0001_initial.sql','0002_rate_limits.sql','0003_opportunities.sql','0004_application_lifecycle.sql','0005_accounts.sql','0010_webmail.sql','0011_watchdog.sql','0012_watchdog_mail.sql','0013_watchdog_notifications.sql']) {
       const sql = readFileSync(new URL('../../migrations/' + filename, import.meta.url),'utf8');
       await db.batch(unstable_splitSqlQuery(sql).map(statement => db.prepare(statement)));
     }
@@ -91,7 +92,7 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
     const challenge=await fetch('/mcp'); await status(challenge,401);
     assert.match(challenge.headers.get('WWW-Authenticate'), /oauth-protected-resource\/mcp/);
     const connectionScopes = challenge.headers.get('WWW-Authenticate').match(/scope="([^"]+)"/)[1];
-    assert.equal(connectionScopes, [read,write,applicationRead,applicationWrite].join(' '));
+    assert.equal(connectionScopes, [read,write,applicationRead,applicationWrite,financialRead,financialWrite].join(' '));
     await status(await fetch('/authorize'),403);
     const register = (redirect, method = 'client_secret_post') => fetch('/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
       redirect_uris:[redirect],grant_types:['authorization_code','refresh_token'],response_types:['code'],token_endpoint_auth_method:method,
@@ -202,8 +203,35 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
     const handshake=await rpc('initialize',{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'local-test',version:'1'}});
     assert.equal(handshake.serverInfo.name,'praxis-mcp');
     const {tools}=await rpc('tools/list',{});
-    assert.equal(tools.length,22);
+    assert.equal(tools.length,34);
     const listApplications = {name:'praxis_list_applications',arguments:{}};
+    const listSubscriptions = {name:'praxis_list_subscriptions',arguments:{}};
+    const createSubscription = {name:'praxis_create_subscription',arguments:{
+      id:'synthetic_access_example',confirmed:true,data:{name:'Synthetic Service'},
+    }};
+    assert.deepEqual((await rpc('tools/call',listSubscriptions)).structuredContent,
+      {error:'insufficient_scope',required_scope:financialRead});
+    const financialScopes = [read,financialRead,financialWrite].join(' ');
+    const financialClient = async () => {
+      const response = await register(chatgptRedirect);
+      await status(response,201);
+      const {client_id,client_secret} = await response.json();
+      return {client_id,client_secret};
+    };
+    const readerClient = await financialClient();
+    const writerClient = await financialClient();
+    const financialGrant = await fetch('/token',form(await start(financialScopes,{financial_read:'on'},'allow',{},readerClient)));
+    await status(financialGrant,200);
+    const readGrant = await financialGrant.json();
+    assert.equal(readGrant.scope,[read,financialRead].join(' '));
+    assert.deepEqual((await rpc('tools/call',listSubscriptions,readGrant.access_token)).structuredContent,{items:[],next:null});
+    assert.deepEqual((await rpc('tools/call',createSubscription,readGrant.access_token)).structuredContent,
+      {error:'insufficient_scope',required_scope:financialWrite});
+    const both = await (await fetch('/token',form(await start(financialScopes,{financial_read:'on',financial_write:'on'},'allow',{},writerClient)))).json();
+    assert.equal(both.scope,financialScopes);
+    assert.equal((await rpc('tools/call',createSubscription,both.access_token)).structuredContent.name,'Synthetic Service');
+    assert.equal((await rpc('tools/call',listSubscriptions,readGrant.access_token)).structuredContent.items.length,1);
+
     const missingApplicationRead = await rpc('tools/call',listApplications);
     assert.equal(missingApplicationRead.isError,true);
     assert.deepEqual(missingApplicationRead.structuredContent,{error:'insufficient_scope',required_scope:applicationRead});

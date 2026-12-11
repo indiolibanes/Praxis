@@ -5,6 +5,7 @@ import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprot
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { createPraxisTools, toolDefinitions } from '../tools.mjs';
 import { applicationDefinitions, applicationToolScopes, applicationRead, applicationWrite, applicationMerge, opportunityManage, runApplicationTool } from '../application-tools.mjs';
+import { financialRead, financialWrite, watchdogDefinitions, watchdogToolScopes, runWatchdogTool } from '../watchdog-tools.mjs';
 import { consumeInbox } from './curator-inbox.mjs';
 import { consentError, consentPageHeaders } from './consent-page.mjs';
 import { resolveAccount, validAccountId } from '../../src/accounts.mjs';
@@ -93,6 +94,10 @@ export function createWorker({ identify = accessIdentity, tools = createPraxisTo
             [applicationWrite, 'application_write', 'Permitir criar, editar e confirmar registros de candidaturas'],
             [applicationMerge, 'application_merge', 'Permitir mesclar duplicatas com confirmação'],
             [opportunityManage, 'opportunity_manage', 'Permitir selecionar, descartar e restaurar oportunidades'],
+            ...(env.PRAXIS_MCP_WATCHDOG === 'true' ? [
+              [financialRead, 'financial_read', 'Permitir consultar assinaturas, alertas e valores do Watchdog'],
+              [financialWrite, 'financial_write', 'Permitir registrar dados financeiros confirmados no Watchdog'],
+            ] : []),
           ].filter(([scope]) => auth.scope.includes(scope)).map(([, name, label]) =>
             `<p><label><input type="checkbox" name="${name}">${label}</label></p>`).join('');
           return new Response(`<!doctype html><html lang="pt-BR"><meta charset="utf-8">
@@ -127,7 +132,9 @@ export function createWorker({ identify = accessIdentity, tools = createPraxisTo
         if (!validRedirect(auth.clientId, auth.redirectUri, env) || auth.resource !== resource ||
             auth.codeChallengeMethod !== 'S256' || !validClientId(auth.clientId)) return consentError(400, 'start');
         const consentFields = new Map([[write,'write'], [applicationRead,'application_read'],
-          [applicationWrite,'application_write'], [applicationMerge,'application_merge'], [opportunityManage,'opportunity_manage']]);
+          [applicationWrite,'application_write'], [applicationMerge,'application_merge'], [opportunityManage,'opportunity_manage'],
+          ...(env.PRAXIS_MCP_WATCHDOG === 'true' ? [[financialRead,'financial_read'],[financialWrite,'financial_write']] : []),
+        ]);
         // Feed ingestion belongs to the curator's radar, which only the owner account runs.
         const scope = auth.scope.filter(value => value === read || (consentFields.has(value) && form.get(consentFields.get(value)) === 'on'))
           .filter(value => value !== write || identity.role === 'owner');
@@ -176,7 +183,8 @@ export function createWorker({ identify = accessIdentity, tools = createPraxisTo
       }
       const server = new Server({ name: 'praxis-mcp', version }, { capabilities: { tools: {} } });
       server.setRequestHandler(ListToolsRequestSchema, () => ({
-        tools: [statusTool, ...(role === 'owner' ? toolDefinitions : []), ...(env.PRAXIS_APPLICATIONS_DB ? applicationDefinitions : [])].map(tool => {
+        tools: [statusTool, ...(role === 'owner' ? toolDefinitions : []), ...(env.PRAXIS_APPLICATIONS_DB ? applicationDefinitions : []),
+          ...(env.PRAXIS_MCP_WATCHDOG === 'true' && env.PRAXIS_APPLICATIONS_DB ? watchdogDefinitions : [])].map(tool => {
           const securitySchemes = [{type:'oauth2', scopes:[toolScopes.get(tool.name) ?? read]}];
           return { ...tool, securitySchemes, _meta:{securitySchemes} };
         }),
@@ -184,7 +192,7 @@ export function createWorker({ identify = accessIdentity, tools = createPraxisTo
       server.setRequestHandler(CallToolRequestSchema, async ({params}) => {
         const inspection = params.name === statusTool.name;
         const scope = inspection ? (auth.scope.includes(applicationRead) ? applicationRead : read) : toolScopes.get(params.name);
-        if (!scope || (curatorTools.has(params.name) && role !== 'owner')) return {isError:true, content:[{type:'text',text:'Unknown Praxis tool.'}]};
+        if ((watchdogToolScopes.has(params.name) && env.PRAXIS_MCP_WATCHDOG !== 'true') || !scope || (curatorTools.has(params.name) && role !== 'owner')) return {isError:true, content:[{type:'text',text:'Unknown Praxis tool.'}]};
         if (!auth.scope.includes(scope)) {
           const requested = [...new Set([...auth.scope.filter(value => scopes.includes(value)), scope])].join(' ');
           return {isError:true, content:[{type:'text',text:'Additional Praxis consent is required.'}],
@@ -203,6 +211,10 @@ export function createWorker({ identify = accessIdentity, tools = createPraxisTo
             }
             const status = {authenticated:true,version,role,application_storage,scopes:auth.scope.filter(value => scopes.includes(value))};
             return {content:[{type:'text',text:JSON.stringify(status)}],structuredContent:status};
+          }
+          if (watchdogToolScopes.has(params.name)) {
+            const result = await runWatchdogTool(env,{account,role},params.name,params.arguments ?? {});
+            return {isError:Boolean(result.error),content:[{type:'text',text:JSON.stringify(result)}],structuredContent:result};
           }
           if (applicationToolScopes.has(params.name)) {
             if (!env.PRAXIS_APPLICATIONS_DB) return {isError:true, content:[{type:'text',text:'Application storage is unavailable.'}]};
@@ -274,7 +286,9 @@ export function createWorker({ identify = accessIdentity, tools = createPraxisTo
         // more later. The write scopes are offered here so the owner can tick them;
         // each one still requires its own checkbox on the consent page.
         const headers = new Headers(response.headers);
-        headers.set('WWW-Authenticate', bearerChallenge(connectionScopes));
+        const advertised = env.PRAXIS_MCP_WATCHDOG === 'true'
+          ? [connectionScopes,financialRead,financialWrite].join(' ') : connectionScopes;
+        headers.set('WWW-Authenticate', bearerChallenge(advertised));
         return new Response(response.body, {status:401, headers});
       }
       return response;

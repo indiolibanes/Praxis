@@ -128,3 +128,10 @@
   .watch-finance-metrics > article { min-height: 4.35rem; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: .2rem .5rem; }
   .watch-finance-metrics small { grid-column: 1 / -1; }
 }
+@media (max-width: 40rem) {
+  .watchdog-page .praxis-workspace [data-praxis-nav] {
+    display: flex; gap: .3rem; overflow-x: auto; padding: .7rem 0 .65rem; scrollbar-width: thin;
+  }
+  .watchdog-page .praxis-workspace [data-praxis-nav] a { flex: 0 0 5.8rem; overflow-wrap: normal; }
+  .watchdog-page .praxis-workspace [data-praxis-nav] a > span { width: 2.35rem; height: 2.35rem; }
+}

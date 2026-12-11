@@ -1,10 +1,11 @@
+import { latestDigest, pushStatus, registerPush, revokePush } from '../../src/watchdog/notifications.mjs';
 import { financialCalendar, financialSummary } from '../../src/watchdog/finance.mjs';
 import { feedBody, feedJson } from '../../src/feed-http.mjs';
 import { recordId, watchdogPrefix, watchdogWrite } from '../../src/watchdog/contract.mjs';
 import { choice, date, daysBetween, dispute, fields, instant, integer, localDay, settings, subscription, transaction } from '../../src/watchdog/model.mjs';
 import { configureSource, mailEvidenceList, mailSources, reviewEvidence } from '../../src/watchdog/mail-store.mjs';
 import { insertAlerts } from '../../src/watchdog/sentinel.mjs';
-import { changed, eraseAccount, exportAccount, fingerprint, getRecord, listRecords, omitAccount, settingsFor, tables, unpack } from '../../src/watchdog/store.mjs';
+import { eraseAccount, exportAccount, fingerprint, getRecord, listRecords, omitAccount, settingsFor, tables, unpack } from '../../src/watchdog/store.mjs';
 
 const error = (status, code) => feedJson({error:code},status);
 const notFound = () => error(404,'not_found');
@@ -17,24 +18,30 @@ async function create(db, account, path, input, now) {
   if (!recordId(id ?? '') || (!detached && !recordId(subscriptionId ?? ''))) throw new TypeError('invalid_id');
   const data = path === 'subscriptions' ? subscription(payload.data)
     : path === 'cases' ? dispute(payload.data) : transaction(payload.data);
-  if (path === 'ledger' && !data.occurredAt) throw new TypeError('date_required');
+  if (path === 'ledger') {
+    if (!data.occurredAt) throw new TypeError('date_required');
+    const prefs = await settingsFor(db,account);
+    if (data.occurredAt > (data.occurredAt.length === 10 ? localDay(now,prefs.timeZone) : now.toISOString())) {
+      throw new TypeError('future_ledger');
+    }
+  }
   if (data.receivedAt && data.receivedAt > now.toISOString()) throw new TypeError('future_receipt');
   const hash = await fingerprint([subscriptionId ?? null,data]);
   const at = now.toISOString();
   const insert = detached
     ? db.prepare(`INSERT INTO ${table}(account_id,id,data,request_hash,created_at,updated_at) VALUES(?,?,?,?,?,?)
-      ON CONFLICT(account_id,id) DO NOTHING`).bind(account,id,JSON.stringify(data),hash,at,at)
+      ON CONFLICT(account_id,id) DO NOTHING RETURNING id`).bind(account,id,JSON.stringify(data),hash,at,at)
     : db.prepare(`INSERT INTO ${table}(account_id,id,subscription_id,data,request_hash,created_at${path === 'cases' ? ',updated_at' : ''})
       SELECT account_id,?,?,?,?${path === 'cases' ? ',?,?' : ',?'}
       FROM ${tables.subscriptions} WHERE account_id=? AND id=?
-      ON CONFLICT(account_id,id) DO NOTHING`).bind(id,subscriptionId,JSON.stringify(data),hash,at,...(path === 'cases' ? [at] : []),account,subscriptionId);
+      ON CONFLICT(account_id,id) DO NOTHING RETURNING id`).bind(id,subscriptionId,JSON.stringify(data),hash,at,...(path === 'cases' ? [at] : []),account,subscriptionId);
   const writes = [insert];
   if (detached) writes.push(...insertAlerts(db,account,{id,revision:1,data:JSON.stringify(data),requestHash:hash},await settingsFor(db,account),now));
   const [result] = await db.batch(writes);
   const saved = await getRecord(db,table,account,id);
   if (!saved) return notFound();
   if (saved.request_hash !== hash) return error(409,'idempotency_conflict');
-  return feedJson(unpack(saved),changed(result) ? 201 : 200);
+  return feedJson(unpack(saved),result.results?.length === 1 ? 201 : 200);
 }
 
 async function update(db, account, path, id, input, now) {
@@ -45,10 +52,10 @@ async function update(db, account, path, id, input, now) {
     const data = JSON.stringify(settings(inputData));
     const result = revision === 0
       ? await db.prepare(`INSERT INTO ${tables.settings} VALUES(?,1,?,?)
-        ON CONFLICT(account_id) DO NOTHING`).bind(account,data,at).run()
+        ON CONFLICT(account_id) DO NOTHING RETURNING revision`).bind(account,data,at).first()
       : await db.prepare(`UPDATE ${tables.settings} SET revision=revision+1,data=?,updated_at=?
-        WHERE account_id=? AND revision=?`).bind(data,at,account,revision).run();
-    return changed(result) ? feedJson(await settingsFor(db,account)) : conflict();
+        WHERE account_id=? AND revision=? RETURNING revision`).bind(data,at,account,revision).first();
+    return result ? feedJson(await settingsFor(db,account)) : conflict();
   }
   const table = tables[path];
   const existing = await getRecord(db,table,account,id);
@@ -66,10 +73,10 @@ async function update(db, account, path, id, input, now) {
   }
   const serialized = JSON.stringify(data);
   const writes = [db.prepare(`UPDATE ${table} SET revision=revision+1,data=?,updated_at=?
-    WHERE account_id=? AND id=? AND revision=?`).bind(serialized,at,account,id,revision)];
+    WHERE account_id=? AND id=? AND revision=? RETURNING id`).bind(serialized,at,account,id,revision)];
   if (detached) writes.push(...insertAlerts(db,account,{id,revision:revision+1,data:serialized,updatedAt:at},await settingsFor(db,account),now));
   const [result] = await db.batch(writes);
-  return changed(result) ? feedJson(unpack(await getRecord(db,table,account,id))) : conflict();
+  return result.results?.length === 1 ? feedJson(unpack(await getRecord(db,table,account,id))) : conflict();
 }
 
 async function listAlerts(db, account, now) {
@@ -139,6 +146,8 @@ export async function watchdogApi(request, env, identity, path, now = new Date()
         const enabled = env.PRAXIS_WATCHDOG_MAIL === 'true';
         return feedJson({enabled,items:enabled ? await mailSources(env,account,fetcher) : []});
       }
+      if (path === 'push') return feedJson(pushStatus(env));
+      if (path === 'digest') return feedJson({latest:await latestDigest(db,account)});
       if (path === 'settings') return feedJson(await settingsFor(db,account));
       if (path === 'alerts') return feedJson({items:await listAlerts(db,account,now)});
       if (path === 'data') return feedJson(await exportAccount(db,account));
@@ -155,6 +164,15 @@ export async function watchdogApi(request, env, identity, path, now = new Date()
     }
     const input = await feedBody(request);
     if (request.method === 'POST') return await create(db,account,path,input,now);
+    if (path === 'push') {
+      if (request.method === 'DELETE') {
+        await revokePush(db,account,input);
+        return feedJson({revoked:true});
+      }
+      if (!pushStatus(env).enabled) return error(503,'push_unavailable');
+      const device = await registerPush(env,account,input,now);
+      return device ? feedJson({registered:true}) : error(409,'push_limit');
+    }
     if (path === 'mail-sources') {
       if (env.PRAXIS_WATCHDOG_MAIL !== 'true') return error(503,'mail_unavailable');
       fields(input,['mode','mailboxId','enabled','lookbackDays','restart']);
@@ -179,9 +197,9 @@ export async function watchdogApi(request, env, identity, path, now = new Date()
       return feedJson({deleted:true});
     }
     const revision = integer(fields(input,['revision']).revision,1,Number.MAX_SAFE_INTEGER);
-    const result = await db.prepare(`DELETE FROM ${tables.subscriptions} WHERE account_id=? AND id=? AND revision=?`)
-      .bind(account,id,revision).run();
-    if (changed(result)) return feedJson({deleted:true});
+    const result = await db.prepare(`DELETE FROM ${tables.subscriptions} WHERE account_id=? AND id=? AND revision=? RETURNING id`)
+      .bind(account,id,revision).first();
+    if (result) return feedJson({deleted:true});
     return (await getRecord(db,tables.subscriptions,account,id)) ? conflict() : notFound();
   } catch (cause) {
     if (cause instanceof TypeError) return error(400,'invalid_watchdog_input');
