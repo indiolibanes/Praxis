@@ -71,7 +71,12 @@ export async function onRequest(context) {
     },
   }, accessPlugin, { collection: 'praxis', standalone: true, api, opportunityWrite: true });
   const headers = new Headers(response.headers);
-  for (const [name, value] of Object.entries({ ...feedHeaders, ...policies })) headers.set(name, value);
-  if (url.pathname === '/webmail') headers.set('Referrer-Policy','same-origin');
+  for (const [name, value] of Object.entries({ ...feedHeaders, ...policies })) {
+    if (name !== 'Content-Security-Policy' || !headers.has(name)) headers.set(name, value);
+  }
+  if (url.pathname === '/webmail') {
+    headers.set('Content-Security-Policy',policies['Content-Security-Policy'].replace("img-src 'self' data:", "img-src 'self' data: https:"));
+    headers.set('Referrer-Policy','no-referrer');
+  }
   return new Response(response.body, { status: response.status, headers });
 }

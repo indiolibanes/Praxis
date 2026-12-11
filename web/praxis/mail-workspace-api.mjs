@@ -1,3 +1,4 @@
+import { inlineImageTypes, maxSendRequestBytes } from '../../src/mail-attachments.mjs';
 import { feedJson } from '../../src/feed-http.mjs';
 import {
   configuredMailboxLimit, folderQuery, mailboxInput, missingMessage, providerUnavailable, readMailJson,
@@ -8,7 +9,7 @@ import {
   addMailbox, findMailbox, listMailboxes, mailKey, openMailbox, recordSend, removeMailbox, reserveSend,
 } from './mail-accounts.mjs';
 
-const routePattern = /^accounts\/([^/]+)(?:\/(folders|send|messages)(?:\/([1-9]\d{0,9})(?:\/attachments\/(\d{1,2}))?)?)?$/;
+const routePattern = /^accounts\/([^/]+)(?:\/(folders|send|messages)(?:\/([1-9]\d{0,9})(?:\/(attachments|images)\/(\d{1,2}))?)?)?$/;
 const providerErrors = {
   mail_server_invalid:400, mail_invalid:400, mail_credentials:422, mail_folder_changed:409,
   mail_send_rejected:502, mail_send_uncertain:502, mail_server_unavailable:502,
@@ -16,24 +17,29 @@ const providerErrors = {
 };
 
 async function provider(gateway, env, fetcher, account, action, box, query = {}) {
-  const unavailable = () => action === 'send' ? new WebmailError('mail_send_uncertain',502) : providerUnavailable();
+  const sending = action === 'send' || action === 'send-rich';
+  const unavailable = () => sending ? new WebmailError('mail_send_uncertain',502) : providerUnavailable();
   let response;
   try {
     response = await requestMailGateway(gateway,{
-      method:'POST',redirect:'error',signal:AbortSignal.timeout(action === 'send' ? 35000 : 15500),
-      headers:{Authorization:'Bearer ' + env.PRAXIS_MAIL_GATEWAY_TOKEN,'Content-Type':'application/json'},
+      method:'POST',redirect:'error',signal:AbortSignal.timeout(sending ? 35000 : 15500),
+      headers:{Authorization:'Bearer ' + env.PRAXIS_MAIL_GATEWAY_TOKEN,'Content-Type':'application/json',
+        ...(action === 'send-rich' ? {'X-Praxis-Mail-Mode':'rich'} : {})},
       body:JSON.stringify({mode:'workspace',account,action,box,query}),
     },fetcher);
   } catch {
     throw unavailable();
   }
-  if (action === 'attachment' && response.ok) {
+  if ((action === 'attachment' || action === 'inline-image') && response.ok) {
     const disposition = response.headers.get('Content-Disposition');
-    if (response.body && response.headers.get('Content-Type') === 'application/octet-stream'
-      && /^attachment; filename\*=UTF-8''[\w.%!#$&+^_`|~-]+$/.test(disposition || '')) {
+    const type = response.headers.get('Content-Type');
+    const safe = action === 'attachment'
+      ? type === 'application/octet-stream' && /^attachment; filename\*=UTF-8''[\w.%!#$&+^_`|~-]+$/.test(disposition || '')
+      : inlineImageTypes.has(type) && disposition === 'inline';
+    if (response.body && safe) {
       return new Response(response.body,{headers:{
-        'Content-Type':'application/octet-stream','Content-Disposition':disposition,
-        'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff',
+        'Content-Type':type, 'Content-Disposition':disposition, 'Content-Security-Policy':"default-src 'none'; sandbox",
+        'Cache-Control':'private, no-store', 'X-Content-Type-Options':'nosniff', 'Cross-Origin-Resource-Policy':'same-origin',
       }});
     }
     await response.body?.cancel();
@@ -46,6 +52,8 @@ async function provider(gateway, env, fetcher, account, action, box, query = {})
     throw unavailable();
   }
   if (!response.ok) {
+    if (action === 'send-rich' && response.status === 400 && value?.error === 'invalid_input')
+      throw new WebmailError('mail_rich_unavailable',503);
     if (Object.hasOwn(providerErrors,value?.error)) throw new WebmailError(value.error,providerErrors[value.error]);
     throw unavailable();
   }
@@ -76,7 +84,8 @@ export async function workspaceMailApi(request, env, identity, path, fetcher = f
     }
     const route = routePattern.exec(path);
     if (!route || !validMailboxId(route[1])) throw missingMessage();
-    const [, id, section, uid, index] = route;
+    const [, id, section, uid, media, index] = route;
+    if ((section !== 'messages' && uid) || (!section && request.method !== 'DELETE')) throw missingMessage();
     if (!section && request.method === 'DELETE') {
       if (!await removeMailbox(db,account,id)) throw missingMessage();
       return feedJson({removed:true});
@@ -87,27 +96,30 @@ export async function workspaceMailApi(request, env, identity, path, fetcher = f
     const params = new URL(request.url).searchParams;
     const routeQuery = {folder:params.get('folder'),validity:params.get('validity'),before:params.get('before'),uid,index};
     if (section === 'send' && request.method === 'POST') {
-      const draft = folderQuery('send',await readMailJson(request));
+      const input = await readMailJson(request,maxSendRequestBytes);
+      const action = input?.html !== undefined || input?.attachments !== undefined ? 'send-rich' : 'send';
+      const draft = folderQuery(action,input);
       if (!await reserveSend(db,account,id,draft.requestId)) throw new WebmailError('mail_send_conflict',409);
       try {
-        const result = await provider(gateway,env,fetcher,account,'send',box,draft);
+        const result = await provider(gateway,env,fetcher,account,action,box,draft);
         if (typeof result?.sentCopy !== 'boolean') throw new WebmailError('mail_send_uncertain',502);
         await recordSend(db,account,id,draft.requestId,'sent');
         return feedJson(result,201);
       } catch (error) {
-        const definitive = ['mail_invalid','mail_send_rejected','mail_server_invalid'].includes(error.message);
+        const definitive = ['mail_invalid','mail_send_rejected','mail_server_invalid','mail_rich_unavailable','rate_limited'].includes(error.message);
         await recordSend(db,account,id,draft.requestId,definitive ? 'rejected' : 'uncertain');
+        if (error instanceof WebmailError && ['mail_rich_unavailable','rate_limited','mail_invalid'].includes(error.message)) throw error;
         throw definitive ? new WebmailError('mail_send_rejected',502) : new WebmailError('mail_send_uncertain',502);
       }
     }
     let action;
     if (section === 'folders' && !uid && request.method === 'GET') action = 'list-folders';
     if (section === 'messages') {
-      if (request.method === 'PUT' && uid && !index) {
+      if (request.method === 'PUT' && uid && !media) {
         const { read } = await readMailJson(request) ?? {};
         routeQuery.read = read;
         action = 'flags';
-      } else if (request.method === 'GET') action = index !== undefined ? 'attachment' : uid ? 'get-message' : 'list-messages';
+      } else if (request.method === 'GET') action = media === 'images' ? 'inline-image' : media === 'attachments' ? 'attachment' : uid ? 'get-message' : 'list-messages';
     }
     if (!action) throw missingMessage();
     const result = await provider(gateway,env,fetcher,account,action,box,folderQuery(action,routeQuery));

@@ -7,6 +7,8 @@ import ipaddr from 'ipaddr.js';
 import { simpleParser } from 'mailparser';
 import nodemailer from 'nodemailer';
 import { bodyLimit, pageSize } from './config.mjs';
+import { attachmentName, maxMailFileBytes, rasterImageType } from '../../src/mail-attachments.mjs';
+import { contentId, mailNodes, serializeMail } from '../../src/mail-html.mjs';
 import { validMailHostname } from '../../src/mail-providers.mjs';
 import { folderChanged, maxMessageBytes, missingMessage, WebmailError } from '../../src/webmail-contract.mjs';
 
@@ -47,7 +49,7 @@ function summary(row) {
 }
 
 function contentDisposition(name) {
-  const clean = trim(name,180).replace(/[\u0000-\u001f\u007f/\\]/g,'_').toWellFormed().trim() || 'attachment';
+  const clean = attachmentName(name);
   return "attachment; filename*=UTF-8''" + encodeURIComponent(clean).replace(/['()*]/g, char => '%' + char.charCodeAt(0).toString(16));
 }
 
@@ -91,7 +93,7 @@ async function messageContent(client, action, query) {
   const basic = { ...summary(row), replyTo:addresses(row.envelope?.replyTo),
     messageId:trim(row.envelope?.messageId,512), text:'', attachments:[] };
   if (row.size > maxMessageBytes) {
-    if (action === 'attachment') throw new WebmailError('mail_invalid',413);
+    if (action === 'attachment' || action === 'inline-image') throw new WebmailError('mail_invalid',413);
     return { ...basic, oversized:true };
   }
   const raw = await client.fetchOne(query.uid,{source:{maxLength:maxMessageBytes + 1}},{uid:true});
@@ -99,6 +101,12 @@ async function messageContent(client, action, query) {
   if (raw.source.length > maxMessageBytes) throw new WebmailError('mail_invalid',413);
   const parsed = await simpleParser(raw.source,{skipHtmlToText:true,skipTextToHtml:true,skipImageLinks:true});
   const files = parsed.attachments.slice(0,32);
+  if (action === 'inline-image') {
+    const file = files[query.index];
+    const type = previewImage(file);
+    if (!type) throw missingMessage();
+    return new Response(file.content, { headers:{'Content-Type':type, 'Content-Disposition':'inline'} });
+  }
   if (action === 'attachment') {
     const file = files[query.index];
     if (!file) throw missingMessage();
@@ -110,8 +118,20 @@ async function messageContent(client, action, query) {
     wordwrap:false, limits:{maxInputLength:bodyLimit + 1,maxDepth:75},
     selectors:[{selector:'img',format:'skip'},{selector:'a',options:{ignoreHref:true}}],
   }) : '');
-  return { ...basic, text:source.slice(0,bodyLimit), truncated:source.length > bodyLimit || parsed.html?.length > bodyLimit,
-    attachments:files.map((file,index) => ({ index, name:trim(file.filename,180), size:file.size })) };
+  const html = serializeMail(mailNodes(parsed.html));
+  return { ...basic, text:source.slice(0,bodyLimit), ...(html && html.length <= bodyLimit ? {html} : {}),
+    truncated:source.length > bodyLimit || parsed.html?.length > bodyLimit || html.length > bodyLimit,
+    attachments:files.map((file,index) => {
+      const imageType = previewImage(file);
+      return { index, name:attachmentName(file.filename), size:file.size,
+        ...(imageType ? { imageType, cid:contentId(file.cid ?? file.contentId) } : {}) };
+    }) };
+}
+
+function previewImage(file) {
+  if (!file?.content?.length || file.content.length > maxMailFileBytes) return null;
+  const imageType = rasterImageType(file.content);
+  return imageType === file.contentType ? imageType : null;
 }
 
 export function createWorkspaceMail({
@@ -151,8 +171,22 @@ export function createWorkspaceMail({
 
   async function send(box, draft) {
     const { settings } = box;
-    const prepared = await compile.sendMail({from:box.email,to:draft.to,subject:draft.subject,text:draft.text,
-      inReplyTo:draft.inReplyTo,references:draft.inReplyTo,disableFileAccess:true,disableUrlAccess:true});
+    const attachments = (draft.attachments ?? []).map(file => {
+      const content = Buffer.from(file.data, 'base64');
+      const imageType = file.cid ? rasterImageType(content) : null;
+      if (file.cid && !imageType) throw new WebmailError('mail_invalid',400);
+      return { filename:file.name, content, contentType:imageType ?? 'application/octet-stream',
+        ...(file.cid ? { cid:file.cid, contentDisposition:'inline' } : {}) };
+    });
+    let prepared;
+    try {
+      prepared = await compile.sendMail({from:box.email,to:draft.to,subject:draft.subject,text:draft.text,
+        html:draft.html,attachments,inReplyTo:draft.inReplyTo,references:draft.inReplyTo,
+        disableFileAccess:true,disableUrlAccess:true});
+      if (prepared.message.length > maxMessageBytes) throw new Error('Message exceeds the MIME size limit');
+    } catch {
+      throw new WebmailError('mail_invalid',400);
+    }
     let result;
     let transport;
     try {
@@ -182,7 +216,7 @@ export function createWorkspaceMail({
       || (requireImplicitTls && (!settings.imap.secure || !settings.smtp.secure))) {
       throw new WebmailError('mail_server_invalid',400);
     }
-    if (action === 'send') return send(box,query);
+    if (action === 'send' || action === 'send-rich') return send(box,query);
     try {
       if (action === 'verify') {
         await Promise.all([withImap(settings, client => client.list()), smtpTransport(settings).then(transport => transport.verify())]);

@@ -3,9 +3,12 @@ import { EventEmitter, once } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { simpleParser } from 'mailparser';
+import { maxMailFileBytes } from '../src/mail-attachments.mjs';
+import { mailNodes, serializeMail } from '../src/mail-html.mjs';
 import { mailboxInput } from '../src/webmail-contract.mjs';
 import { createMailServer } from '../web/mail/server.mjs';
 import { approvedPairs, createWorkspaceMail, publicAddress } from '../web/mail/workspace.mjs';
+import { mailKey, openMailbox } from '../web/praxis/mail-accounts.mjs';
 import { workspaceMailApi } from '../web/praxis/mail-workspace-api.mjs';
 import { d1 } from './sqlite-d1.mjs';
 
@@ -17,6 +20,7 @@ const fixture = {
   imap:{host:'imap.purelymail.com',port:993},smtp:{host:'smtp.purelymail.com',port:465},
 };
 const draft = {to:'recipient@example.test',subject:'Fixture',text:'Test reply',inReplyTo:'<fixture@example.test>'};
+const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGMAAQAABQABDQottAAAAABJRU5ErkJggg==';
 const folders = [{path:'INBOX',name:'Inbox',flags:new Set()},{path:'Sent',name:'Sent',flags:new Set(),specialUse:'\\Sent'}];
 
 test('the Webmail migration preserves independently managed legacy mailboxes', () => {
@@ -52,9 +56,14 @@ test('webmail connects, lists, reads, writes flags, downloads, sends once and di
     'From: Sender <sender@example.test>','To: mailbox@example.test','Subject: Readable fixture',
     'MIME-Version: 1.0','Content-Type: multipart/mixed; boundary=fixture','',
     '--fixture','Content-Type: text/html; charset=utf-8','',
-    '<p>Safe text.</p><img src="https://tracker.example.test/fixture">',
+    '<p><strong>Safe text.</strong> <a href="https://mail.example.test/">Details</a></p><img src="https://tracker.example.test/fixture">',
+    '<img src="cid:preview@praxis.invalid"><script>discarded fixture</script>',
     '--fixture','Content-Type: text/plain','Content-Disposition: attachment; filename="test.txt"','',
-    'attachment bytes','--fixture--','',
+    'attachment bytes',
+    '--fixture','Content-Type: image/png','Content-Transfer-Encoding: base64','Content-ID: <preview@praxis.invalid>',
+    'Content-Disposition: inline; filename="preview.png"','',png,
+    '--fixture','Content-Type: image/png','Content-ID: <not-image@praxis.invalid>','',
+    'not a raster image','--fixture--','',
   ].join('\r\n'));
   const imap = options => Object.assign(new EventEmitter(),{
     mailbox:{uidValidity:42n,exists:26},
@@ -100,6 +109,9 @@ test('webmail connects, lists, reads, writes flags, downloads, sends once and di
     assert.deepEqual(Object.keys(box).sort(),['email','id','label','provider']);
     const stored = db.sql.prepare('SELECT credentials FROM praxis_webmail_mailboxes').get().credentials;
     assert.doesNotMatch(stored,/synthetic|purelymail/);
+    const key = await mailKey(env.PRAXIS_WEBMAIL_KEY);
+    await assert.rejects(openMailbox(key,'acct_other',{...box,credentials:stored}));
+    await assert.rejects(openMailbox(key,'acct_owner',{...box,id:crypto.randomUUID(),credentials:stored}));
     assert.equal((await api('accounts','POST',fixture)).status,409);
     const path = 'accounts/' + box.id;
     const other = {account:'acct_other',role:'member'};
@@ -117,6 +129,20 @@ test('webmail connects, lists, reads, writes flags, downloads, sends once and di
     const message = await (await api(selected + query)).json();
     assert.match(message.text,/Safe text/);
     assert.doesNotMatch(message.text,/tracker/);
+    assert.match(message.html,/<strong>Safe text\.<\/strong>/);
+    assert.match(message.html,/href="https:\/\/mail\.example\.test\/"/);
+    assert.doesNotMatch(message.html,/script|discarded fixture/);
+    assert.equal(message.attachments[1].cid,'preview@praxis.invalid');
+    assert.equal(message.attachments[2].imageType,undefined);
+    const image = await api(selected + '/images/1' + query);
+    assert.equal(image.status,200);
+    assert.equal(image.headers.get('Content-Type'),'image/png');
+    assert.equal(image.headers.get('Content-Disposition'),'inline');
+    assert.equal(image.headers.get('Cross-Origin-Resource-Policy'),'same-origin');
+    assert.equal(Buffer.from(await image.arrayBuffer()).toString('base64'),png);
+    assert.equal((await api(selected + '/images/2' + query)).status,404);
+    assert.equal((await api(selected + '/images/1' + query,'GET',undefined,other)).status,404);
+    assert.equal((await api(selected + '/images/1?folder=INBOX&validity=41')).status,409);
     assert.equal(message.attachments[0].name,'test.txt');
     const attachment = await api(selected + '/attachments/0' + query);
     assert.equal(attachment.headers.get('Content-Type'),'application/octet-stream');
@@ -134,6 +160,30 @@ test('webmail connects, lists, reads, writes flags, downloads, sends once and di
     assert.equal((await simpleParser(sent[0][1].raw)).inReplyTo,draft.inReplyTo);
     assert.ok(calls.some(call => call[0] === 'append' && call[2].equals(sent[0][1].raw)));
     assert.equal(db.sql.prepare('SELECT state FROM praxis_webmail_sends').get().state,'sent');
+    const rich = { ...draft, requestId:crypto.randomUUID(), confirmed:true,
+      html:'<p><strong>Hello</strong></p><img src="cid:preview@praxis.invalid"><img src="https://tracker.example.test/spacer">',
+      attachments:[
+        {name:'preview.png',data:png,cid:'preview@praxis.invalid'},
+        {name:'note.txt',data:Buffer.alloc(180 * 1024,97).toString('base64')},
+      ] };
+    assert.equal((await api(path + '/send','POST',{...rich,requestId:crypto.randomUUID(),confirmed:false})).status,400);
+    const wrongMime = {...rich,requestId:crypto.randomUUID(),attachments:[{name:'fake.png',data:'YQ==',cid:'preview@praxis.invalid'}]};
+    assert.equal((await api(path + '/send','POST',wrongMime)).status,400);
+    const oversized = {...rich,requestId:crypto.randomUUID(),attachments:[{name:'big',data:Buffer.alloc(maxMailFileBytes + 1).toString('base64')}]};
+    assert.equal((await api(path + '/send','POST',oversized)).status,400);
+    assert.equal(calls.filter(call => call[0] === 'send').length,1);
+    const richOutcomes = await Promise.all([api(path + '/send','POST',rich),api(path + '/send','POST',rich)]);
+    assert.deepEqual(richOutcomes.map(result => result.status).sort(),[201,409]);
+    const delivered = calls.filter(call => call[0] === 'send');
+    assert.equal(delivered.length,2);
+    const mime = await simpleParser(delivered[1][1].raw,{skipImageLinks:true});
+    assert.match(mime.html,/<strong>Hello<\/strong>/);
+    assert.match(mime.html,/cid:preview@praxis.invalid/);
+    assert.doesNotMatch(mime.html,/tracker/);
+    assert.match(mime.text,/Hello/);
+    assert.equal(mime.attachments.find(file => file.filename === 'note.txt').size,180 * 1024);
+    assert.equal(mime.attachments.find(file => file.filename === 'preview.png').contentDisposition,'inline');
+    assert.ok(calls.some(call => call[0] === 'append' && call[2].equals(delivered[1][1].raw)));
     assert.equal((await api(path,'DELETE',undefined,other)).status,404);
     assert.equal((await api(path,'DELETE')).status,200);
     assert.equal(db.sql.prepare('SELECT count(*) AS count FROM praxis_webmail_mailboxes').get().count,0);
@@ -153,4 +203,21 @@ test('the mail gateway enforces provider pairs and rejects non-public DNS answer
   await assert.rejects(publicAddress('imap.example.test',async () => [
     {address:'8.8.8.8',family:4},{address:'::1',family:6},
   ]),{message:'mail_server_invalid'});
+});
+
+test('message markup preserves formatting and drops active content and unapproved image sources', () => {
+  const html = '<div style="color:#123;position:fixed;background-image:url(https://test.invalid/p)">' +
+    '<a href="https://public.example.com/">Page</a><a href="javascript:void(0)">Blocked</a>' +
+    '<form><button>Fake action</button></form><svg><text>Not a raster image</text></svg>' +
+    '<img src="cid:good@praxis.invalid" onload="void(0)"><img src="data:image/svg+xml,not-an-image">' +
+    '<img src="https://remote.example.com/cover.png"></div>';
+  const renderable = serializeMail(mailNodes(html));
+  assert.match(renderable, /style="color:#123"/);
+  assert.match(renderable, /href="https:\/\/public.example.com\//);
+  assert.match(renderable, /https:\/\/remote.example.com\/cover.png/);
+  assert.doesNotMatch(renderable, /position|background-image|form|svg|onload|javascript/);
+  const outgoing = serializeMail(mailNodes(html,{outgoingCids:new Set(['good@praxis.invalid'])}));
+  assert.match(outgoing, /cid:good@praxis.invalid/);
+  assert.doesNotMatch(outgoing, /remote.example.com/);
+  assert.equal(serializeMail(mailNodes(outgoing,{outgoingCids:new Set(['good@praxis.invalid'])})),outgoing);
 });

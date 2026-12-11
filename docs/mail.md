@@ -90,10 +90,26 @@ Connect the Pages backend directly through a Workers service binding. For a
 Node host, use an HTTPS endpoint and verify outbound access to the provider's ports before enabling
 the feature.
 
-Mailbox credentials are encrypted in D1 and scoped to the signed-in Praxis
-owner or member. Messages remain with their provider. Attachments are downloaded
-as opaque files from messages up to 8 MiB. Sending requires the human to
-review and confirm a single recipient and payload. The app reserves the
+Mailbox credentials are encrypted in D1 using AES-256-GCM. The account and
+mailbox IDs are authenticated with each encrypted record, and the key stays in
+the Pages secret store. The gateway requires authenticated, certificate-verified
+TLS. The provider and the recipient's mail service can still read ordinary
+email. Praxis does not provide end-to-end encryption for those messages.
+
+Messages and file contents are read on demand from the provider. The reader
+renders a limited set of HTML elements, styles and links. Embedded images use
+the same authorized mailbox, folder validity and message ID as downloads.
+Only signature-checked PNG, JPEG, GIF and WebP files up to 2 MiB can be shown
+inline. Other files are served as opaque downloads from messages up to 8 MiB.
+HTTPS images from other hosts require a separate choice in each message.
+The browser then contacts the image host directly without a referrer.
+
+The composer supports plain text, a constrained HTML editor, inline images and
+up to eight files (2 MiB each, 3 MiB total). It shows the sanitized message and
+file list before the person confirms the recipient and sends. HTML messages
+include a plain-text alternative. Files and drafts for this flow are not
+persisted by Praxis. Deploy the private Mail gateway before Pages so the
+gateway can accept the new rich-message action. The app reserves the
 request ID before contacting SMTP and does not retry when delivery is
 uncertain. A message accepted by SMTP can have a separate failure to save
 its Sent copy. Disconnecting removes the saved connection and credentials,
