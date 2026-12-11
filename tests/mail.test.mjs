@@ -11,6 +11,24 @@ const token = 'synthetic-gateway-token-'.repeat(2);
 const bindings = {PRAXIS_MAIL_GATEWAY_TOKEN:token, BOX_SECRET:'test-only-provider-secret'};
 const box = (id = 'work') => ({id,address:id + '@example.test',protocol:'imap',host:'imap.example.test',secretBinding:'BOX_SECRET'});
 
+test('the private gateway binding takes precedence over HTTPS egress', async () => {
+  const env = {
+    ...bindings, PRAXIS_MAIL_ENABLED:'true',
+    PRAXIS_MAIL_GATEWAY_URL:'https://unused.example.test/v1/mail',
+    PRAXIS_MAIL_GATEWAY:{
+      async fetch(request) {
+        assert.equal(request.url,'https://praxis-mail.internal/v1/mail');
+        assert.equal(request.headers.get('Authorization'),'Bearer ' + token);
+        assert.deepEqual(await request.json(),{account:'acct_owner',action:'accounts'});
+        return Response.json({items:[],limit:5});
+      },
+    },
+  };
+  const response = await mailApi(new Request('https://praxis.example.test/'),env,
+    {account:'acct_owner',role:'owner'},'accounts',() => assert.fail('Unexpected HTTPS request'));
+  assert.deepEqual(await response.json(),{items:[],limit:5});
+});
+
 function config(accounts) {
   return readMailConfig({...bindings,PRAXIS_MAIL_ACCOUNTS:JSON.stringify(accounts)});
 }

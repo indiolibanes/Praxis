@@ -46,8 +46,9 @@ the Session and API URLs must use the same HTTPS origin. When the provider
 serves them on different hosts, set `apiOrigin` to the approved API origin.
 Use a dedicated read-only provider credential when possible.
 
-Set `PRAXIS_MAIL_GATEWAY_URL` to the HTTPS gateway endpoint ending in
-`/v1/mail`, mirror `PRAXIS_MAIL_GATEWAY_TOKEN` as a Pages secret, and set
+Bind the Worker as `PRAXIS_MAIL_GATEWAY` or set `PRAXIS_MAIL_GATEWAY_URL`
+to the Node gateway HTTPS endpoint ending in `/v1/mail`. Mirror
+`PRAXIS_MAIL_GATEWAY_TOKEN` as a Pages secret and set
 `PRAXIS_MAIL_ENABLED=true` on the standalone Pages deployment. Deploy and
 verify one operator-approved connection with an authorized Praxis account.
 Repeat with a second account to check isolation. No Mail-specific database
@@ -72,9 +73,10 @@ provider hostname. The provider may require a separate SMTP app password.
 Apply `migrations/0010_webmail.sql` to the same isolated Praxis D1 used by
 the standalone site. Configure `PRAXIS_WEBMAIL_KEY` as a separate 32-byte
 hexadecimal secret in Pages. The key is required to recover stored mailbox
-credentials. Keep it in the deployment secret manager. Set
-`PRAXIS_MAIL_GATEWAY_URL` and the same `PRAXIS_MAIL_GATEWAY_TOKEN` on Pages
-and the gateway. Set `PRAXIS_WEBMAIL_ENABLED=true` after confirming that
+credentials. Keep it in the deployment secret manager. Configure the private
+Worker service binding or the Node gateway URL, and set the same
+`PRAXIS_MAIL_GATEWAY_TOKEN` secret on Pages and the gateway.
+Set `PRAXIS_WEBMAIL_ENABLED=true` after confirming that
 the gateway is reachable. A setup that uses v2 alone may leave the legacy
 `PRAXIS_MAIL_ACCOUNTS` and `PRAXIS_MAIL_ENABLED` unset.
 
@@ -82,8 +84,8 @@ The gateway can run as Node.js or as a Cloudflare Worker using
 `web/mail/wrangler.toml`. The Worker uses implicit TLS (IMAP 993 and SMTP
 465). The Node.js gateway also supports mandatory STARTTLS (143 and 587).
 The Worker configuration leaves its default public and preview URLs disabled.
-Connect it to an HTTPS endpoint used only by the Pages backend. For a Node
-host, verify outbound access to the provider's actual ports before enabling
+Connect the Pages backend directly through a Workers service binding. For a
+Node host, use an HTTPS endpoint and verify outbound access to the provider's ports before enabling
 the feature.
 
 Mailbox credentials are encrypted in D1 and scoped to the signed-in Praxis

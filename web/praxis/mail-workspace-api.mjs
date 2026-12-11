@@ -3,7 +3,7 @@ import {
   folderQuery, mailboxInput, maxMailboxes, missingMessage, providerUnavailable, readMailJson,
   validMailboxId, WebmailError, workspaceMailWrite,
 } from '../../src/webmail-contract.mjs';
-import { mailGateway } from './mail-api.mjs';
+import { mailGateway, requestMailGateway } from './mail-api.mjs';
 import {
   addMailbox, findMailbox, listMailboxes, mailKey, openMailbox, recordSend, removeMailbox, reserveSend,
 } from './mail-accounts.mjs';
@@ -15,15 +15,15 @@ const providerErrors = {
   not_found:404, rate_limited:429,
 };
 
-async function provider(url, env, fetcher, account, action, box, query = {}) {
+async function provider(gateway, env, fetcher, account, action, box, query = {}) {
   const unavailable = () => action === 'send' ? new WebmailError('mail_send_uncertain',502) : providerUnavailable();
   let response;
   try {
-    response = await fetcher(url,{
+    response = await requestMailGateway(gateway,{
       method:'POST',redirect:'error',signal:AbortSignal.timeout(action === 'send' ? 35000 : 15500),
       headers:{Authorization:'Bearer ' + env.PRAXIS_MAIL_GATEWAY_TOKEN,'Content-Type':'application/json'},
       body:JSON.stringify({mode:'workspace',account,action,box,query}),
-    });
+    },fetcher);
   } catch {
     throw unavailable();
   }
@@ -54,10 +54,10 @@ async function provider(url, env, fetcher, account, action, box, query = {}) {
 
 export async function workspaceMailApi(request, env, identity, path, fetcher = fetch) {
   if (!identity?.account || !['owner','member'].includes(identity.role)) return feedJson({error:'account_required'},403);
-  const url = mailGateway(env,'PRAXIS_WEBMAIL_ENABLED');
+  const gateway = mailGateway(env,'PRAXIS_WEBMAIL_ENABLED');
   const db = env.PRAXIS_DB;
   const keyPromise = mailKey(env.PRAXIS_WEBMAIL_KEY);
-  if (!url || !db || !keyPromise) return feedJson({error:'mail_unavailable'},503);
+  if (!gateway || !db || !keyPromise) return feedJson({error:'mail_unavailable'},503);
   if (request.method !== 'GET' && (!workspaceMailWrite(request.method,path) ||
       request.headers.get('Origin') !== new URL(request.url).origin)) return feedJson({error:'method_not_allowed'},405);
   const { account } = identity;
@@ -69,7 +69,7 @@ export async function workspaceMailApi(request, env, identity, path, fetcher = f
       const box = mailboxInput(await readMailJson(request));
       if (items.some(item => item.email.toLowerCase() === box.email.toLowerCase())) throw new WebmailError('mail_duplicate',409);
       if (items.length >= maxMailboxes) throw new WebmailError('mail_limit',409);
-      const verify = await provider(url,env,fetcher,account,'verify',box);
+      const verify = await provider(gateway,env,fetcher,account,'verify',box);
       if (verify?.verified !== true) throw providerUnavailable();
       return feedJson(await addMailbox(db,key,account,box),201);
     }
@@ -89,7 +89,7 @@ export async function workspaceMailApi(request, env, identity, path, fetcher = f
       const draft = folderQuery('send',await readMailJson(request));
       if (!await reserveSend(db,account,id,draft.requestId)) throw new WebmailError('mail_send_conflict',409);
       try {
-        const result = await provider(url,env,fetcher,account,'send',box,draft);
+        const result = await provider(gateway,env,fetcher,account,'send',box,draft);
         if (typeof result?.sentCopy !== 'boolean') throw new WebmailError('mail_send_uncertain',502);
         await recordSend(db,account,id,draft.requestId,'sent');
         return feedJson(result,201);
@@ -109,7 +109,7 @@ export async function workspaceMailApi(request, env, identity, path, fetcher = f
       } else if (request.method === 'GET') action = index !== undefined ? 'attachment' : uid ? 'get-message' : 'list-messages';
     }
     if (!action) throw missingMessage();
-    const result = await provider(url,env,fetcher,account,action,box,folderQuery(action,routeQuery));
+    const result = await provider(gateway,env,fetcher,account,action,box,folderQuery(action,routeQuery));
     return result instanceof Response ? result : feedJson(result);
   } catch (error) {
     if (error instanceof WebmailError) return feedJson({error:error.message},error.status);
