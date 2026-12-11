@@ -1,3 +1,4 @@
+import { getVaultSession } from './session.js';
 import { messages, requestPraxis } from './http.js';
 import { mailConnection, providerNames } from '../../src/mail-providers.mjs';
 
@@ -657,4 +658,5 @@ addEventListener('pagehide', () => {
   root.replaceChildren();
 });
 addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
+void getVaultSession().catch(() => {});
 start();

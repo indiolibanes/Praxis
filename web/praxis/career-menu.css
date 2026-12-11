@@ -1,0 +1,50 @@
+.praxis-workspace [data-praxis-nav]:has(.praxis-career-menu) { position: relative; z-index: 3; }
+.praxis-career-menu { position: relative; min-width: 0; }
+.praxis-career-menu summary {
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: .35rem;
+  color: var(--nx-ink); list-style: none; cursor: pointer; text-align: center; line-height: 1.25;
+  font-size: .8rem; font-weight: 700;
+}
+.praxis-career-menu summary::-webkit-details-marker { display: none; }
+.praxis-career-menu summary > span {
+  display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%;
+  background: var(--nx-soft); font-size: 1.15rem;
+}
+.praxis-career-menu summary::after {
+  content: ''; width: .35rem; height: .35rem; transform: rotate(45deg);
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0; opacity: .85;
+}
+.praxis-career-menu[open] > summary::after { transform: rotate(225deg); }
+.praxis-career-menu summary:hover > span { background: var(--nx-soft-hover); }
+.praxis-career-menu:is([open],:has([aria-current])) > summary { color: var(--nx-link); }
+.praxis-career-menu:has([aria-current]) > summary > span { background: var(--nx-purple); color: #fff; }
+
+.praxis-career-links {
+  position: absolute; inset-block-start: calc(100% + .55rem); inset-inline-start: 0;
+  width: min(22rem, calc(100vw - 2rem)); display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .28rem;
+  padding: .45rem; border: 1px solid var(--nx-rule); border-radius: .9rem;
+  background: var(--mail-base,var(--nx-bg)); box-shadow: 0 12px 34px -10px rgb(12 6 25 / .45);
+}
+.praxis-workspace [data-praxis-nav] .praxis-career-links a {
+  display: flex; justify-content: flex-start; align-items: center; padding: .5rem .65rem;
+  min-height: 2.75rem; border-radius: .55rem; color: var(--nx-ink); text-align: start; white-space: normal;
+}
+.praxis-workspace [data-praxis-nav] .praxis-career-links a:hover { background: var(--nx-soft); }
+.praxis-workspace [data-praxis-nav] .praxis-career-links a[aria-current] { background: var(--nx-soft-hover); color: var(--nx-link); }
+.praxis-workspace [data-praxis-nav] .praxis-career-links:has([aria-current=page]) a[aria-current=location] {
+  background: transparent; color: var(--nx-ink);
+}
+[data-mail-view] .praxis-career-menu { flex: 0 0 auto; align-self: center; }
+[data-mail-view] .praxis-career-menu summary {
+  flex-direction: row; gap: .4rem; min-height: 2.5rem; width: max-content; white-space: nowrap; padding: .1rem .55rem; border-radius: .6rem;
+}
+[data-mail-view] .praxis-career-menu summary > span { width: 1.7rem; height: 1.7rem; background: transparent; font-size: .95rem; }
+@media (max-width: 40rem) {
+  .praxis-career-menu { position: static; }
+  .praxis-career-links { inset-inline: 0; inset-block-start: calc(100% + .2rem); width: auto; }
+  [data-mail-view] .praxis-workspace [data-praxis-nav]:has(.praxis-career-menu[open]) { overflow: visible; flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .praxis-career-menu[open] .praxis-career-links { animation: praxis-career-appear var(--duration-fast) var(--motion-standard); }
+}
+@keyframes praxis-career-appear { from { opacity: 0; transform: translateY(-.2rem); } }
