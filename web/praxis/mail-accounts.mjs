@@ -57,9 +57,9 @@ export async function addMailbox(db, key, account, box, limit = maxMailboxes) {
 }
 
 export async function removeMailbox(db, account, id) {
-  const result = await db.prepare(`DELETE FROM praxis_webmail_mailboxes
-    WHERE account_id=? AND id=? AND EXISTS (${active})`).bind(account,id,account).run();
-  return result.meta.changes === 1;
+  const row = await db.prepare(`DELETE FROM praxis_webmail_mailboxes
+    WHERE account_id=? AND id=? AND EXISTS (${active}) RETURNING id`).bind(account,id,account).first();
+  return Boolean(row);
 }
 
 export async function reserveSend(db, account, id, requestId) {

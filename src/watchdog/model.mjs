@@ -1,5 +1,5 @@
 export const defaultSettings = Object.freeze({
-  timeZone:'America/Campo_Grande', offsets:[30,15,7,3,1,0], retentionDays:365,
+  timeZone:'America/Campo_Grande', offsets:[30,15,7,3,1,0], retentionDays:365, digest:'off',priorityEmail:null,
 });
 export const subscriptionStates = [
   'active','trial','renewal_soon','cancellation_requested','renewal_disabled','cancelled','expired','unexpected_charge','awaiting_confirmation',
@@ -16,13 +16,28 @@ export function fields(value, keys) {
   if (Object.keys(object(value)).some(key => !keys.includes(key))) throw new TypeError('unknown_field');
   return value;
 }
+function containsPaymentSecret(value) {
+  if (/\b(?:cvv2?|cvc2?|security code|codigo de seguranca|bank password|senha bancaria)\s*[:=]\s*\S+/i
+    .test(value.normalize('NFD').replace(/\p{Diacritic}/gu,''))) return true;
+  for (const candidate of value.matchAll(/(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)/g)) {
+    const digits = candidate[0].replace(/\D/g,'');
+    if (/^(\d)\1+$/.test(digits)) continue;
+    let sum = 0;
+    for (let i = digits.length-1;i >= 0;i--) {
+      const digit = Number(digits[i])*((digits.length-i)%2 ? 1 : 2);
+      sum += digit > 9 ? digit-9 : digit;
+    }
+    if (sum % 10 === 0) return true;
+  }
+  return false;
+}
 export function string(value, limit, required = false) {
   if (value == null || value === '') {
     if (required) throw new TypeError('required_field');
     return null;
   }
   if (typeof value !== 'string' || value.length > limit || (required && !value.trim())
-      || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value)) throw new TypeError('invalid_text');
+      || containsPaymentSecret(value) || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value)) throw new TypeError('invalid_text');
   return value.trim() || null;
 }
 export function integer(value, low, high) {
@@ -52,7 +67,8 @@ function https(value) {
   const input = string(value, 1000);
   if (!input) return null;
   const url = new URL(input);
-  if (url.protocol !== 'https:' || url.username || url.password) throw new TypeError('invalid_url');
+  if (url.protocol !== 'https:' || url.username || url.password
+      || [...url.searchParams.keys()].some(key => /(?:access[_-]?token|password|credential|secret|bearer|api[_-]?key)/i.test(key))) throw new TypeError('invalid_url');
   return url.href;
 }
 function money(value, required = false) {
@@ -90,9 +106,19 @@ function references(value) {
     return { label:string(item.label,160,true), url };
   });
 }
+function logoImage(value) {
+  if (value == null || value === '') return null;
+  if (typeof value !== 'string' || value.length > 16_500) throw new TypeError('invalid_logo');
+  const match = /^data:image\/(png|jpeg);base64,([A-Za-z0-9+/]+={0,2})$/.exec(value);
+  if (!match) throw new TypeError('invalid_logo');
+  const bytes = atob(match[2]);
+  if (bytes.length > 12_288 || btoa(bytes) !== match[2] || (match[1] === 'png'
+      ? !bytes.startsWith('\x89PNG\r\n\x1a\n') : !bytes.startsWith('\xff\xd8\xff'))) throw new TypeError('invalid_logo');
+  return value;
+}
 export function subscription(input) {
   fields(input, [
-    'name','logo','category','plan','provider','email','amount','intervalUnit','intervalCount','anchorDay',
+    'name','logo','logoImage','category','plan','provider','email','amount','intervalUnit','intervalCount','anchorDay',
     'startedOn','nextRenewalOn','trialEndOn','autoRenew','paymentLast4','managementUrl','cancellationUrl',
     'source','confidence','notes','documents','status','accessEndsOn','intent','offsets',
   ]);
@@ -106,7 +132,7 @@ export function subscription(input) {
   const email = string(input.email,254);
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new TypeError('invalid_email');
   return {
-    name:string(input.name,120,true), logo:string(input.logo,12), category:string(input.category,80),
+    name:string(input.name,120,true), logo:string(input.logo,12), logoImage:logoImage(input.logoImage), category:string(input.category,80),
     plan:string(input.plan,100), provider:string(input.provider,120), email, amount:money(input.amount),
     intervalUnit, intervalCount:intervalUnit && integer(input.intervalCount,1,intervalUnit === 'months' ? 120 : 3650),
     anchorDay:input.anchorDay == null ? null : integer(input.anchorDay,1,31),
@@ -130,7 +156,7 @@ export function dispute(input) {
   const receivedAt = instant(input.receivedAt);
   if (status === 'received') {
     if (kind === 'cancellation' || !receivedAmount?.minor || !receivedAt || !amount ||
-        receivedAmount.currency !== amount.currency || receivedAmount.minor > amount.minor) throw new TypeError('invalid_receipt');
+        (receivedAmount.currency === amount.currency && receivedAmount.minor > amount.minor)) throw new TypeError('invalid_receipt');
   } else if (receivedAmount || receivedAt) throw new TypeError('receipt_requires_confirmation');
   return {
     kind,status,amount,chargedAt:instant(input.chargedAt),reason:string(input.reason,2000),notifiedOn:date(input.notifiedOn),
@@ -142,7 +168,7 @@ export function dispute(input) {
 export function transaction(input) {
   fields(input,['kind','amount','occurredAt','notes','documents']);
   return {
-    kind:choice(input.kind,['charge','price_change','avoided_charge']),
+    kind:choice(input.kind,['charge','unexpected_charge','price_change','avoided_charge']),
     amount:money(input.amount,true),
     occurredAt:typeof input.occurredAt === 'string' && input.occurredAt.length === 10
       ? date(input.occurredAt) : instant(input.occurredAt),
@@ -150,13 +176,16 @@ export function transaction(input) {
   };
 }
 export function settings(input) {
-  fields(input,['timeZone','offsets','retentionDays']);
+  fields(input,['timeZone','offsets','retentionDays','digest','priorityEmail']);
   const zone = string(input.timeZone,100,true);
   if (!/^[A-Za-z][A-Za-z0-9_+/-]*$/.test(zone)) throw new TypeError('invalid_time_zone');
   let timeZone;
   try { timeZone = new Intl.DateTimeFormat('en', {timeZone:zone}).resolvedOptions().timeZone; }
   catch { throw new TypeError('invalid_time_zone'); }
-  return { timeZone, offsets:offsets(input.offsets), retentionDays:integer(input.retentionDays,30,3650) };
+  const priorityEmail = string(input.priorityEmail,254)?.toLowerCase() ?? null;
+  if (priorityEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(priorityEmail)) throw new TypeError('invalid_priority_email');
+  return {timeZone,offsets:offsets(input.offsets),retentionDays:integer(input.retentionDays,30,3650),
+    digest:choice(input.digest ?? 'off',['off','daily','weekly']),priorityEmail};
 }
 
 const formatters = new Map();

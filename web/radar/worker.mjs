@@ -1,3 +1,4 @@
+import { runNotificationHub } from '../../src/watchdog/notifications.mjs';
 import { runWatchdogMail } from '../../src/watchdog/mail-store.mjs';
 import { runWatchdog } from '../../src/watchdog/sentinel.mjs';
 import { purgeExpiredRadar, purgeRemovedRadarSources, radarStatus, scanRadarSource } from '../../src/radar-catalog.mjs';
@@ -24,7 +25,7 @@ export default {
   scheduled(event, env, ctx) {
     const scheduled = new Date(event.scheduledTime);
     ctx.waitUntil(runPersonalRadar(env, scheduled));
-    ctx.waitUntil(runWatchdog(env, scheduled));
+    ctx.waitUntil(runWatchdog(env, scheduled).then(() => runNotificationHub(env)));
     ctx.waitUntil(runWatchdogMail(env));
   },
 };
