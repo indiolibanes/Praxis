@@ -38,22 +38,30 @@ await Promise.all([
     format: 'esm',
     outfile: resolve(output, 'assets/mail.js'),
   }),
+  build({
+    entryPoints: [resolve(site, 'watchdog.js')],
+    bundle: true,
+    format: 'esm',
+    outfile: resolve(output, 'assets/watchdog.js'),
+  }),
   copyFile(resolve(root, 'node_modules/pdfjs-dist/build/pdf.worker.min.mjs'), resolve(output, 'assets/radar-pdf.mjs')),
   copyFile(resolve(site, 'radar.webmanifest'), resolve(output, 'assets/radar.webmanifest')),
   ...[192, 512].map(size => {
     const name = 'praxis-' + size + '.png';
     return copyFile(resolve(site, 'icons', name), resolve(output, 'assets', name));
   }),
+  copyFile(resolve(site, 'watchdog-sw.js'), resolve(output, 'watchdog-sw.js')),
   copyFile(resolve(site, 'standalone.js'), resolve(output, 'assets/standalone.js')),
   copyFile(resolve(site, 'index.html'), resolve(output, 'index.html')),
   copyFile(resolve(site, 'index.html'), resolve(output, 'webmail.html')),
+  copyFile(resolve(site, 'index.html'), resolve(output, 'subscriptions.html')),
   ...['gmail', 'icloud', 'outlook'].map(provider =>
     copyFile(resolve(site, 'mail-icons', provider + '.png'), resolve(output, 'assets', 'mail-' + provider + '.png'))),
   copyFile(resolve(site, '404.html'), resolve(output, '404.html')),
   copyFile(resolve(site, '_routes.json'), resolve(output, '_routes.json')),
   copyFile(resolve(root, 'docs/assets/praxis-mark.svg'), resolve(output, 'assets/mark.svg')),
   build({
-    stdin: { contents: "@import './shell.css';\n@import '../share/src/styles/praxis-workspace.css';\n@import './resume.css';\n@import './mail.css';", loader: 'css', resolveDir: site },
+    stdin: { contents: "@import './shell.css';\n@import '../share/src/styles/praxis-workspace.css';\n@import './resume.css';\n@import './mail.css';\n@import './watchdog.css';", loader: 'css', resolveDir: site },
     bundle: true,
     outfile: resolve(output, 'assets/praxis.css'),
   }),

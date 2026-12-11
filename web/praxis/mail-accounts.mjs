@@ -38,7 +38,7 @@ export function findMailbox(db, account, id) {
     WHERE account_id=? AND id=? AND EXISTS (${active})`).bind(account,id,account).first();
 }
 
-export async function addMailbox(db, key, account, box) {
+export async function addMailbox(db, key, account, box, limit = maxMailboxes) {
   const { email, label, provider, settings } = box;
   const id = crypto.randomUUID();
   const credentials = await seal(key, account, id, settings);
@@ -46,20 +46,20 @@ export async function addMailbox(db, key, account, box) {
     SELECT ?,?,?,?,?,?
     WHERE EXISTS (${active}) AND (SELECT count(*) FROM praxis_webmail_mailboxes WHERE account_id=?) < ?
     ON CONFLICT(account_id,email) DO NOTHING RETURNING id,email,label,provider`)
-    .bind(account,id,email,label,provider,credentials,account,account,maxMailboxes).first();
+    .bind(account,id,email,label,provider,credentials,account,account,limit).first();
   if (row) return row;
   const existing = await listMailboxes(db, account);
   if (existing.some(row => row.email.toLowerCase() === email.toLowerCase())) {
     throw new WebmailError('mail_duplicate',409);
   }
-  if (existing.length >= maxMailboxes) throw new WebmailError('mail_limit',409);
+  if (existing.length >= limit) throw new WebmailError('mail_limit',409);
   throw new WebmailError('account_required',403);
 }
 
 export async function removeMailbox(db, account, id) {
-  const result = await db.prepare(`DELETE FROM praxis_webmail_mailboxes
-    WHERE account_id=? AND id=? AND EXISTS (${active})`).bind(account,id,account).run();
-  return result.meta.changes === 1;
+  const row = await db.prepare(`DELETE FROM praxis_webmail_mailboxes
+    WHERE account_id=? AND id=? AND EXISTS (${active}) RETURNING id`).bind(account,id,account).first();
+  return Boolean(row);
 }
 
 export async function reserveSend(db, account, id, requestId) {

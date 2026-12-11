@@ -1,3 +1,5 @@
+import { scanQuery } from '../../src/watchdog/mail-contract.mjs';
+
 const key = /^[a-z0-9][a-z0-9_-]{0,39}$/;
 const praxisAccount = /^acct_[\w-]{1,120}$/;
 const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -8,7 +10,7 @@ const httpsProvider = url => url.protocol === 'https:' && dnsName.test(url.hostn
 export const mailboxLimit = 5;
 export const pageSize = 25;
 export const bodyLimit = 64 * 1024;
-export const mailRoutes = new Set(['accounts', 'folders', 'messages', 'message']);
+export const mailRoutes = new Set(['accounts', 'folders', 'messages', 'message', 'watchdog-scan']);
 
 export function readMailConfig(env) {
   const token = env.PRAXIS_MAIL_GATEWAY_TOKEN;
@@ -61,6 +63,7 @@ export function mailRequest(input) {
   if (action === 'accounts') return { account, action };
   if (typeof connection !== 'string' || !key.test(connection)) throw new TypeError('Invalid connection');
   if (action === 'folders') return { account, action, connection };
+  if (action === 'watchdog-scan') return {account,action,connection,...scanQuery(input)};
   if (!opaque(folder)) throw new TypeError('Invalid folder');
   if (action === 'message') {
     if (!opaque(id, 200)) throw new TypeError('Invalid message');

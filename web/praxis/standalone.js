@@ -24,7 +24,9 @@ install.addEventListener('click', async () => {
 });
 
 const view = new URLSearchParams(location.search).get('view');
-if (location.pathname === '/webmail' || view === 'mail') {
+if (location.pathname === '/subscriptions') {
+  await import('./watchdog.js');
+} else if (location.pathname === '/webmail' || view === 'mail') {
   await import('./mail.js');
 } else if (view === 'radar') {
   await import('./radar.js');

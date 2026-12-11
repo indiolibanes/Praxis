@@ -1,9 +1,13 @@
+import { scanQuery } from './watchdog/mail-contract.mjs';
 import { mailSettings } from './mail-providers.mjs';
 
 export const maxMailboxes = 5;
+export function configuredMailboxLimit(value) {
+  return typeof value === 'string' && /^(?:[5-9]|1[0-9]|20)$/.test(value) ? Number(value) : maxMailboxes;
+}
 export const maxMessageBytes = 8 * 1024 * 1024;
 export const maxMailRequestBytes = 160 * 1024;
-export const webmailActions = new Set(['verify', 'list-folders', 'list-messages', 'get-message', 'attachment', 'flags', 'send']);
+export const webmailActions = new Set(['verify', 'list-folders', 'list-messages', 'get-message', 'attachment', 'flags', 'send', 'watchdog-scan']);
 const email = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i;
 const control = /[\u0000-\u001f\u007f]/u;
 const messageId = /^<[^<>\s\u0000-\u001f\u007f]+>$/u;
@@ -62,6 +66,7 @@ function uid(value) {
 }
 
 export function folderQuery(action, query) {
+  if (action === 'watchdog-scan') return { ...scanQuery(query),folder:'INBOX' };
   if (action === 'verify' || action === 'list-folders') return {};
   if (action === 'send') return sendInput(query);
   const { folder, validity, before } = query;

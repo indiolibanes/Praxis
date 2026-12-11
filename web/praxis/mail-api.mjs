@@ -24,6 +24,7 @@ export async function mailApi(request, env, identity, action, fetcher = fetch) {
   if (request.method !== 'GET') return feedJson({error:'method_not_allowed'},405);
   const gateway = mailGateway(env);
   if (!gateway) return feedJson({error:'mail_unconfigured'},503);
+  if (action === 'watchdog-scan') return feedJson({error:'not_found'},404);
   const params = new URL(request.url).searchParams;
   let input;
   try {
