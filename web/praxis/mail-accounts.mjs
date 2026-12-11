@@ -28,13 +28,13 @@ export async function openMailbox(key, account, row) {
 }
 
 export async function listMailboxes(db, account) {
-  const { results } = await db.prepare(`SELECT id,email,label,provider FROM praxis_mailboxes
+  const { results } = await db.prepare(`SELECT id,email,label,provider FROM praxis_webmail_mailboxes
     WHERE account_id=? AND EXISTS (${active}) ORDER BY created_at,id`).bind(account, account).all();
   return results;
 }
 
 export function findMailbox(db, account, id) {
-  return db.prepare(`SELECT id,email,label,provider,credentials FROM praxis_mailboxes
+  return db.prepare(`SELECT id,email,label,provider,credentials FROM praxis_webmail_mailboxes
     WHERE account_id=? AND id=? AND EXISTS (${active})`).bind(account,id,account).first();
 }
 
@@ -42,9 +42,9 @@ export async function addMailbox(db, key, account, box) {
   const { email, label, provider, settings } = box;
   const id = crypto.randomUUID();
   const credentials = await seal(key, account, id, settings);
-  const row = await db.prepare(`INSERT INTO praxis_mailboxes(account_id,id,email,label,provider,credentials)
+  const row = await db.prepare(`INSERT INTO praxis_webmail_mailboxes(account_id,id,email,label,provider,credentials)
     SELECT ?,?,?,?,?,?
-    WHERE EXISTS (${active}) AND (SELECT count(*) FROM praxis_mailboxes WHERE account_id=?) < ?
+    WHERE EXISTS (${active}) AND (SELECT count(*) FROM praxis_webmail_mailboxes WHERE account_id=?) < ?
     ON CONFLICT(account_id,email) DO NOTHING RETURNING id,email,label,provider`)
     .bind(account,id,email,label,provider,credentials,account,account,maxMailboxes).first();
   if (row) return row;
@@ -57,21 +57,21 @@ export async function addMailbox(db, key, account, box) {
 }
 
 export async function removeMailbox(db, account, id) {
-  const result = await db.prepare(`DELETE FROM praxis_mailboxes
+  const result = await db.prepare(`DELETE FROM praxis_webmail_mailboxes
     WHERE account_id=? AND id=? AND EXISTS (${active})`).bind(account,id,account).run();
   return result.meta.changes === 1;
 }
 
 export async function reserveSend(db, account, id, requestId) {
-  const row = await db.prepare(`INSERT INTO praxis_mail_sends(account_id,mailbox_id,request_id,state)
+  const row = await db.prepare(`INSERT INTO praxis_webmail_sends(account_id,mailbox_id,request_id,state)
     SELECT ?,?,?,'pending'
-    WHERE EXISTS (${active}) AND EXISTS (SELECT 1 FROM praxis_mailboxes WHERE account_id=? AND id=?)
+    WHERE EXISTS (${active}) AND EXISTS (SELECT 1 FROM praxis_webmail_mailboxes WHERE account_id=? AND id=?)
     ON CONFLICT DO NOTHING RETURNING request_id`).bind(account,id,requestId,account,account,id).first();
   return Boolean(row);
 }
 
 export function recordSend(db, account, id, requestId, state) {
-  return db.prepare(`UPDATE praxis_mail_sends SET state=?
+  return db.prepare(`UPDATE praxis_webmail_sends SET state=?
     WHERE account_id=? AND mailbox_id=? AND request_id=? AND state='pending'`)
     .bind(state,account,id,requestId).run();
 }

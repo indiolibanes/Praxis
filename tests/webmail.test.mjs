@@ -19,6 +19,18 @@ const fixture = {
 const draft = {to:'recipient@example.test',subject:'Fixture',text:'Test reply',inReplyTo:'<fixture@example.test>'};
 const folders = [{path:'INBOX',name:'Inbox',flags:new Set()},{path:'Sent',name:'Sent',flags:new Set(),specialUse:'\\Sent'}];
 
+test('the Webmail migration preserves independently managed legacy mailboxes', () => {
+  const db = d1();
+  db.sql.exec(`CREATE TABLE praxis_mailboxes (
+      id TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES praxis_accounts(id), secret TEXT NOT NULL
+    );
+    INSERT INTO praxis_mailboxes VALUES ('legacy-fixture','acct_owner','synthetic-secret');`);
+  db.sql.exec(readFileSync(new URL('../migrations/0010_webmail.sql',import.meta.url),'utf8'));
+  assert.equal(db.sql.prepare('SELECT secret FROM praxis_mailboxes WHERE id=?').get('legacy-fixture').secret,'synthetic-secret');
+  assert.equal(db.sql.prepare('SELECT count(*) AS count FROM praxis_webmail_mailboxes').get().count,0);
+  assert.equal(db.sql.prepare('SELECT count(*) AS count FROM praxis_webmail_sends').get().count,0);
+});
+
 function request(path, method = 'GET', body, origin = site) {
   return new Request(site + '/api/praxis-mail/v2/' + path,{
     method, headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(body),
@@ -86,7 +98,7 @@ test('webmail connects, lists, reads, writes flags, downloads, sends once and di
     assert.equal(connected.status,201);
     const box = await connected.json();
     assert.deepEqual(Object.keys(box).sort(),['email','id','label','provider']);
-    const stored = db.sql.prepare('SELECT credentials FROM praxis_mailboxes').get().credentials;
+    const stored = db.sql.prepare('SELECT credentials FROM praxis_webmail_mailboxes').get().credentials;
     assert.doesNotMatch(stored,/synthetic|purelymail/);
     assert.equal((await api('accounts','POST',fixture)).status,409);
     const path = 'accounts/' + box.id;
@@ -121,10 +133,10 @@ test('webmail connects, lists, reads, writes flags, downloads, sends once and di
     assert.deepEqual(sent[0][1].envelope,{from:fixture.email,to:[draft.to]});
     assert.equal((await simpleParser(sent[0][1].raw)).inReplyTo,draft.inReplyTo);
     assert.ok(calls.some(call => call[0] === 'append' && call[2].equals(sent[0][1].raw)));
-    assert.equal(db.sql.prepare('SELECT state FROM praxis_mail_sends').get().state,'sent');
+    assert.equal(db.sql.prepare('SELECT state FROM praxis_webmail_sends').get().state,'sent');
     assert.equal((await api(path,'DELETE',undefined,other)).status,404);
     assert.equal((await api(path,'DELETE')).status,200);
-    assert.equal(db.sql.prepare('SELECT count(*) AS count FROM praxis_mailboxes').get().count,0);
+    assert.equal(db.sql.prepare('SELECT count(*) AS count FROM praxis_webmail_mailboxes').get().count,0);
   } finally {
     await new Promise(resolve => server.close(resolve));
   }

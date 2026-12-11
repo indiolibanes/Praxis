@@ -71,7 +71,8 @@ DNS answers, pins a public address for the socket and verifies TLS for the
 provider hostname. The provider may require a separate SMTP app password.
 
 Apply `migrations/0010_webmail.sql` to the same isolated Praxis D1 used by
-the standalone site. Configure `PRAXIS_WEBMAIL_KEY` as a separate 32-byte
+the standalone site. The migration creates storage under the
+`praxis_webmail_*` namespace and can run alongside legacy mail tables. Configure `PRAXIS_WEBMAIL_KEY` as a separate 32-byte
 hexadecimal secret in Pages. The key is required to recover stored mailbox
 credentials. Keep it in the deployment secret manager. Configure the private
 Worker service binding or the Node gateway URL, and set the same
