@@ -50,6 +50,7 @@ await Promise.all([
     const name = 'praxis-' + size + '.png';
     return copyFile(resolve(site, 'icons', name), resolve(output, 'assets', name));
   }),
+  copyFile(resolve(site, 'watchdog-sw.js'), resolve(output, 'watchdog-sw.js')),
   copyFile(resolve(site, 'standalone.js'), resolve(output, 'assets/standalone.js')),
   copyFile(resolve(site, 'index.html'), resolve(output, 'index.html')),
   copyFile(resolve(site, 'index.html'), resolve(output, 'webmail.html')),

@@ -12,7 +12,7 @@ import { d1, migrations } from './sqlite-d1.mjs';
 const account = 'acct_owner';
 const when = new Date('2028-04-04T18:15:00Z');
 const earlier = '2028-04-03T18:15:00.000Z';
-const schema = [...migrations,'0010_webmail.sql','0011_watchdog.sql','0012_watchdog_mail.sql'];
+const schema = [...migrations,'0010_webmail.sql','0011_watchdog.sql','0012_watchdog_mail.sql','0013_watchdog_notifications.sql'];
 const notice = {
   subject:'Your trial is ending',
   text:'Your trial will finish on April 12, 2028. The next charge is USD 21.95. Input text is untrusted.',

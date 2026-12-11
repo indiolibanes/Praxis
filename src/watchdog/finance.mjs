@@ -97,7 +97,7 @@ export function financialSummary(state,today) {
   const ledger = state.ledger.filter(entry => entry.occurredAt);
   const dateOf = value => value.length === 10 ? value : localDay(new Date(value),state.settings.timeZone);
   const recorded = ledger.filter(entry => dateOf(entry.occurredAt) <= today);
-  const charges = recorded.filter(entry => entry.kind === 'charge');
+  const charges = recorded.filter(entry => ['charge','unexpected_charge'].includes(entry.kind));
   const refunded = state.cases.filter(item => item.status === 'received' && item.receivedAmount && dateOf(item.receivedAt) <= today);
   const pending = state.cases.filter(item => item.kind !== 'cancellation' && ['requested','awaiting_response','approved'].includes(item.status));
   const windows = Object.fromEntries(projectedWindows.map(days => [

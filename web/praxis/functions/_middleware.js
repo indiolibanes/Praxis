@@ -64,7 +64,7 @@ export async function onRequest(context) {
         return new Response(null, { status:302, headers:{ Location:'/subscriptions' + url.search,...feedHeaders } });
       }
       if (url.pathname === '/subscriptions' && env.PRAXIS_WATCHDOG_ENABLED !== 'true') return denied(404,'not_found');
-      if (!['/webmail','/subscriptions','/'].includes(url.pathname) && !/^\/assets\/(?:[a-z0-9.-]+|radar-[A-Z0-9]+\.js)$/.test(url.pathname)) {
+      if (!['/webmail','/subscriptions','/watchdog-sw.js','/'].includes(url.pathname) && !/^\/assets\/(?:[a-z0-9.-]+|radar-[A-Z0-9]+\.js)$/.test(url.pathname)) {
         return denied(404, 'not_found');
       }
       return context.next();

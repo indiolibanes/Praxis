@@ -169,7 +169,7 @@ export function readCase(form,item) {
   };
 }
 export function ledgerFields() {
-  return `<div class="watch-fields">${select('kind','kind',values(['charge','price_change','avoided_charge']),'charge')}
+  return `<div class="watch-fields">${select('kind','kind',values(['charge','unexpected_charge','price_change','avoided_charge']),'charge')}
     ${amounts(null)}${date('occurredAt','occurredAt',null)}
     ${text('notes','notes',null,'maxlength="1500"')}${text('documents','links',null,`placeholder="${label('linksHint')}"`)}</div>${detail(conversionFields(null))}`;
 }
@@ -182,8 +182,11 @@ export function settingsFields(prefs) {
     ${input('timeZone','zone',prefs.timeZone,'text','required maxlength="100"')}
     ${input('offsets','offsets',prefs.offsets.join(', '),'text',`placeholder="${label('offsetsHint')}"`)}
     ${input('retentionDays','retention',prefs.retentionDays,'number','required min="30" max="3650"')}
+    ${select('digest','digest',values(['off','daily','weekly']),prefs.digest ?? 'off')}
+    ${input('priorityEmail','priorityEmail',prefs.priorityEmail,'email',`placeholder="${label('priorityHint')}" maxlength="254"`)}
   </div>`;
 }
 export function readSettings(form) {
-  return {timeZone:formValue(form,'timeZone'),offsets:readOffsets(form),retentionDays:numberValue(form,'retentionDays')};
+  return {timeZone:formValue(form,'timeZone'),offsets:readOffsets(form),retentionDays:numberValue(form,'retentionDays'),
+    digest:formValue(form,'digest'),priorityEmail:formValue(form,'priorityEmail')};
 }

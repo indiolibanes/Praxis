@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import accessPlugin from '@cloudflare/pages-plugin-cloudflare-access';
 import { guardShare } from '../src/share-gate.mjs';
+import { onRequest as praxisPages } from '../web/praxis/functions/_middleware.js';
+import { d1, migrations } from './sqlite-d1.mjs';
 
 test('the installed Access plugin verifies the signature before serving Share data', async () => {
   const issuer = 'https://sample.cloudflareaccess.com';
@@ -47,6 +49,29 @@ test('the installed Access plugin verifies the signature before serving Share da
     assert.equal((await request(await jwt({ aud: ['mismatch'] }))).status, 401);
     assert.equal((await request(await jwt({ exp: now - 1 }))).status, 401);
     assert.equal((await request(await jwt({ email: 'unlisted@example.test' }))).status, 403);
+    const db = d1({schema:[...migrations,'0010_webmail.sql','0011_watchdog.sql','0012_watchdog_mail.sql','0013_watchdog_notifications.sql']});
+    const origin = 'https://praxis.indiolibanes.dev';
+    const name = 'Signed Access fixture';
+    const route = async (path, options = {}, claim = token, branch = 'main') => praxisPages({
+      request:new Request(origin+path,{...options,headers:{'Cf-Access-Jwt-Assertion':claim,...options.headers}}),
+      functionPath:path,data:{},waitUntil() {},passThroughOnException() {},
+      env:{ACCESS_TEAM_DOMAIN:issuer,PRAXIS_SITE_ACCESS_AUD:audience,PRAXIS_SESSION_NOT_BEFORE:String(now-100),
+        PRAXIS_DB:db,PRAXIS_ENABLED:'true',PRAXIS_WATCHDOG_ENABLED:'true',PRAXIS_SITE_OWNER:'owner@example.test',
+        CF_PAGES_BRANCH:branch,PRAXIS_PRODUCTION_BRANCH:'main'},
+      next:() => new Response('asset'),
+    });
+    const collection = '/api/praxis-watchdog/v1/subscriptions';
+    const body = JSON.stringify({id:'synthetic_signed_access',data:{name}});
+    const valid = {method:'POST',body,headers:{Origin:origin,'Content-Type':'application/json'}};
+    assert.equal((await route(collection,valid,token,'preview')).status,403);
+    assert.equal((await route(collection,{...valid,headers:{...valid.headers,Origin:'https://other.example.test'}})).status,403);
+    assert.equal((await route(collection,valid)).status,201);
+    const reread = await route(collection+'/synthetic_signed_access');
+    assert.equal((await reread.json()).name,name);
+    assert.equal(reread.headers.get('Cache-Control'),'private, no-store');
+    assert.equal((await route('/subscriptions')).status,200);
+    assert.equal((await route('/subscriptions',{},token.replace(/\.[^.]+$/, '.invalid'))).status,401);
+
   } finally {
     globalThis.fetch = fetchOriginal;
   }

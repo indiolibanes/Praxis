@@ -3,6 +3,7 @@ import { requestPraxis } from './http.js';
 import { showOptionalViews } from './session.js';
 import { evidenceDraft, inboxItems, inboxSources, matchService } from './watchdog-inbox.mjs';
 import { adjacentMonth, calendarView, financeDetails, financeMetrics } from './watchdog-finance.mjs';
+import { digestView, disablePush, enablePush, pushSupported } from './watchdog-notifications.mjs';
 import { label, lang } from './watchdog-copy.mjs';
 import {
   caseFields, draftOptions, escape, fillDraft, formatMoney, ledgerFields, readCase, readLedger,
@@ -19,17 +20,60 @@ const navLink = document.querySelector('[data-praxis-watchdog]');
 navLink.hidden = false;
 navLink.setAttribute('aria-current','page');
 outerStatus.hidden = true;
+
+const globalNav = navLink.closest('nav');
+const navToggle = document.createElement('button');
+navToggle.type = 'button';
+navToggle.className = 'watch-global-toggle';
+navToggle.textContent = label('praxisNav');
+globalNav.id = 'watch-global-nav';
+navToggle.setAttribute('aria-controls',globalNav.id);
+globalNav.before(navToggle);
+const narrowNav = matchMedia('(max-width: 40rem)');
+let expandedNav = false;
+function syncGlobalNav() {
+  navToggle.hidden = !narrowNav.matches;
+  navToggle.setAttribute('aria-expanded',String(expandedNav));
+  globalNav.hidden = narrowNav.matches && !expandedNav;
+}
+navToggle.addEventListener('click',() => {
+  expandedNav = !expandedNav;
+  syncGlobalNav();
+});
+narrowNav.addEventListener('change',syncGlobalNav);
+syncGlobalNav();
+
 const views = ['overview','subscriptions','timeline','inbox','refunds','settings'];
-const params = new URLSearchParams(location.search);
-let view = views.includes(params.get('tab')) ? params.get('tab') : 'overview';
+function viewFromUrl() {
+  const tab = new URLSearchParams(location.search).get('tab');
+  return views.includes(tab) ? tab : 'overview';
+}
+function tabHref(key) {
+  const params = new URLSearchParams(location.search);
+  params.set('tab',key);
+  return '?'+params.toString();
+}
+let view = viewFromUrl();
 let state;
 let editor;
 let sources;
 let month;
 let selectedDay;
 let currency = 'normalized';
+let subscriptionQuery = '';
+const shortDate = new Intl.DateTimeFormat(lang,{day:'numeric',month:'short',timeZone:'UTC'});
 const dated = new Intl.DateTimeFormat(lang,{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
-const dateText = on => on ? dated.format(new Date(on.slice(0,10)+'T12:00:00Z')) : label('unknown');
+const relativeDay = days => days === 0 ? label('today') : days === 1 ? label('tomorrow')
+  : days === -1 ? label('yesterday') : label(days < 0 ? 'elapsed' : 'days').replace('{n}',Math.abs(days));
+function dateText(on) {
+  if (!on) return label('unknown');
+  const day = on.length === 10 ? on : localDay(new Date(on),state.settings.timeZone);
+  return dated.format(new Date(day+'T12:00:00Z'));
+}
+function tabLink(key,text = label(key),className = '') {
+  return `<a class="${className}" href="${escape(tabHref(key))}" data-watch-view="${key}">${text}</a>`;
+}
+const normalizeSearch = value => value.normalize('NFD').replace(/\p{Diacritic}/gu,'').trim().toLocaleLowerCase(lang);
 const action = (key, command, id = '', primary = false) => `<button type="button" class="praxis-button${primary ? ' watch-primary' : ''}" data-watch-action="${command}" data-id="${escape(id)}">${label(key)}</button>`;
 const empty = (text, control = '') => `<div class="watch-empty"><p>${label(text)}</p>${control}</div>`;
 const nameOf = id => state.subscriptions.find(item => item.id === id)?.name ?? label('unknown');
@@ -39,7 +83,7 @@ const serviceMark = item => item.logoImage
 
 root.innerHTML = `<div class="watchdog">
   <header class="watch-header"><div><h2>${label('title')}</h2><p>${label('subtitle')}</p></div>${action('add','add-subscription','',true)}</header>
-  <nav class="watch-tabs" aria-label="${label('title')}">${views.map(key => `<a href="?tab=${key}${lang !== 'pt-BR' ? '&lang='+lang : ''}" data-watch-view="${key}">${label(key)}</a>`).join('')}</nav>
+  <nav class="watch-tabs" aria-label="${label('title')}">${views.map(key => tabLink(key)).join('')}</nav>
   <p class="watch-status" data-watch-status role="status"></p>
   <section data-watch-panel class="watch-panel" aria-busy="true"></section>
   <dialog class="watch-dialog" aria-labelledby="watch-dialog-title"><div data-watch-editor></div></dialog>
@@ -50,20 +94,44 @@ const dialog = root.querySelector('dialog');
 const editorRoot = root.querySelector('[data-watch-editor]');
 const mutate = (path,method,body) => requestPraxis(base+path,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
 
-function subscriptionsView() {
-  if (!state.subscriptions.length) return empty('noSubscriptions',action('add','add-subscription','',true));
-  return `<div class="watch-card-grid">${state.subscriptions.map(item => {
-    const day = localDay(new Date(),state.settings.timeZone);
-    const cycle = canRenew(item) ? nextCycle(item,day) : null;
+function matchingSubscriptions() {
+  const words = normalizeSearch(subscriptionQuery).split(/\s+/).filter(Boolean);
+  return state.subscriptions.filter(item => {
+    const searchable = normalizeSearch([item.name,item.category,item.plan,item.provider].filter(Boolean).join(' '));
+    return words.every(word => searchable.includes(word));
+  });
+}
+
+function subscriptionCards(items) {
+  if (!items.length) return empty('noMatches');
+  const today = state.summary.today;
+  return `<div class="watch-card-grid">${items.map(item => {
+    const cycle = canRenew(item) ? nextCycle(item,today) : null;
     const renewal = cycle == null ? null : renewalAt(item,cycle);
+    const activeRenewal = renewal && (!item.accessEndsOn || renewal < item.accessEndsOn);
     return `<article class="watch-card">
       <div class="watch-card-title">${serviceMark(item)}<div><h3>${escape(item.name)}</h3>
-      <p>${escape([item.category,item.plan].filter(Boolean).join(' · '))}</p></div></div>
+      ${item.category || item.plan ? '<p>'+escape([item.category,item.plan].filter(Boolean).join(' · '))+'</p>' : ''}</div></div>
       <div class="watch-value">${escape(formatMoney(item.amount))}</div>
-      <p>${label(item.status)}${renewal ? ' · '+escape(dateText(renewal)) : ''}</p>
+      <div class="watch-card-meta"><span class="watch-card-state">${label(item.status)}</span>
+        ${activeRenewal ? `<time datetime="${renewal}">${escape(dateText(renewal))}</time>` : ''}</div>
       <div class="watch-actions">${action('open','open-subscription',item.id)}${action('edit','edit-subscription',item.id)}</div>
     </article>`;
   }).join('')}</div>`;
+}
+
+function subscriptionCount(items) {
+  return label('resultCount').replace('{n}',items.length).replace('{total}',state.subscriptions.length);
+}
+
+function subscriptionsView() {
+  if (!state.subscriptions.length) return empty('noSubscriptions',action('add','add-subscription','',true));
+  const items = matchingSubscriptions();
+  return `<div class="watch-subscription-tools"><label for="watch-search">${label('searchSubscriptions')}</label>
+    <input id="watch-search" type="search" maxlength="120" autocomplete="off"
+      placeholder="${label('searchHint')}" value="${escape(subscriptionQuery)}">
+    <output for="watch-search" data-watch-count aria-live="polite">${subscriptionCount(items)}</output>
+  </div><div data-watch-subscriptions>${subscriptionCards(items)}</div>`;
 }
 
 function alertsView() {
@@ -76,51 +144,78 @@ function alertsView() {
 }
 
 function upcoming() {
-  const today = localDay(new Date(),state.settings.timeZone);
+  const today = state.summary.today;
   return state.subscriptions.flatMap(item => {
     const cycle = canRenew(item) ? nextCycle(item,today) : null;
     const renewal = cycle == null ? null : renewalAt(item,cycle);
     return [['renewal',renewal && (!item.accessEndsOn || renewal < item.accessEndsOn) ? renewal : null],
       ['trialEnd',item.status === 'trial' ? item.trialEndOn : null],['accessEnd',item.accessEndsOn]]
-      .filter(([,on]) => on && on >= today).map(([kind,on]) => ({kind,on,item,days:daysBetween(today,on)}));
+      .filter(([,on]) => on && on >= today).map(([kind,on]) => ({kind,on,item,days:daysBetween(today,on),amount:kind === 'renewal' ? item.amount : null}));
   }).sort((a,b) => a.on.localeCompare(b.on) || a.item.name.localeCompare(b.item.name,lang));
 }
 function eventRows(events) {
   if (!events.length) return empty('noTimeline');
   return `<ol class="watch-list watch-events">${events.map(({item,on,kind,days,amount}) => `<li>
-    <time datetime="${on}">${escape(dateText(on))}</time>${serviceMark(item)}
-    <div><strong>${escape(item.name)}</strong><p>${label(kind)} · ${days === 0 ? label('today') : label(days < 0 ? 'elapsed' : 'days').replace('{n}',Math.abs(days))}</p></div>
-    ${amount ? '<strong>'+escape(formatMoney(amount))+'</strong>' : ''}
+    <time datetime="${on}" aria-label="${escape(dateText(on))}">${escape(shortDate.format(new Date(on+'T12:00:00Z')))}</time>
+    <div class="watch-event-service">${serviceMark(item)}
+      <div><strong>${escape(item.name)}</strong><p>${label(kind)} · ${relativeDay(days)}</p></div></div>
+    ${amount ? '<strong class="watch-event-amount">'+escape(formatMoney(amount))+'</strong>' : ''}
     ${action('open','open-subscription',item.id)}
   </li>`).join('')}</ol>`;
+}
+
+function nextEventCard(event) {
+  const {item,on,kind,days,amount} = event;
+  return `<section class="watch-next" aria-labelledby="watch-next-title">
+    <div class="watch-next-date"><time datetime="${on}">${escape(dateText(on))}</time>
+      <strong>${relativeDay(days)}</strong></div>
+    <div class="watch-next-service"><h3 id="watch-next-title">${label('nextEvent')}</h3>
+      <div class="watch-card-title">${serviceMark(item)}<div><strong>${escape(item.name)}</strong>
+      <p>${label(kind)}${amount ? ' · '+escape(formatMoney(amount)) : ''}</p></div></div>
+    </div><div class="watch-next-action">${action('open','open-subscription',item.id)}</div>
+  </section>`;
 }
 
 function caseView() {
   return `<header class="watch-section-head"><h3>${label('refunds')}</h3>
     ${state.subscriptions.length ? action('addCase','add-case','',true) : ''}</header>
     ${state.cases.length ? `<ul class="watch-list">${state.cases.map(item => `<li>
-      <div><strong>${escape(nameOf(item.subscription_id))}</strong><p>${label(item.kind)} · ${label(item.status)}
+      <div><strong>${escape(nameOf(item.subscription_id))}</strong><p>${label(item.kind)}
       ${item.deadlineOn ? ' · '+escape(dateText(item.deadlineOn)) : ''}</p></div>
-      <div><strong>${escape(formatMoney(item.status === 'received' ? item.receivedAmount : item.amount))}</strong>
+      <span class="watch-card-state">${label(item.status)}</span>
+      <div class="watch-case-amount"><strong>${escape(formatMoney(item.status === 'received' ? item.receivedAmount : item.amount))}</strong>
       ${action('edit','edit-case',item.id)}</div>
     </li>`).join('')}</ul>` : empty('noCases',state.subscriptions.length ? '' : action('add','add-subscription'))}`;
 }
 
 const inboxUi = {action,dateText,empty};
 const financeUi = {action,eventRows,dateText};
-const sections = {
-  overview:() => `${financeMetrics(state.summary)}<div class="watch-overview">
+function overview() {
+  const events = upcoming();
+  const featured = events.find(event => event.kind !== 'accessEnd');
+  const following = events.filter(event => event !== featured).slice(0,4);
+  const pending = state.evidence.filter(item => item.state === 'pending').length;
+  return `${featured ? nextEventCard(featured) : ''}${financeMetrics(state.summary)}
+    <div class="watch-overview">
       <section><h3>${label('alerts')}</h3>${alertsView()}
-      ${state.evidence.some(item => item.state === 'pending') ? `<p><a href="?tab=inbox${lang !== 'pt-BR' ? '&lang='+lang : ''}" data-watch-view="inbox">${label('inbox')} · ${state.evidence.filter(item => item.state === 'pending').length}</a></p>` : ''}
-      </section>
-      <section><h3>${label('upcoming')}</h3>${eventRows(upcoming().slice(0,5))}</section>
-    </div>${financeDetails(state.summary,currency,financeUi)}`,
+        ${pending ? tabLink('inbox',`${label('inbox')} · ${pending}`,'watch-quiet-link') : ''}</section>
+      <section><div class="watch-section-head"><h3>${label('upcoming')}</h3>
+        ${tabLink('timeline',label('openCalendar'),'watch-quiet-link')}</div>
+        ${following.length || !featured ? eventRows(following) : ''}</section>
+    </div>${digestView(state.digest.latest,dateText)}${financeDetails(state.summary,currency,financeUi)}`;
+}
+
+const sections = {
+  overview,
   subscriptions:subscriptionsView,
   timeline:() => calendarView(state,month ?? state.summary.today.slice(0,7),selectedDay,financeUi),
   inbox:() => `<h3>${label('inbox')}</h3>${inboxItems(state.evidence,inboxUi)}${inboxSources(sources,inboxUi)}`,
   refunds:caseView,
   settings:() => `<h3>${label('settings')}</h3><form class="praxis-form watch-settings" data-settings>
     ${settingsFields(state.settings)}<button class="praxis-button watch-primary">${label('save')}</button></form>
+    <section><h4>${label('push')}</h4><div class="watch-actions">
+      ${state.push.enabled && pushSupported() ? action('pushEnable','push-enable') : '<p>'+label('pushUnavailable')+'</p>'}
+      ${pushSupported() ? action('pushDisable','push-disable') : ''}</div></section>
     <div class="watch-actions">${action('export','export')}${action('erase','erase')}</div>`,
 };
 function render() {
@@ -131,23 +226,25 @@ function render() {
   panel.innerHTML = sections[view]();
   panel.setAttribute('aria-busy','false');
 }
-function setView(key) {
+function setView(key,{push = true, focus = false} = {}) {
+  if (push && key !== view) history.pushState(null,'',tabHref(key));
   view = key;
-  const url = new URL(location.href);
-  url.searchParams.set('tab',key);
-  history.replaceState(null,'',url);
   render();
+  if (focus) root.querySelector(`.watch-tabs [data-watch-view="${key}"]`).focus();
   if (key === 'inbox') void loadSources();
 }
+addEventListener('popstate',() => {
+  if (state) setView(viewFromUrl(),{push:false,focus:true});
+});
 async function loadSources() {
   try { sources = await requestPraxis(base+'mail-sources'); }
   catch { sources = {enabled:false,items:[]}; }
   if (view === 'inbox') render();
 }
 async function refresh() {
-  const [subscriptions,cases,ledger,alerts,settings,evidence,summary] = await Promise.all(
-    ['subscriptions','cases','ledger','alerts','settings','evidence','summary'].map(path => requestPraxis(base+path)));
-  state = {subscriptions:subscriptions.items,cases:cases.items,ledger:ledger.items,alerts:alerts.items,settings,evidence:evidence.items,summary};
+  const [subscriptions,cases,ledger,alerts,settings,evidence,summary,push,digest] = await Promise.all(
+    ['subscriptions','cases','ledger','alerts','settings','evidence','summary','push','digest'].map(path => requestPraxis(base+path)));
+  state = {subscriptions:subscriptions.items,cases:cases.items,ledger:ledger.items,alerts:alerts.items,settings,evidence:evidence.items,summary,push,digest};
   render();
 }
 async function load() {
@@ -227,10 +324,12 @@ async function save(form) {
       }
       dialog.close();
       editor = null;
-      if (type === 'subscription') view = 'subscriptions';
-      if (type === 'case') view = 'refunds';
     }
     await refresh();
+    if (current?.type === 'subscription') {
+      subscriptionQuery = '';
+      setView('subscriptions',{focus:true});
+    } else if (current?.type === 'case') setView('refunds',{focus:true});
     status.textContent = label('saved');
   } catch (error) {
     (message.isConnected ? message : status).textContent = errorText(error);
@@ -242,9 +341,12 @@ async function command(name,id,control) {
   if (name === 'close-dialog') { dialog.close(); return; }
   if (!state) return;
   const item = state.subscriptions.find(record => record.id === id);
-  if (['calendar-day','previous-month','next-month'].includes(name)) {
+  if (['calendar-day','previous-month','next-month','calendar-today'].includes(name)) {
     if (name === 'calendar-day') selectedDay = selectedDay === id ? null : id;
-    else {
+    else if (name === 'calendar-today') {
+      month = state.summary.today.slice(0,7);
+      selectedDay = state.summary.today;
+    } else {
       month = adjacentMonth(month ?? state.summary.today.slice(0,7),name === 'next-month' ? 1 : -1);
       selectedDay = null;
     }
@@ -266,7 +368,9 @@ async function command(name,id,control) {
   }
   control.disabled = true;
   try {
-    if (name.startsWith('source-')) {
+    if (name === 'push-enable') await enablePush(state.push,mutate);
+    else if (name === 'push-disable') await disablePush(mutate);
+    else if (name.startsWith('source-')) {
       const item = sources.items[Number(id)];
       const result = await mutate('mail-sources','PUT',{
         mode:item.mode,mailboxId:item.mailbox_id,enabled:name !== 'source-disable',restart:name === 'source-restart',
@@ -308,7 +412,7 @@ root.addEventListener('click', event => {
   const link = event.target.closest('[data-watch-view]');
   if (link && state && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
     event.preventDefault();
-    setView(link.dataset.watchView);
+    setView(link.dataset.watchView,{focus:true});
   }
   const control = event.target.closest('[data-watch-action]');
   if (control) void command(control.dataset.watchAction,control.dataset.id,control);
@@ -316,6 +420,13 @@ root.addEventListener('click', event => {
     try { fillDraft(editorRoot.querySelector('form'),state.subscriptions,editor?.item); }
     catch { editorRoot.querySelector('[data-editor-status]').textContent = label('saveError'); }
   }
+});
+root.addEventListener('input', event => {
+  if (event.target.id !== 'watch-search') return;
+  subscriptionQuery = event.target.value;
+  const items = matchingSubscriptions();
+  panel.querySelector('[data-watch-count]').textContent = subscriptionCount(items);
+  panel.querySelector('[data-watch-subscriptions]').innerHTML = subscriptionCards(items);
 });
 root.addEventListener('change', event => {
   if (event.target.matches('[data-finance-currency]')) {

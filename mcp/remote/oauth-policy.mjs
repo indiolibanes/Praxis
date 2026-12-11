@@ -1,3 +1,4 @@
+import { financialRead, financialWrite, watchdogToolScopes } from '../watchdog-tools.mjs';
 import { applicationRead, applicationWrite, applicationMerge, opportunityManage, applicationToolScopes } from '../application-tools.mjs';
 export const origin = 'https://praxis-mcp.horologiarius.com';
 export const resource = origin + '/mcp';
@@ -10,7 +11,7 @@ export const claudeRedirect = 'https://claude.ai/api/mcp/auth_callback';
 export const localClientRedirect = 'http://127.0.0.1:8765/callback';
 export const read = 'praxis:opportunities:read';
 export const write = 'praxis:opportunities:write';
-export const scopes = [read, write, applicationRead, applicationWrite, applicationMerge, opportunityManage];
+export const scopes = [read, write, applicationRead, applicationWrite, applicationMerge, opportunityManage, financialRead, financialWrite];
 export const connectionScopes = [read, write, applicationRead, applicationWrite].join(' ');
 const registeredRedirects = [chatgptRedirect, claudeRedirect, localClientRedirect];
 const metadataRedirects = new Map([
@@ -24,6 +25,7 @@ export const toolScopes = new Map([
   ['praxis_get_feed_status', read],
   ['praxis_upsert_opportunities', write],
   ...applicationToolScopes,
+  ...watchdogToolScopes,
 ]);
 export const epoch = env => env.PRAXIS_OAUTH_GRANT_EPOCH || 'praxis-registration-v1';
 export const oauthJSON = (error, status = 400) => Response.json({ error }, {
