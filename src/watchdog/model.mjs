@@ -90,9 +90,19 @@ function references(value) {
     return { label:string(item.label,160,true), url };
   });
 }
+function logoImage(value) {
+  if (value == null || value === '') return null;
+  if (typeof value !== 'string' || value.length > 16_500) throw new TypeError('invalid_logo');
+  const match = /^data:image\/(png|jpeg);base64,([A-Za-z0-9+/]+={0,2})$/.exec(value);
+  if (!match) throw new TypeError('invalid_logo');
+  const bytes = atob(match[2]);
+  if (bytes.length > 12_288 || btoa(bytes) !== match[2] || (match[1] === 'png'
+      ? !bytes.startsWith('\x89PNG\r\n\x1a\n') : !bytes.startsWith('\xff\xd8\xff'))) throw new TypeError('invalid_logo');
+  return value;
+}
 export function subscription(input) {
   fields(input, [
-    'name','logo','category','plan','provider','email','amount','intervalUnit','intervalCount','anchorDay',
+    'name','logo','logoImage','category','plan','provider','email','amount','intervalUnit','intervalCount','anchorDay',
     'startedOn','nextRenewalOn','trialEndOn','autoRenew','paymentLast4','managementUrl','cancellationUrl',
     'source','confidence','notes','documents','status','accessEndsOn','intent','offsets',
   ]);
@@ -106,7 +116,7 @@ export function subscription(input) {
   const email = string(input.email,254);
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new TypeError('invalid_email');
   return {
-    name:string(input.name,120,true), logo:string(input.logo,12), category:string(input.category,80),
+    name:string(input.name,120,true), logo:string(input.logo,12), logoImage:logoImage(input.logoImage), category:string(input.category,80),
     plan:string(input.plan,100), provider:string(input.provider,120), email, amount:money(input.amount),
     intervalUnit, intervalCount:intervalUnit && integer(input.intervalCount,1,intervalUnit === 'months' ? 120 : 3650),
     anchorDay:input.anchorDay == null ? null : integer(input.anchorDay,1,31),

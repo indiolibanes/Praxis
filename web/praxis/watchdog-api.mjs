@@ -1,6 +1,7 @@
+import { financialCalendar, financialSummary } from '../../src/watchdog/finance.mjs';
 import { feedBody, feedJson } from '../../src/feed-http.mjs';
 import { recordId, watchdogPrefix, watchdogWrite } from '../../src/watchdog/contract.mjs';
-import { choice, dispute, fields, instant, integer, localDay, settings, subscription, transaction } from '../../src/watchdog/model.mjs';
+import { choice, date, daysBetween, dispute, fields, instant, integer, localDay, settings, subscription, transaction } from '../../src/watchdog/model.mjs';
 import { configureSource, mailEvidenceList, mailSources, reviewEvidence } from '../../src/watchdog/mail-store.mjs';
 import { insertAlerts } from '../../src/watchdog/sentinel.mjs';
 import { changed, eraseAccount, exportAccount, fingerprint, getRecord, listRecords, omitAccount, settingsFor, tables, unpack } from '../../src/watchdog/store.mjs';
@@ -118,6 +119,21 @@ export async function watchdogApi(request, env, identity, path, now = new Date()
   if (extra || (id && !recordId(id))) return notFound();
   try {
     if (request.method === 'GET') {
+      if (path === 'summary' || path === 'calendar') {
+        const [subscriptions,cases,ledger,settings] = await Promise.all([
+          listRecords(db,tables.subscriptions,account),listRecords(db,tables.cases,account),
+          listRecords(db,tables.ledger,account),settingsFor(db,account),
+        ]);
+        const today = localDay(now,settings.timeZone);
+        const data = {subscriptions,cases,ledger,settings};
+        if (path === 'summary') return feedJson(financialSummary(data,today));
+        const from = date(url.searchParams.get('from'));
+        const to = date(url.searchParams.get('to'));
+        if (!from || !to || daysBetween(from,to) < 0 || daysBetween(from,to) > 366) throw new TypeError('invalid_calendar_range');
+        return feedJson({today,items:financialCalendar(data,from,to,today).map(({item,...event}) => ({
+          ...event,subscriptionId:item.id,service:item.name,
+        }))});
+      }
       if (path === 'evidence') return feedJson({items:await mailEvidenceList(db,account)});
       if (path === 'mail-sources') {
         const enabled = env.PRAXIS_WATCHDOG_MAIL === 'true';

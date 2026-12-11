@@ -2,6 +2,7 @@ import { canRenew, daysBetween, localDay, nextCycle, renewalAt } from '../../src
 import { requestPraxis } from './http.js';
 import { showOptionalViews } from './session.js';
 import { evidenceDraft, inboxItems, inboxSources, matchService } from './watchdog-inbox.mjs';
+import { adjacentMonth, calendarView, financeDetails, financeMetrics } from './watchdog-finance.mjs';
 import { label, lang } from './watchdog-copy.mjs';
 import {
   caseFields, draftOptions, escape, fillDraft, formatMoney, ledgerFields, readCase, readLedger,
@@ -24,12 +25,17 @@ let view = views.includes(params.get('tab')) ? params.get('tab') : 'overview';
 let state;
 let editor;
 let sources;
+let month;
+let selectedDay;
+let currency = 'normalized';
 const dated = new Intl.DateTimeFormat(lang,{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
 const dateText = on => on ? dated.format(new Date(on.slice(0,10)+'T12:00:00Z')) : label('unknown');
 const action = (key, command, id = '', primary = false) => `<button type="button" class="praxis-button${primary ? ' watch-primary' : ''}" data-watch-action="${command}" data-id="${escape(id)}">${label(key)}</button>`;
 const empty = (text, control = '') => `<div class="watch-empty"><p>${label(text)}</p>${control}</div>`;
 const nameOf = id => state.subscriptions.find(item => item.id === id)?.name ?? label('unknown');
-const serviceMark = item => `<span class="watch-mark" aria-hidden="true">${escape(item.logo || [...item.name].slice(0,2).join('').toLocaleUpperCase(lang))}</span>`;
+const serviceMark = item => item.logoImage
+  ? `<span class="watch-mark" aria-hidden="true"><img src="${escape(item.logoImage)}" alt="" width="42" height="42"></span>`
+  : `<span class="watch-mark" aria-hidden="true">${escape(item.logo || [...item.name].slice(0,2).join('').toLocaleUpperCase(lang))}</span>`;
 
 root.innerHTML = `<div class="watchdog">
   <header class="watch-header"><div><h2>${label('title')}</h2><p>${label('subtitle')}</p></div>${action('add','add-subscription','',true)}</header>
@@ -81,9 +87,10 @@ function upcoming() {
 }
 function eventRows(events) {
   if (!events.length) return empty('noTimeline');
-  return `<ol class="watch-list watch-events">${events.map(({item,on,kind,days}) => `<li>
+  return `<ol class="watch-list watch-events">${events.map(({item,on,kind,days,amount}) => `<li>
     <time datetime="${on}">${escape(dateText(on))}</time>${serviceMark(item)}
-    <div><strong>${escape(item.name)}</strong><p>${label(kind)} · ${days === 0 ? label('today') : label('days').replace('{n}',days)}</p></div>
+    <div><strong>${escape(item.name)}</strong><p>${label(kind)} · ${days === 0 ? label('today') : label(days < 0 ? 'elapsed' : 'days').replace('{n}',Math.abs(days))}</p></div>
+    ${amount ? '<strong>'+escape(formatMoney(amount))+'</strong>' : ''}
     ${action('open','open-subscription',item.id)}
   </li>`).join('')}</ol>`;
 }
@@ -100,19 +107,16 @@ function caseView() {
 }
 
 const inboxUi = {action,dateText,empty};
+const financeUi = {action,eventRows,dateText};
 const sections = {
-  overview:() => `<div class="watch-metrics">
-    ${[['recurring',state.subscriptions.filter(canRenew).length],['upcoming',upcoming().filter(item => item.days < 31).length],
-      ['followups',state.cases.filter(item => ['requested','awaiting_response','approved'].includes(item.status)).length]]
-      .map(([key,value]) => `<article><p>${label(key)}</p><strong>${value}</strong></article>`).join('')}
-    </div><div class="watch-overview">
+  overview:() => `${financeMetrics(state.summary)}<div class="watch-overview">
       <section><h3>${label('alerts')}</h3>${alertsView()}
       ${state.evidence.some(item => item.state === 'pending') ? `<p><a href="?tab=inbox${lang !== 'pt-BR' ? '&lang='+lang : ''}" data-watch-view="inbox">${label('inbox')} · ${state.evidence.filter(item => item.state === 'pending').length}</a></p>` : ''}
       </section>
       <section><h3>${label('upcoming')}</h3>${eventRows(upcoming().slice(0,5))}</section>
-    </div>`,
+    </div>${financeDetails(state.summary,currency,financeUi)}`,
   subscriptions:subscriptionsView,
-  timeline:() => `<h3>${label('timeline')}</h3>${eventRows(upcoming())}`,
+  timeline:() => calendarView(state,month ?? state.summary.today.slice(0,7),selectedDay,financeUi),
   inbox:() => `<h3>${label('inbox')}</h3>${inboxItems(state.evidence,inboxUi)}${inboxSources(sources,inboxUi)}`,
   refunds:caseView,
   settings:() => `<h3>${label('settings')}</h3><form class="praxis-form watch-settings" data-settings>
@@ -141,9 +145,9 @@ async function loadSources() {
   if (view === 'inbox') render();
 }
 async function refresh() {
-  const [subscriptions,cases,ledger,alerts,settings,evidence] = await Promise.all(
-    ['subscriptions','cases','ledger','alerts','settings','evidence'].map(path => requestPraxis(base+path)));
-  state = {subscriptions:subscriptions.items,cases:cases.items,ledger:ledger.items,alerts:alerts.items,settings,evidence:evidence.items};
+  const [subscriptions,cases,ledger,alerts,settings,evidence,summary] = await Promise.all(
+    ['subscriptions','cases','ledger','alerts','settings','evidence','summary'].map(path => requestPraxis(base+path)));
+  state = {subscriptions:subscriptions.items,cases:cases.items,ledger:ledger.items,alerts:alerts.items,settings,evidence:evidence.items,summary};
   render();
 }
 async function load() {
@@ -186,9 +190,12 @@ function openSubscription(item) {
     <p>${label('intent')} · ${label(item.intent)}</p>
     ${item.email ? '<p>'+escape(item.email)+'</p>' : ''}
     ${item.notes ? '<p class="watch-notes">'+escape(item.notes)+'</p>' : ''}
+    ${item.amount?.fx ? '<p>'+escape(formatMoney({minor:item.amount.fx.brlMinor,currency:'BRL'}))+' · '+
+      escape(item.amount.fx.source)+' · '+escape(dateText(item.amount.fx.date))+'</p>' : ''}
     ${links.length ? '<ul>'+links.map(([url,title]) => `<li><a href="${escape(url)}" target="_blank" rel="noopener noreferrer">${escape(title)}</a></li>`).join('')+'</ul>' : ''}
     <h4>${label('ledger')}</h4>${ledger.length ? '<ul class="watch-list">'+ledger.map(row => `<li>
-      <span>${label(row.kind)} · ${escape(dateText(row.occurredAt))}</span><strong>${escape(formatMoney(row.amount))}</strong>
+      <span>${label(row.kind)} · ${escape(dateText(row.occurredAt))}</span><strong>${row.previousAmount ? '<small>'+label('updatedPrice')+' '+escape(formatMoney(row.previousAmount))+'</small> → ' : ''}
+      ${escape(formatMoney(row.amount))}</strong>
     </li>`).join('')+'</ul>' : ''}
     <div class="watch-actions">${action('addLedger','add-ledger',item.id)}${action('edit','edit-subscription',item.id)}
     ${action('delete','delete-subscription',item.id)}</div><p role="status" data-editor-status></p>
@@ -209,7 +216,7 @@ async function save(form) {
       await mutate('settings','PUT',{revision:state.settings.revision,data:readSettings(values)});
     } else {
       const { type,kind,item,id,subscriptionId } = current;
-      const data = type === 'subscription' ? readSubscription(values,item)
+      const data = type === 'subscription' ? await readSubscription(values,item)
         : type === 'case' ? readCase(values,item) : readLedger(values);
       if (item) {
         await mutate(kind+'/'+id,'PUT',{revision:item.revision,data});
@@ -235,6 +242,16 @@ async function command(name,id,control) {
   if (name === 'close-dialog') { dialog.close(); return; }
   if (!state) return;
   const item = state.subscriptions.find(record => record.id === id);
+  if (['calendar-day','previous-month','next-month'].includes(name)) {
+    if (name === 'calendar-day') selectedDay = selectedDay === id ? null : id;
+    else {
+      month = adjacentMonth(month ?? state.summary.today.slice(0,7),name === 'next-month' ? 1 : -1);
+      selectedDay = null;
+    }
+    render();
+    panel.querySelector(`[data-watch-action="${name}"][data-id="${id}"]`)?.focus();
+    return;
+  }
   if (name === 'open-subscription') return openSubscription(item);
   if (name === 'add-subscription') return showEditor('subscription');
   if (name === 'edit-subscription') return showEditor('subscription',item);
@@ -301,6 +318,11 @@ root.addEventListener('click', event => {
   }
 });
 root.addEventListener('change', event => {
+  if (event.target.matches('[data-finance-currency]')) {
+    currency = event.target.value;
+    render();
+    panel.querySelector('[data-finance-currency]')?.focus();
+  }
   if (event.target.name === 'templateLanguage') draftOptions(event.target.form.elements.template,event.target.value);
 });
 root.addEventListener('submit', event => {

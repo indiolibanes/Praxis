@@ -46,3 +46,11 @@ The new self-service IMAP limit can be set to 5–20 through `PRAXIS_WEBMAIL_MAX
 | GET, PUT | `/mail-sources` | Read mailbox state and opt in, revoke or restart retrospective import. |
 | GET | `/evidence` | Read recent structured notices and their review state. |
 | PATCH | `/evidence/:id` | Mark an evidence item reviewed or dismissed. |
+
+## Financial Observatory
+
+The overview separates the monthly equivalent of confirmed recurring rules, the 12-month renewal forecast, actual charges, pending refunds, confirmed refunds and confirmed avoided charges. The 7, 30, 60 and 90-day views include today's dates. The annual view covers 365 local calendar dates. Forecasts use the saved amounts and cadence. They do not post any transactions. Possible duplicates share a normalized service and plan, cadence and currency and are only presented for inspection.
+
+Original currencies are aggregated separately. A partial BRL total is identified as partial when any priced entry lacks a conversion. Users can record a BRL conversion for planned amounts, ledger entries and cases with the conversion source and date. The system does not request exchange rates from a provider. Document references stay in the account, and custom service logos use a bounded PNG or JPEG handled by the same private API. The calendar shows actual charges and confirmed refunds alongside projected events using their distinct labels.
+
+`GET /summary` exposes the persisted data's financial aggregates. `GET /calendar?from=YYYY-MM-DD&to=YYYY-MM-DD` exposes an inclusive calendar range of up to 367 days in the account time zone.
