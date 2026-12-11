@@ -1,4 +1,4 @@
-CREATE TABLE praxis_mailboxes (
+CREATE TABLE praxis_webmail_mailboxes (
   account_id TEXT NOT NULL REFERENCES praxis_accounts(id),
   id TEXT NOT NULL,
   email TEXT NOT NULL COLLATE NOCASE,
@@ -10,7 +10,7 @@ CREATE TABLE praxis_mailboxes (
   UNIQUE(account_id, email)
 );
 
-CREATE TABLE praxis_mail_sends (
+CREATE TABLE praxis_webmail_sends (
   account_id TEXT NOT NULL REFERENCES praxis_accounts(id),
   mailbox_id TEXT NOT NULL,
   request_id TEXT NOT NULL,
