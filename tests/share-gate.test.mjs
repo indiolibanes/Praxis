@@ -44,6 +44,21 @@ function standalone({ db, path = '/api/praxis/v1/applications', method = 'GET', 
 }
 const standaloneOptions = { ...praxis, standalone: true };
 
+test('webmail writes require an active standalone account, same origin and feature flag', async () => {
+  const db = d1();
+  const path = '/api/praxis-mail/v2/accounts/12345678-1234-4234-8234-123456789abc/send';
+  const bindings = { PRAXIS_WEBMAIL_ENABLED:'true' };
+  const run = options => guardShare(standalone({ db, path, method:'POST', bindings, ...options }), verified, standaloneOptions);
+  assert.equal((await run()).status,200);
+  await inviteAccount(db,'acct_owner',{email:'member@example.test'});
+  assert.equal((await run({email:'member@example.test'})).status,200);
+  assert.equal((await run({email:'stranger@example.test'})).status,403);
+  assert.equal((await run({browserOrigin:prod})).status,403);
+  assert.equal((await run({host:'https://praxis.pages.dev'})).status,403);
+  assert.equal((await run({bindings:{PRAXIS_WEBMAIL_ENABLED:'false'}})).status,405);
+  assert.equal((await run({path:path.replace('/v2/','/v1/')})).status,405);
+});
+
 test('manual ingestion requires the standalone host, owner, dedicated audience and same origin', async () => {
   const db = d1();
   const path = '/api/praxis-opportunities/v1/sync';

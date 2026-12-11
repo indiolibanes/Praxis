@@ -1,0 +1,103 @@
+# Praxis Mail
+
+The standalone **Correio** view lists approved IMAP or JMAP connections,
+folders and messages. It is read-only. Opening a message does not mark it as
+read, load remote images, or render provider HTML. Images and downloadable
+attachments remain in the original provider. Messages are read on demand and
+are not copied into D1, R2, browser storage, or the application records.
+
+A Praxis account can have **five connected addresses total**, across both
+protocols. An operator configures which addresses and credentials are allowed.
+The browser cannot add addresses, supply credentials or select a provider host.
+Connections are assigned to the Praxis account ID from the authenticated
+session. The operator can obtain that ID from the account's existing `/api/praxis/v1/me`
+endpoint. The contact email in **Meu perfil** is independent of mail access.
+
+## Run and deploy
+
+The gateway runs on Node.js 22 or newer. Start it with `npm run mail:start`
+after `npm ci --omit=dev`. It listens on the runtime's $PORT (8080 by default).
+Use a service with an HTTPS ingress and outbound TCP 993 for IMAP. The
+operator must approve the provider hosts and restrict network access at the
+service level when available. Set these gateway variables:
+
+- `PRAXIS_MAIL_GATEWAY_TOKEN`: a high-entropy shared secret of at least 32 characters.
+- `PRAXIS_MAIL_ACCOUNTS`: a JSON object keyed by Praxis account ID.
+- Each `secretBinding`: a secret environment variable with the provider's
+  JMAP bearer token or IMAP app password. Set `oauth:true` for an already-issued
+  IMAP OAuth access token. This phase does not enroll OAuth clients or refresh
+  provider credentials.
+
+Synthetic configuration:
+
+```json
+{
+  "acct_owner": [
+    {"id":"work","address":"work@example.test","protocol":"imap","host":"imap.example.test","secretBinding":"MAIL_WORK"},
+    {"id":"hello","address":"hello@example.test","protocol":"jmap","sessionUrl":"https://mail.example.test/.well-known/jmap","secretBinding":"MAIL_HELLO"}
+  ]
+}
+```
+
+IMAP uses certificate-verified implicit TLS on port 993 and opens folders
+read-only. If the provider uses a different login identifier, set `login`
+for that connection. JMAP requires a Mail-capable primary account. By default
+the Session and API URLs must use the same HTTPS origin. When the provider
+serves them on different hosts, set `apiOrigin` to the approved API origin.
+Use a dedicated read-only provider credential when possible.
+
+Bind the Worker as `PRAXIS_MAIL_GATEWAY` or set `PRAXIS_MAIL_GATEWAY_URL`
+to the Node gateway HTTPS endpoint ending in `/v1/mail`. Mirror
+`PRAXIS_MAIL_GATEWAY_TOKEN` as a Pages secret and set
+`PRAXIS_MAIL_ENABLED=true` on the standalone Pages deployment. Deploy and
+verify one operator-approved connection with an authorized Praxis account.
+Repeat with a second account to check isolation. No Mail-specific database
+migration is needed. Disable the Pages flag to take Mail offline.
+
+## Standalone webmail
+
+The standalone page lives at `/webmail`. The previous `/?view=mail` entry
+redirects to it. The self-service API lives under `/api/praxis-mail/v2`.
+Legacy operator-configured IMAP/JMAP reads remain available through v1.
+
+Webmail supports Gmail with an app password and approved custom IMAP/SMTP
+pairs, including Purelymail and Fastmail. Connect a mailbox with the
+provider's app password and verify both transports before saving. iCloud
+Mail and Outlook are present in the catalog with onboarding disabled.
+Administrators can allow another pair, such as the user's Atomic provider
+settings, with `PRAXIS_MAIL_CUSTOM_PAIRS` on the gateway, as a comma-separated
+list of `imap.provider.tld:smtp.provider.tld` pairs. The gateway checks all
+DNS answers, pins a public address for the socket and verifies TLS for the
+provider hostname. The provider may require a separate SMTP app password.
+
+Apply `migrations/0010_webmail.sql` to the same isolated Praxis D1 used by
+the standalone site. Configure `PRAXIS_WEBMAIL_KEY` as a separate 32-byte
+hexadecimal secret in Pages. The key is required to recover stored mailbox
+credentials. Keep it in the deployment secret manager. Configure the private
+Worker service binding or the Node gateway URL, and set the same
+`PRAXIS_MAIL_GATEWAY_TOKEN` secret on Pages and the gateway.
+Set `PRAXIS_WEBMAIL_ENABLED=true` after confirming that
+the gateway is reachable. A setup that uses v2 alone may leave the legacy
+`PRAXIS_MAIL_ACCOUNTS` and `PRAXIS_MAIL_ENABLED` unset.
+
+The gateway can run as Node.js or as a Cloudflare Worker using
+`web/mail/wrangler.toml`. The Worker uses implicit TLS (IMAP 993 and SMTP
+465). The Node.js gateway also supports mandatory STARTTLS (143 and 587).
+The Worker configuration leaves its default public and preview URLs disabled.
+Connect the Pages backend directly through a Workers service binding. For a
+Node host, use an HTTPS endpoint and verify outbound access to the provider's ports before enabling
+the feature.
+
+Mailbox credentials are encrypted in D1 and scoped to the signed-in Praxis
+owner or member. Messages remain with their provider. Attachments are downloaded
+as opaque files from messages up to 8 MiB. Sending requires the human to
+review and confirm a single recipient and payload. The app reserves the
+request ID before contacting SMTP and does not retry when delivery is
+uncertain. A message accepted by SMTP can have a separate failure to save
+its Sent copy. Disconnecting removes the saved connection and credentials,
+and leaves the provider mailbox intact.
+
+Test first with a dedicated mailbox. Verify successful authentication, a
+message addressed to that mailbox, the copy in Sent where applicable, and
+isolation from a second Praxis account. To take v2 offline, disable
+`PRAXIS_WEBMAIL_ENABLED`.
