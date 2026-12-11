@@ -1,5 +1,8 @@
 import { getVaultSession } from './session.js';
 import { messages, requestPraxis } from './http.js';
+import { attachmentName, maxMailFileBytes, maxMailFiles, maxMailFilesBytes, rasterImageType } from '../../src/mail-attachments.mjs';
+import { escapeMailHtml, mailNodes, mailPlainText, maxMailHtml, serializeMail } from '../../src/mail-html.mjs';
+import { renderMailContent } from './mail-content.mjs';
 import { mailConnection, providerNames } from '../../src/mail-providers.mjs';
 
 const root = document.querySelector('[data-praxis-results]');
@@ -111,9 +114,37 @@ const providers = [
   { id:'outlook', name:'Outlook', hint:s.outlookHint, unavailable:true },
   { id:'custom', name:s.custom, hint:s.manualHint },
 ];
+const richCopy = {
+  'pt-BR': {
+    format:'Formato da mensagem', plain:'Texto simples', html:'HTML', bold:'Negrito', italic:'Itálico', underline:'Sublinhado',
+    addFiles:'Anexar arquivos', addImage:'Inserir imagem', remove:'Remover', placeholder:'Seu texto',
+    fileLimits:'Até 8 arquivos, 2 MiB por arquivo e 3 MiB no total.', invalidFile:'Confira o tipo e o tamanho dos arquivos.',
+    htmlHint:'Use a barra de formatação ou edite o HTML. A revisão mostra o conteúdo que será enviado.',
+    showImages:'Carregar imagens externas', externalHint:'Carregar imagens externas pode avisar ao remetente que você abriu o e-mail.',
+    showText:'Texto simples', showHtml:'Ver formatado', unavailable:'O envio com formatação e anexos está temporariamente indisponível.',
+  },
+  en: {
+    format:'Message format', plain:'Plain text', html:'HTML', bold:'Bold', italic:'Italic', underline:'Underline',
+    addFiles:'Attach files', addImage:'Insert image', remove:'Remove', placeholder:'Your text',
+    fileLimits:'Up to 8 files, 2 MiB each and 3 MiB total.', invalidFile:'Check the file type and size.',
+    htmlHint:'Use the formatting toolbar or edit the HTML. Review shows what will be sent.',
+    showImages:'Load external images', externalHint:'Loading external images can tell the sender you opened this email.',
+    showText:'Plain text', showHtml:'Show formatted', unavailable:'Sending formatted messages and attachments is temporarily unavailable.',
+  },
+  it: {
+    format:'Formato del messaggio', plain:'Testo semplice', html:'HTML', bold:'Grassetto', italic:'Corsivo', underline:'Sottolineato',
+    addFiles:'Allega file', addImage:'Inserisci immagine', remove:'Rimuovi', placeholder:'Il tuo testo',
+    fileLimits:'Fino a 8 file, 2 MiB ciascuno e 3 MiB in totale.', invalidFile:'Controlla il tipo e la dimensione dei file.',
+    htmlHint:'Usa la barra di formattazione o modifica l’HTML. L’anteprima mostra cosa verrà inviato.',
+    showImages:'Carica immagini esterne', externalHint:'Caricare immagini esterne può avvisare il mittente che hai aperto il messaggio.',
+    showText:'Testo semplice', showHtml:'Mostra formattato', unavailable:'L’invio di messaggi formattati e allegati è temporaneamente non disponibile.',
+  },
+};
+const rich = richCopy[lang] ?? richCopy['pt-BR'];
+
 const errors = {
   mail_server_invalid:s.privateServer, mail_server_unavailable:s.serverUnavailable,
-  mail_credentials:s.credentials, mail_unavailable:s.unavailable, mail_invalid:s.invalid,
+  mail_credentials:s.credentials, mail_unavailable:s.unavailable, mail_invalid:s.invalid, mail_rich_unavailable:rich.unavailable,
   mail_limit:s.limit, mail_duplicate:s.duplicate, mail_folder_changed:s.folderChanged,
   mail_send_rejected:s.sendRejected, mail_send_conflict:s.sendUncertain, mail_send_uncertain:s.sendUncertain,
 };
@@ -331,7 +362,38 @@ function renderReader() {
   const reply = (current.replyTo?.[0] || current.from[0])?.address;
   if (reply) action(options, s.reply, () => compose({ to:reply, subject:/^re:/i.test(current.subject) ? current.subject : 'Re: ' + current.subject, inReplyTo:current.messageId }));
   action(options, current.unread ? s.read : s.unread, event => toggleRead(current, event.currentTarget));
-  add(reader, 'div', current.oversized ? s.oversized : current.text, 'mail-body-text');
+  const readingBody = add(reader, 'div', null, 'mail-body-text');
+  if (current.html && !current.oversized) {
+    const byCid = new Map();
+    const query = { folder:state.folder, validity:state.validity };
+    for (const file of current.attachments) {
+      if (!file.cid || !file.imageType) continue;
+      byCid.set(file.cid, byCid.has(file.cid) ? null :
+        base + accountUrl('/messages/' + current.uid + '/images/' + file.index, query));
+    }
+    const imageControls = add(reader, 'div', null, 'mail-image-controls');
+    reader.insertBefore(imageControls, readingBody);
+    const format = action(imageControls, rich.showText, () => { formatted = !formatted; refreshContent(); });
+    const externalControls = add(imageControls, 'div', null, 'mail-external-images');
+    add(externalControls, 'p', rich.externalHint);
+    action(externalControls, rich.showImages, () => { external = true; refreshContent(); });
+    let formatted = true;
+    let external = false;
+    function refreshContent() {
+      readingBody.classList.toggle('mail-rich-content', formatted);
+      format.textContent = formatted ? rich.showText : rich.showHtml;
+      externalControls.hidden = true;
+      if (formatted) {
+        const display = renderMailContent(readingBody, current.html, { inline:id => byCid.get(id), external });
+        externalControls.hidden = !display.blocked;
+        if (display.rendered) return;
+      }
+      readingBody.textContent = current.text;
+    }
+    refreshContent();
+  } else {
+    readingBody.textContent = current.oversized ? s.oversized : current.text;
+  }
   if (current.truncated) add(reader, 'p', s.partial, 'mail-placeholder');
   if (current.attachments.length) {
     add(reader, 'h4', s.attachments);
@@ -585,6 +647,20 @@ function confirmRemove(account) {
   }, 'mail-button mail-primary');
 }
 
+const fileData = file => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(String(reader.result).slice(String(reader.result).indexOf(',') + 1));
+  reader.onerror = reader.onabort = reject;
+  reader.readAsDataURL(file);
+});
+const fileSizeLabel = size => new Intl.NumberFormat(lang, {maximumFractionDigits:1}).format(size / 1024) + ' KiB';
+
+function insertMarkup(field, before, after = '') {
+  const start = field.selectionStart, end = field.selectionEnd;
+  field.setRangeText(before + (after ? field.value.slice(start,end) || rich.placeholder : '') + after,start,end,'end');
+  field.focus();
+}
+
 function compose(initial = {}, sender = state.active) {
   if (!sender) return;
   const content = modal(s.compose);
@@ -592,12 +668,95 @@ function compose(initial = {}, sender = state.active) {
   const form = add(content, 'form', null, 'mail-form');
   const to = field(form, s.recipient, { type:'email', required:true, maxLength:254, value:initial.to || '' });
   const subject = field(form, s.subject, { maxLength:200, value:(initial.subject || '').slice(0,200) });
-  const body = field(form, s.body, { rows:8, required:true, maxLength:24000, value:initial.text || '' }, 'textarea');
-  submitButton(form, s.review);
-  (initial.to ? body : to).focus();
+  const selector = optionList(form, rich.format, [['plain', rich.plain], ['html', rich.html]]);
+  selector.value = initial.html !== undefined ? 'html' : 'plain';
+  const toolbar = add(form, 'div', null, 'mail-actions mail-format-tools');
+  const textarea = field(form, s.body, { rows:9, value:initial.html ?? initial.text ?? '' }, 'textarea');
+  let htmlMode = selector.value === 'html';
+  function updateMode(next, convert = true) {
+    if (next !== htmlMode && convert) {
+      textarea.value = next ? escapeMailHtml(textarea.value).replace(/\n/g, '<br>\n')
+        : mailPlainText(mailNodes(textarea.value)).slice(0,24000);
+    }
+    htmlMode = next;
+    selector.value = next ? 'html' : 'plain';
+    toolbar.hidden = !next;
+    textarea.maxLength = next ? maxMailHtml : 24000;
+  }
+  selector.addEventListener('change', () => updateMode(selector.value === 'html'));
+  for (const [tag, label] of [['strong',rich.bold], ['em',rich.italic], ['u',rich.underline]]) {
+    action(toolbar, label, () => insertMarkup(textarea, '<' + tag + '>', '</' + tag + '>'));
+  }
+  add(toolbar, 'small', rich.htmlHint);
+  updateMode(htmlMode, false);
+
+  const files = [...(initial.files ?? [])];
+  const uploads = add(form, 'div', null, 'mail-upload');
+  const attachments = field(uploads, rich.addFiles, { type:'file', multiple:true });
+  const images = field(uploads, rich.addImage, { type:'file', accept:'image/png,image/jpeg,image/gif,image/webp' });
+  add(uploads, 'small', rich.fileLimits);
+  const fileList = add(uploads, 'ul', null, 'mail-file-list');
+  const status = inlineStatus(form);
+  const review = submitButton(form, s.review);
+  function renderFiles() {
+    fileList.replaceChildren();
+    for (const [index, file] of files.entries()) {
+      const item = add(fileList, 'li');
+      add(item, 'span', file.name + ' · ' + fileSizeLabel(file.size));
+      action(item, rich.remove, () => { files.splice(index,1); renderFiles(); }).setAttribute('aria-label', rich.remove + ' ' + file.name);
+    }
+  }
+  renderFiles();
+  async function upload(input, inline) {
+    const selected = Array.from(input.files ?? []);
+    input.value = '';
+    if (!selected.length || review.disabled) return;
+    review.disabled = attachments.disabled = images.disabled = true;
+    status.textContent = '';
+    try {
+      const size = [...files, ...selected].reduce((sum, file) => sum + file.size,0);
+      if (size > maxMailFilesBytes || files.length + selected.length > maxMailFiles ||
+          selected.some(file => !file.size || file.size > maxMailFileBytes)) throw new Error();
+      const next = [];
+      for (const file of selected) {
+        const name = attachmentName(file.name);
+        const imageType = inline ? rasterImageType(new Uint8Array(await file.slice(0,12).arrayBuffer())) : null;
+        if (inline && !imageType) throw new Error();
+        const cid = inline ? crypto.randomUUID() + '@praxis.invalid' : undefined;
+        next.push({ name, data:await fileData(file), size:file.size, imageType, cid });
+      }
+      if (!form.isConnected) return;
+      if (inline) {
+        updateMode(true);
+        const file = next[0];
+        insertMarkup(textarea, '<img src="cid:' + file.cid + '" alt="' + escapeMailHtml(file.name) + '">');
+      }
+      files.push(...next);
+      renderFiles();
+    } catch {
+      status.textContent = rich.invalidFile;
+    } finally {
+      review.disabled = attachments.disabled = images.disabled = false;
+    }
+  }
+  attachments.addEventListener('change', () => upload(attachments,false));
+  images.addEventListener('change', () => upload(images,true));
+  (initial.to ? textarea : to).focus();
   form.addEventListener('submit', event => {
     event.preventDefault();
-    reviewMessage(sender, { to:to.value, subject:subject.value, text:body.value, inReplyTo:initial.inReplyTo });
+    if (review.disabled) return;
+    if (htmlMode && textarea.value.length > maxMailHtml) {
+      status.textContent = s.invalid;
+      return;
+    }
+    const nodes = htmlMode ? mailNodes(textarea.value, { outgoingCids:new Set(files.map(file => file.cid).filter(Boolean)) }) : [];
+    const html = htmlMode ? serializeMail(nodes) : undefined;
+    const text = htmlMode ? mailPlainText(nodes).slice(0,24000) : textarea.value;
+    if ((!text.trim() && !files.length) || (html?.length ?? 0) > maxMailHtml || text.length > 24000) {
+      status.textContent = s.invalid;
+      return;
+    }
+    reviewMessage(sender, { to:to.value, subject:subject.value, text, html, files, inReplyTo:initial.inReplyTo });
   });
 }
 
@@ -606,7 +765,21 @@ function reviewMessage(sender, draft) {
   add(content, 'p', s.from + ' · ' + sender.email);
   add(content, 'p', s.to + ' · ' + draft.to);
   add(content, 'strong', draft.subject || s.noSubject);
-  add(content, 'p', draft.text, 'mail-body-text mail-review-text');
+  const preview = add(content, 'div', draft.text, 'mail-body-text mail-review-text');
+  const { files, ...payload } = draft;
+  if (draft.html) {
+    preview.classList.add('mail-rich-content');
+    renderMailContent(preview, draft.html, { inline:id => {
+      const file = files.find(file => file.cid === id);
+      return file ? 'data:' + file.imageType + ';base64,' + file.data : null;
+    }});
+  }
+  if (files.length) {
+    add(content, 'h4', s.attachments);
+    const list = add(content, 'ul', null, 'mail-file-list');
+    for (const file of files) add(list,'li',file.name + ' · ' + fileSizeLabel(file.size));
+    payload.attachments = files.map(({name,data,cid}) => ({name,data,cid}));
+  }
   const options = add(content, 'div', null, 'mail-actions');
   const edit = action(options, s.edit, () => compose(draft, sender));
   const status = inlineStatus(content);
@@ -615,11 +788,11 @@ function reviewMessage(sender, draft) {
     send.disabled = edit.disabled = true;
     status.textContent = s.loading;
     try {
-      const result = await api('accounts/' + sender.id + '/send', 'POST', { ...draft, requestId, confirmed:true });
+      const result = await api('accounts/' + sender.id + '/send', 'POST', { ...payload, requestId, confirmed:true });
       if (send.isConnected) dialog.close();
       notice(result.sentCopy ? s.sentStatus : s.noCopy);
     } catch (error) {
-      if (['mail_invalid','mail_send_rejected'].includes(error.code)) {
+      if (['mail_invalid','mail_send_rejected','mail_rich_unavailable','rate_limited'].includes(error.code)) {
         edit.disabled = false;
         status.textContent = explain(error);
       } else {

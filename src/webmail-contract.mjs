@@ -1,4 +1,6 @@
 import { scanQuery } from './watchdog/mail-contract.mjs';
+import { attachmentName, base64FileSize, maxMailFiles, maxMailFileBytes, maxMailFilesBytes } from './mail-attachments.mjs';
+import { contentId, mailNodes, mailPlainText, maxMailHtml, serializeMail } from './mail-html.mjs';
 import { mailSettings } from './mail-providers.mjs';
 
 export const maxMailboxes = 5;
@@ -7,7 +9,7 @@ export function configuredMailboxLimit(value) {
 }
 export const maxMessageBytes = 8 * 1024 * 1024;
 export const maxMailRequestBytes = 160 * 1024;
-export const webmailActions = new Set(['verify', 'list-folders', 'list-messages', 'get-message', 'attachment', 'flags', 'send', 'watchdog-scan']);
+export const webmailActions = new Set(['verify', 'list-folders', 'list-messages', 'get-message', 'attachment', 'inline-image', 'flags', 'send', 'send-rich', 'watchdog-scan']);
 const email = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i;
 const control = /[\u0000-\u001f\u007f]/u;
 const messageId = /^<[^<>\s\u0000-\u001f\u007f]+>$/u;
@@ -50,14 +52,53 @@ export function mailboxInput(input) {
   return { email:input.email, label:input.label.trim() || input.email, provider:input.provider, settings };
 }
 
-export function sendInput(input) {
+function sendFiles(input = []) {
+  if (!Array.isArray(input) || input.length > maxMailFiles) throw invalid();
+  const cids = new Set();
+  let total = 0;
+  const files = input.map(file => {
+    if (!file || typeof file.name !== 'string' || file.name.length > 180 ||
+        typeof file.data !== 'string' || file.data.length > Math.ceil(maxMailFileBytes / 3) * 4) throw invalid();
+    const bytes = base64FileSize(file.data);
+    if (!bytes || bytes > maxMailFileBytes || (total += bytes) > maxMailFilesBytes) throw invalid();
+    const cid = file.cid == null ? undefined : contentId(file.cid);
+    if (file.cid != null && (!cid || cids.has(cid))) throw invalid();
+    if (cid) cids.add(cid);
+    return { name:attachmentName(file.name), data:file.data, ...(cid ? {cid} : {}) };
+  });
+  return { files, cids };
+}
+
+export function sendInput(input, rich = false) {
   if (!input || input.confirmed !== true || !validMailboxId(input.requestId) || !validEmail(input.to)
       || typeof input.subject !== 'string' || input.subject.length > 200 || control.test(input.subject)
-      || typeof input.text !== 'string' || !input.text.trim() || input.text.length > 24000 || input.text.includes('\0')
+      || typeof input.text !== 'string' || input.text.length > 24000 || input.text.includes('\0')
+      || (!rich && (!input.text.trim() || input.html !== undefined || input.attachments !== undefined))
       || (input.inReplyTo != null && (typeof input.inReplyTo !== 'string' ||
         input.inReplyTo.length > 512 || !messageId.test(input.inReplyTo)))) throw invalid();
-  return { to:input.to, subject:input.subject.trim(), text:input.text, inReplyTo:input.inReplyTo ?? undefined,
+  const result = { to:input.to, subject:input.subject.trim(), text:input.text, inReplyTo:input.inReplyTo ?? undefined,
     requestId:input.requestId, confirmed:true };
+  if (!rich) return result;
+
+  const { files, cids } = sendFiles(input.attachments);
+  const html = input.html;
+  if (html !== undefined && (typeof html !== 'string' || html.length > maxMailHtml)) throw invalid();
+  const nodes = html === undefined ? [] : mailNodes(html, { outgoingCids:cids });
+  const clean = serializeMail(nodes);
+  // The second validation in the gateway must accept the normalized document.
+  if (clean.length > maxMailHtml) throw invalid();
+  const used = new Set();
+  function images(entries) {
+    for (const node of entries) {
+      if (node.tag === 'img') used.add(node.attrs.src.slice(4));
+      if (node.children) images(node.children);
+    }
+  }
+  images(nodes);
+  if (html !== undefined) result.text = mailPlainText(nodes).slice(0,24000).replace(/\0/g, '');
+  if (!result.text.trim() && !files.length) throw invalid();
+  return { ...result, ...(clean ? { html:clean } : {}), attachments:files.map(({cid,...file}) =>
+    cid && used.has(cid) ? {...file,cid} : file) };
 }
 
 function uid(value) {
@@ -68,7 +109,7 @@ function uid(value) {
 export function folderQuery(action, query) {
   if (action === 'watchdog-scan') return { ...scanQuery(query),folder:'INBOX' };
   if (action === 'verify' || action === 'list-folders') return {};
-  if (action === 'send') return sendInput(query);
+  if (action === 'send' || action === 'send-rich') return sendInput(query, action === 'send-rich');
   const { folder, validity, before } = query;
   if (typeof folder !== 'string' || !folder || folder.length > 512 || control.test(folder)) throw invalid();
   if (validity != null && (typeof validity !== 'string' || !/^[1-9]\d{0,19}$/.test(validity))) throw invalid();
@@ -76,7 +117,7 @@ export function folderQuery(action, query) {
   if (!validity) throw invalid();
   if (action === 'list-messages') return { folder, validity, before:uid(before) };
   const result = { folder, validity, uid:uid(query.uid) };
-  if (action === 'attachment') {
+  if (action === 'attachment' || action === 'inline-image') {
     if (!/^\d{1,2}$/.test(query.index ?? '') || Number(query.index) >= 32) throw invalid();
     result.index = Number(query.index);
   }

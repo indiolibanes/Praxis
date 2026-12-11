@@ -263,3 +263,17 @@ html[data-mail-view] body {
   .mail-servers { grid-template-columns: 1.4fr 1fr; }
   .mail-check { grid-column: 1 / -1; }
 }
+
+.mail-rich-content { white-space: normal; overflow: auto; }
+.mail-rich-content pre { white-space: pre-wrap; }
+.mail-rich-content img { display: block; max-width: 100%; max-height: 32rem; object-fit: contain; margin: .65rem 0; }
+.mail-rich-content a { color: var(--nx-link); text-decoration: underline; }
+.mail-rich-content table { border-collapse: collapse; max-width: 100%; }
+.mail-rich-content td,.mail-rich-content th { padding: .4rem; border: 1px solid var(--mail-line); }
+.mail-image-controls { margin-top: .7rem; }
+.mail-external-images { margin-top: .5rem; }
+.mail-external-images p { font-size: .85rem; margin: .25rem 0 .5rem; }
+.mail-format-tools small { flex-basis: 100%; }
+.mail-upload { display: grid; gap: .55rem; min-width: 0; }
+.mail-file-list { list-style: none; display: grid; gap: .35rem; padding: 0; margin: 0; }
+.mail-file-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; overflow-wrap: anywhere; }
