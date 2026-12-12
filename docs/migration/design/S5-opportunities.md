@@ -73,3 +73,7 @@ Run the unchanged 60 Applications cases plus these named browser cases. Capture 
 14. handoff — templates, files, redactions, skipped entries, synchronous destinations, byte-exact download and no network.
 15. limits — empty request, oversized package, clipboard failure and download.
 16. card-submission — real checked save and application navigation.
+
+17. disabled-lifecycle — both entry points refuse disabled capability and send no write.
+
+18. lost-filter-options — refresh drops a saved category and the profile match sort. Preserve the native no-selection state and discovery tie break.

@@ -75,7 +75,7 @@ const sortValues = {
   match: 'Compatibilidade com meu perfil', relevance: 'Relevância', published_at: 'Publicação',
   discovered_at: 'Descoberta', company: 'Empresa', salary: 'Remuneração',
 };
-type Sort = keyof typeof sortValues;
+type Sort = keyof typeof sortValues | '';
 const relevanceValues = { high: 'Alta · 80–100', medium: 'Média · 50–79', low: 'Baixa · 0–49', unknown: 'Não informada' };
 
 function relevanceMatches(value: number | null, query: string) {
@@ -87,6 +87,7 @@ function relevanceMatches(value: number | null, query: string) {
 
 function sorted(a: Opportunity, b: Opportunity, sort: Sort, matches: Feed['matches']) {
   const byDate = b.discovered_at.localeCompare(a.discovered_at);
+  if (sort === '') return byDate;
   if (sort === 'match') return (matches.get(b.id)?.score ?? -1) - (matches.get(a.id)?.score ?? -1) || byDate;
   const left = sort === 'salary' ? a.salary_max ?? a.salary_min : a[sort];
   const right = sort === 'salary' ? b.salary_max ?? b.salary_min : b[sort];
@@ -116,13 +117,17 @@ function OpportunityList({ data, history, refresh, waiting, message, kept }: {
   const [fit, setFit] = useState(kept?.fitOnly ?? false);
   const [sort, setSort] = useState<Sort>(kept?.sort ?? (data.matches.size ? 'match' : 'relevance'));
   const panel = useRef<HTMLDetailsElement>(null);
+  const categoryControls = useRef<Partial<Record<FilterKey, HTMLSelectElement>>>({});
+  const sortControl = useRef<HTMLSelectElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   const refreshButton = useRef<HTMLButtonElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const date = useRef<HTMLInputElement>(null);
   const [generation, resetCards] = useState(0);
   useLayoutEffect(() => {
+    sortControl.current!.value = sort;
     if (kept) {
+      for (const key of filterKeys) categoryControls.current[key]!.value = kept.selects[key] ?? '';
       panel.current!.open = kept.panelOpen;
       search.current!.value = kept.query;
       date.current!.value = kept.from;
@@ -132,6 +137,7 @@ function OpportunityList({ data, history, refresh, waiting, message, kept }: {
   const { items, status, matches } = data;
   const platforms = [...new Set(items.flatMap(sourcePlatforms))].sort(alpha);
   const activePlatform = platforms.includes(platform) ? platform : '';
+  const activeSort = sort === 'match' && !matches.size ? '' : sort;
   const options = Object.fromEntries(filterKeys.map(key => [key, [...new Set(items.map(item => item[key]).filter((name): name is string => Boolean(name)))].sort(alpha)])) as Record<FilterKey, string[]>;
   const currentFilters = filterKeys.flatMap(key => {
     const value = selects[key];
@@ -145,15 +151,16 @@ function OpportunityList({ data, history, refresh, waiting, message, kept }: {
     && (!from || radarDay(item.discovered_at) >= from)
     && (!fit || matches.get(item.id)?.fit !== false)
     && relevanceMatches(item.relevance, relevance));
-  shown.sort((a, b) => sorted(a, b, sort === 'match' && !matches.size ? 'relevance' : sort, matches));
+  shown.sort((a, b) => sorted(a, b, activeSort, matches));
   const current = useRef<View>(null);
   useLayoutEffect(() => {
     current.current = { query, platform: activePlatform, selects: Object.fromEntries(currentFilters.map(f => [f.key, f.value])),
-      relevance, from, sort, fitOnly: fit, panelOpen: panel.current!.open };
+      relevance, from, sort: activeSort, fitOnly: fit, panelOpen: panel.current!.open };
   });
   function clear() {
     resetCards(n => n + 1);
     search.current!.value = date.current!.value = '';
+    for (const key of filterKeys) categoryControls.current[key]!.value = '';
     setQuery(''); setSelects({}); setFrom(''); setRelevance(''); setFit(false);
   }
 
@@ -192,7 +199,7 @@ function OpportunityList({ data, history, refresh, waiting, message, kept }: {
       <div className="praxis-filters">
         <label>Buscar<input type="search" placeholder="Empresa ou cargo" ref={search} onChange={event => setQuery(event.currentTarget.value)} /></label>
         {filterKeys.map(key => <label key={key}>{filters[key]}
-          <select value={currentFilters.find(filter => filter.key === key)?.value ?? ''} onChange={event => setSelects({ ...selects, [key]: event.currentTarget.value })}>
+          <select ref={control => { if (control) categoryControls.current[key] = control; }} onChange={event => setSelects({ ...selects, [key]: event.currentTarget.value })}>
             <option value="">Todas</option>
             {options[key].map(value => <option key={value} value={value}>{optionLabel(key, value)}</option>)}
           </select>
@@ -202,7 +209,7 @@ function OpportunityList({ data, history, refresh, waiting, message, kept }: {
           {Object.entries(relevanceValues).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select></label>
         <label>Descobertas a partir de<input type="date" ref={date} onChange={event => setFrom(event.currentTarget.value)} /></label>
-        <label>Ordenar por<select value={sort === 'match' && !matches.size ? 'relevance' : sort} onChange={event => setSort(event.currentTarget.value as Sort)}>
+        <label>Ordenar por<select ref={sortControl} onChange={event => setSort(event.currentTarget.value as Sort)}>
           {Object.entries(sortValues).filter(([value]) => value !== 'match' || matches.size).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select></label>
         <label className="praxis-check" hidden={!matches.size}><input type="checkbox" checked={fit}

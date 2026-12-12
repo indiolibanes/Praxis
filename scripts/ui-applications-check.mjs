@@ -91,7 +91,7 @@ function stateOfDocument() {
   };
 }
 
-async function record(browser, origin, name, scenario, migrated) {
+async function record(browser, origin, name, scenario, migrated, opportunityEntry) {
   const page = await browser.newPage({
     viewport: { width: 1200, height: 900 }, locale: 'pt-BR', timezoneId: 'America/Campo_Grande',
     serviceWorkers: 'block', reducedMotion: name === 'entrance-motion' ? 'no-preference' : 'reduce',
@@ -175,9 +175,8 @@ async function record(browser, origin, name, scenario, migrated) {
     const unity = assets.filter(path => path === '/assets/praxis.js');
     const apps = assets.filter(path => path === '/assets/applications.js');
     if (name === 'opportunities') {
-      const ported = assets.includes('/assets/opportunities.js');
-      assert.equal(unity.length, ported ? 0 : 2, 'The list and detail do not load the legacy entry after Stage 5');
-      assert.equal(assets.filter(path => path === '/assets/opportunities.js').length, ported ? 2 : 0);
+      assert.equal(unity.length, opportunityEntry ? 0 : 2, 'The list and detail do not load the legacy entry after Stage 5');
+      assert.equal(assets.filter(path => path === '/assets/opportunities.js').length, opportunityEntry ? 2 : 0);
       assert.equal(apps.length, 0);
     } else {
       const sessionCount = requests.filter(req => req.path === api + 'session').length;
@@ -194,12 +193,12 @@ async function record(browser, origin, name, scenario, migrated) {
   return { observed: normalized({ checkpoints, requests, dialogs, errors }), assets: [...new Set(assets)].sort() };
 }
 
-async function collect(browser, checkout, label, migrated) {
+async function collect(browser, checkout, label, migrated, opportunityEntry) {
   const result = {};
   await withPreview(checkout, async origin => {
     for (const [name, scenario] of scenarios) {
       try {
-        result[name] = await record(browser, origin, name, scenario, migrated);
+        result[name] = await record(browser, origin, name, scenario, migrated, opportunityEntry);
       } catch (error) {
         await writeFile(output + '/' + label + '-failure.txt', error.stack + '\n' + error.cause?.stack + '\n');
         throw error;
@@ -212,8 +211,8 @@ async function collect(browser, checkout, label, migrated) {
 
 const browser = await chromium.launch({ executablePath: process.env.PRAXIS_TEST_CHROMIUM || 'google-chrome' });
 try {
-  const base = values.base ? await collect(browser, values.base, 'base', Boolean(values['base-migrated'])) : null;
-  const head = await collect(browser, values.head, 'head', Boolean(values.migrated));
+  const base = values.base ? await collect(browser, values.base, 'base', Boolean(values['base-migrated']), false) : null;
+  const head = await collect(browser, values.head, 'head', Boolean(values.migrated), true);
   if (base) {
     const differences = Object.keys(base).filter(name => {
       try { assert.deepEqual(head[name].observed, base[name].observed); return false; }

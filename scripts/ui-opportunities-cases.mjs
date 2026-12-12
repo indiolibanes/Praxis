@@ -51,6 +51,31 @@ export const cases = {
     await click(p, 'Limpar filtros');
     await see(p, '2 oportunidades encontradas.');
   },
+  async 'lost-filter-options'({ page: p, origin, snapshot }) {
+    let resumed = false;
+    let listed = false;
+    await p.route('**/me/resume', r => {
+      if (resumed) return r.abort();
+      resumed = true;
+      return change(r, data => { data.resume.target_roles = ['Eletricista']; });
+    });
+    await p.route('**/v1/opportunities', r => change(r, data => {
+      data.items.forEach((item, index) => { item.discovered_at = '2026-06-0' + (index + 1); });
+      if (!listed) data.items[0].seniority = 'Synthetic seniority';
+      listed = true;
+    }));
+    await visit(p, origin + view);
+    await p.getByText('Busca e filtros').click();
+    const sort = p.getByLabel('Ordenar por');
+    const category = p.getByLabel(/^Senioridade/);
+    assert.equal(await sort.inputValue(), 'match');
+    await category.selectOption('Synthetic seniority');
+    await snapshot();
+    await click(p, 'Recarregar vagas');
+    await see(p, 'Nenhuma vaga nova');
+    assert.equal(await sort.evaluate(node => node.selectedIndex), -1);
+    assert.equal(await category.evaluate(node => node.selectedIndex), -1);
+  },
   async handled({ page: p, origin, requests }) {
     const started = Promise.withResolvers();
     await p.route('**/me/profile', r => { started.resolve(); return r.continue(); });
@@ -72,7 +97,7 @@ export const cases = {
     await see(p, 'Luna Test');
     assert.equal(await p.locator('.praxis-match,.opportunity-actions').count(), 0);
   },
-  async sync({ page: p, origin, snapshot }) {
+  async sync({ page: p, origin, snapshot, requests }) {
     await p.route('**/status', r => change(r, s => { s.manualSync = true; }));
     let calls = 0;
     await p.route('**/sync', r => r.fulfill({ status: ++calls === 1 ? 503 : 200, json: {} }));
@@ -82,6 +107,9 @@ export const cases = {
     await snapshot();
     await click(p, 'Atualizar banco de dados');
     await see(p, 'Nenhum lote recente aguardava gravação.');
+    assert.deepEqual(requests.filter(([method]) => method !== 'GET'), [
+      ['POST', O + 'sync', null], ['POST', O + 'sync', null],
+    ]);
   },
   async denial({ page: p, origin, requests }) {
     await p.route('**/session', r => r.fulfill({ json: { roles: {} } }));
@@ -179,6 +207,17 @@ export const cases = {
     await state(p).selectOption('selected');
     await reload(p, () => save(p));
     assert.deepEqual(writes(requests).map(w => w.decision), ['restore','select']);
+  },
+  async 'disabled-lifecycle'({ page: p, origin, requests }) {
+    await p.route('**/lifecycle', r => r.fulfill({ json: { enabled: false } }));
+    await detail(p, origin);
+    await click(p, 'Preparar candidatura');
+    await see(p, 'O rascunho de candidatura está indisponível nesta sessão.');
+    await state(p).selectOption('submitted');
+    await save(p);
+    await see(p, 'O registro de candidaturas está indisponível nesta sessão.');
+    assert.equal(await p.locator('[data-praxis-submission]').count(), 0);
+    assert.equal(writes(requests).length, 0);
   },
   async draft({ page: p, origin, requests, snapshot }) {
     await p.route('**/draft-suggestion', r => r.fulfill({ json: { enabled: true } }));

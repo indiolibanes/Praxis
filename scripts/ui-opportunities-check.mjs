@@ -124,8 +124,11 @@ async function record(browser, origin, name, scenario, migrated) {
       if (name === 'handoff') {
         const field = page.getByLabel('Arquivos (opcional)');
         await field.setInputFiles({ name: 'password=SYNTHETIC_FILENAME.txt', mimeType: 'text/plain', buffer: Buffer.from('fixture') });
+        await page.getByRole('button', { name: 'Copiar e abrir o Gemini' }).click();
+        const copied = await page.evaluate(() => window.calls.find(call => call[0] === 'copy')?.[2]);
         const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Baixar .md' }).click()]);
         const text = await readFile(await download.path(), 'utf8');
+        assert.equal(copied, text);
         assert.ok(text.includes('[REDACTED]'));
         assert.ok(!text.includes('SYNTHETIC_FILENAME'));
       }
