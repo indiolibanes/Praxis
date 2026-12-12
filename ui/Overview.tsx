@@ -16,7 +16,7 @@ export interface Application {
 export const labels: Record<string, string> = {
   discovered: 'Encontrada', evaluating: 'Em avaliação', preparing: 'Em preparação', submitted: 'Enviada',
   screening: 'Triagem', interview: 'Entrevista', technical_assessment: 'Avaliação técnica', offer: 'Proposta',
-  rejected: 'Não aprovada', withdrawn: 'Retirada', hired: 'Contratação', closed_without_response: 'Encerrada', archived: 'Arquivada',
+  rejected: 'Não aprovada', withdrawn: 'Retirada', hired: 'Contratação', closed_without_response: 'Encerrada sem resposta', archived: 'Arquivada',
 };
 
 export function date(value: string) {

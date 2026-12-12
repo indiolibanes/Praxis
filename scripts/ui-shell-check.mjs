@@ -90,3 +90,41 @@ export async function verifyInstall(browser, origin) {
     } finally { await page.close(); }
   }
 }
+
+// Behaviour of the migrated views for data the preview fixtures never contain. Each case must match what the
+// pre-migration implementation did for the same server answer (audit round S3-R02).
+const record = (n, status) => ({ id: '00000000-0000-4000-8000-' + String(n).padStart(12, '0'), role: 'Role ' + n,
+  reference_number: n, status, company_name: 'Synthetic company', platform_name: null, submitted_at: null });
+
+async function openWith(browser, origin, path, answer) {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route('**/api/praxis/v1/**', route => {
+    const body = answer(new URL(route.request().url()).pathname);
+    return body === undefined ? route.continue() :
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  });
+  await page.goto(origin + path, { waitUntil: 'networkidle' });
+  return { page, errors };
+}
+
+export const statusLabels = {
+  discovered: 'Encontrada', evaluating: 'Em avaliação', preparing: 'Em preparação', submitted: 'Enviada',
+  screening: 'Triagem', interview: 'Entrevista', technical_assessment: 'Avaliação técnica', offer: 'Proposta',
+  rejected: 'Não aprovada', withdrawn: 'Retirada', hired: 'Contratação', closed_without_response: 'Encerrada sem resposta',
+  archived: 'Arquivada', unexpected_status: 'Não informada',
+};
+
+export async function verifyData(browser, origin) {
+  const statuses = Object.keys(statusLabels);
+  for (let from = 0; from < statuses.length; from += 6) {
+    const chunk = statuses.slice(from, from + 6);
+    const { page, errors } = await openWith(browser, origin, '/', path =>
+      path === '/api/praxis/v1/applications' ? { items: chunk.map((status, index) => record(index + 1, status)), next: 0 } : undefined);
+    try {
+      assert.deepEqual(await page.locator('.praxis-chip').allInnerTexts(), chunk.map(status => statusLabels[status]), 'overview status labels');
+      assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+  }
+}
