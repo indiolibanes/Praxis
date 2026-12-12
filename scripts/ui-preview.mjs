@@ -63,11 +63,15 @@ await updateOpportunity(db, OWNER_ACCOUNT, rhea.id, { state: 'discarded', discar
 // Subscriptions through the real Watchdog handler: an active monthly, an annual one, one with renewal disabled,
 // a charge and a refund case.
 const watchEnv = { PRAXIS_DB: db, PRAXIS_WATCHDOG_ENABLED: 'true' };
+// Records are listed newest first. Each one is stamped a few seconds apart so two of them can never share a
+// timestamp, which would leave their order to the tie-breaker and change between runs.
+let stamp = Date.now() - 600_000;
 async function watchdog(path, body) {
+  stamp += 10_000;
   const site = 'https://praxis.example.test';
   const response = await watchdogApi(new Request(site + '/api/praxis-watchdog/v1/' + path, { method: 'POST',
     headers: { 'Content-Type': 'application/json', Origin: site }, body: JSON.stringify(body) }),
-  watchEnv, { account: OWNER_ACCOUNT, role: 'owner' }, path, new Date());
+  watchEnv, { account: OWNER_ACCOUNT, role: 'owner' }, path, new Date(stamp));
   if (response.status !== 201 && response.status !== 200) throw new Error('Watchdog fixture ' + path + ' failed: ' + response.status);
 }
 const base = { status: 'active', autoRenew: true, intervalUnit: 'months', intervalCount: 1, email: 'fixture@example.test' };

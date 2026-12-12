@@ -164,7 +164,8 @@ async function suite(width, name, check) {
   const page = await browser.newPage({ viewport: { width, height: 900 }, locale: 'pt-BR',
     timezoneId: 'America/Campo_Grande', reducedMotion: 'reduce' });
   page.setDefaultTimeout(7000);
-  await page.clock.setFixedTime(new Date(fixedNow));
+  // The browser clock starts at the fixed instant and keeps running, and its timers can be advanced on demand.
+  await page.clock.install({ time: new Date(fixedNow) });
   const errors = [];
   try {
     const [origin] = await timeLimit(Promise.race([listening, exited]), 15_000, 'Preview did not report its address');
@@ -266,6 +267,8 @@ async function suite(width, name, check) {
     }
     await check(page, visit, shot, follow);
     // Failures that arrive after the last assertion still count.
+    // A minute of page time passes at once, so a timer, a poll or a retry that fires later is exercised too.
+    await page.clock.runFor(60_000);
     await page.waitForLoadState('networkidle');
     await page.waitForTimeout(250);
     assert.deepEqual(errors, [], name + ' ' + width + ' (after the last capture): ' + errors.join('\n'));

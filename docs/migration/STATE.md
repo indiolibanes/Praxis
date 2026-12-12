@@ -2,8 +2,8 @@
 
 Stage: 1 — `chore/ui-safety-net`
 Status: fixing
-Last good commit: 5566654a57f98b4e77712b330ec27df16f9d9b964ca1f6557845cccd3d7e27b8 (F-07; F-08 follows and is verified by the log of this round).
+Last good commit: aff078ea5be73bb2d2485129575668fa23781f3ee9dadeca257235bbe5d87756 (F-08; F-09 follows and is verified by the log of this round).
 Done: de2c87c12 Local Pages preview with signed fixtures and migrated SQLite. / 01018c1e8 Added the missing resume bucket after member profile returned 400. / 28afa8426 Playwright navigation, screenshots, CSP, console, HTTP and bundle checks. / 111ea4672 CI runs the browser suite and archives screenshots and size report.
-Next action: Audit round S1-R02, fix F-09 (errors after the last assertion), F-10 (workflow) and F-11 (report format and environment record) as listed in `docs/migration/audit/S1.md`. F-01 to F-08 are fixed.
+Next action: Audit round S1-R02, fix F-10 (workflow: checkout SHA check, trigger, retention, npm ci) and F-11 (report format and environment record) as listed in `docs/migration/audit/S1.md`, then rerun the 20 mutations and finish the report. F-01 to F-09 are fixed.
 Broken or unverified: Full visual review, live Cloudflare, connected mail, OAuth and physical phones.
 Tests: npm test passed (138 Node, 5 Python), npm run build passed, mcp/remote passed 11/11 with Chromium. Playwright passed 64 screenshots and CSP/console checks at 390 and 1200 px. Workflow YAML parsed. GitHub Actions run 48919238807 passed, including Chrome and ui-baseline upload.
