@@ -1,8 +1,41 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { SubmissionForm } from './SubmissionForm';
+import { lifecycle } from '../web/share/src/scripts/praxis-editor.js';
 import { writeKey } from './application-data';
 import { opportunityDetailPath, states } from './opportunity-data';
 import type { Opportunity } from './opportunity-data';
 import type { Ref } from 'react';
+
+const draftUnavailable = 'O rascunho de candidatura está indisponível nesta sessão.';
+const submissionUnavailable = 'O registro de candidaturas está indisponível nesta sessão.';
+
+function useOpportunityForm(item: Opportunity, feedback: (text: string) => void) {
+  const [form, setForm] = useState<'draft' | 'submitted'>();
+  const current = useRef(form);
+  async function open(draft: boolean, explanation?: string) {
+    try {
+      if (!(await lifecycle()).enabled) {
+        feedback(draft ? draftUnavailable : submissionUnavailable);
+        return;
+      }
+      if (!current.current) {
+        current.current = draft ? 'draft' : 'submitted';
+        setForm(current.current);
+      } else if (draft) {
+        feedback('Conclua ou cancele o formulário aberto para esta vaga.');
+        return;
+      }
+      if (draft || explanation) feedback(explanation ?? '');
+    } catch { feedback(draft ? 'Não foi possível abrir o rascunho.' : 'Não foi possível abrir o formulário.'); }
+  }
+  const prepare = !(item.application_id || ['discarded','submitted','closed','archived'].includes(item.manual_state)
+    || item.availability === 'closed') && <button type="button" className="praxis-button" onClick={() => void open(true)}>Preparar candidatura</button>;
+  const editor = form && <SubmissionForm draft={form === 'draft'} opportunity={item} cancel={() => {
+    current.current = undefined;
+    setForm(undefined);
+  }} />;
+  return { open, prepare, editor };
+}
 
 type Decision = { decision: 'discard' | 'restore' | 'select'; personal_notes?: string; reason?: string };
 
@@ -50,6 +83,7 @@ export function OpportunityCardActions({ item }: { item: Opportunity }) {
   const discard = useRef<HTMLButtonElement>(null);
   const reason = useRef<HTMLTextAreaElement>(null);
   const decide = useDecision(item, setFeedback);
+  const { open, prepare, editor } = useOpportunityForm(item, setFeedback);
   useLayoutEffect(() => { if (openReason) reason.current!.focus(); }, [openReason]);
 
   async function save() {
@@ -67,10 +101,11 @@ export function OpportunityCardActions({ item }: { item: Opportunity }) {
 
   return <>
     <div className="opportunity-actions">
-      <button type="button" className="opportunity-action opportunity-action--primary" disabled={busy || item.manual_state === 'submitted'}>Candidatura enviada</button>
+      <button type="button" className="opportunity-action opportunity-action--primary" disabled={busy || item.manual_state === 'submitted'} onClick={() => void open(false)}>Candidatura enviada</button>
       <button type="button" className="opportunity-action" ref={discard} aria-expanded={openReason}
         disabled={busy || Boolean(item.application_id) || ['discarded','submitted','closed','archived'].includes(item.manual_state)}
         onClick={() => { if (openReason) reason.current!.focus(); else setOpenReason(true); }}>Descartar oportunidade</button>
+      {prepare}
     </div>
     <p className="praxis-feedback" role="status">{feedback}</p>
     <div className="praxis-form" hidden={!openReason}>
@@ -84,6 +119,7 @@ export function OpportunityCardActions({ item }: { item: Opportunity }) {
         }}>Cancelar</button>
       </div>
     </div>
+    {editor}
   </>;
 }
 
@@ -95,6 +131,7 @@ export function OpportunityEditor({ item }: { item: Opportunity }) {
   const notes = useRef<HTMLTextAreaElement>(null);
   const reason = useRef<HTMLTextAreaElement>(null);
   const decide = useDecision(item, setFeedback);
+  const { open, prepare, editor } = useOpportunityForm(item, setFeedback);
   useLayoutEffect(() => {
     state.current!.value = item.manual_state;
     notes.current!.value = item.personal_notes || '';
@@ -110,7 +147,10 @@ export function OpportunityEditor({ item }: { item: Opportunity }) {
       reason.current!.focus();
       return;
     }
-    if (current === 'submitted' && !item.application_id && item.manual_state !== 'submitted') return;
+    if (current === 'submitted' && !item.application_id && item.manual_state !== 'submitted') {
+      await open(false, 'Use o formulário de envio. Para salvar notas da oportunidade, faça isso antes de registrar a candidatura.');
+      return;
+    }
     const decision = current === item.manual_state || item.application_id ? null :
       item.manual_state === 'discarded' && current === 'evaluating' ? 'restore' :
       current === 'selected' ? 'select' : current === 'discarded' ? 'discard' : null;
@@ -149,7 +189,8 @@ export function OpportunityEditor({ item }: { item: Opportunity }) {
       {item.application_id && <a href={'?view=applications&app=' + encodeURIComponent(item.application_id)}>Abrir candidatura vinculada</a>}
       <button type="button" className="praxis-button praxis-button--primary" disabled={busy} onClick={() => void save()}>Salvar</button>
       <p className="praxis-feedback" role="status">{feedback}</p>
+      {prepare}
     </div>
-    <div />
+    <div>{editor}</div>
   </>;
 }
