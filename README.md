@@ -20,7 +20,7 @@
 
 > *A creative, clever lazy person is far more dangerous than an average hard worker.*
 >
-> — the project’s motto &nbsp;·&nbsp; <sub>*Um preguiçoso criativo e com QI é muito mais perigoso do que um esforçado na média.*</sub>
+> — the project’s motto
 
 <br>
 
