@@ -30,15 +30,49 @@ const output = 'dist/ui-baseline';
 // Start from an empty directory so a stale file from an earlier run can never pass for a fresh capture.
 await rm(output, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
-// The exact captures this suite must produce at every width. Adding or dropping a view is a deliberate edit here.
-const expected = [
-  'overview', 'applications', 'applications-filtered', 'submission', 'application', 'answers', 'duplicates', 'opportunities', 'opportunities-search', 'opportunity',
-  'handled', 'history', 'knowledge', 'documents', 'handoff', 'integrations', 'accounts',
-  'praxis-tab-visao', 'praxis-tab-dados', 'praxis-tab-resumo', 'praxis-tab-experiencias', 'praxis-tab-formacao',
-  'praxis-tab-cursos', 'praxis-tab-competencias', 'praxis-tab-preferencias',
-  'radar', 'webmail', 'mail-account',
-  'watch-overview', 'watch-subscriptions', 'watch-timeline', 'watch-inbox', 'watch-refunds', 'watch-settings',
-];
+// The exact captures this suite must produce at every width, with what each one must show: its headings
+// (accessible heading names) and the key actions a person needs there. Adding or dropping a view is a deliberate edit here.
+const resumeTab = (...headings) => ({ headings: ['Currículo', ...headings], actions: [] });
+const watch = (...headings) => ({ headings: ['Controle de assinaturas', ...headings], actions: [['button', 'Nova assinatura']] });
+const screens = {
+  'overview': { headings: ['Candidaturas recentes'], actions: [['link', 'Ver todas as candidaturas'], ['link', 'Abrir com o Gemini']] },
+  'applications': { headings: ['Candidaturas'], actions: [['button', 'Registrar candidatura enviada'], ['button', 'Criar rascunho']] },
+  'applications-filtered': { headings: ['Candidaturas'], actions: [['button', 'Registrar candidatura enviada']] },
+  'submission': { headings: ['Candidaturas'], actions: [] },
+  'application': { headings: ['Revisor', 'Perguntas e respostas', 'Histórico'], actions: [
+    ['link', 'Baixar Markdown para o Obsidian'], ['link', 'Consultar histórico'], ['link', '← Candidaturas'],
+    ['button', 'Editar respostas'], ['button', 'Mesclar duplicatas']] },
+  'answers': { headings: ['Revisor', 'Perguntas e respostas'], actions: [] },
+  'duplicates': { headings: ['Revisor', 'Perguntas e respostas'], actions: [] },
+  'opportunities': { headings: ['Oportunidades'], actions: [['button', 'Recarregar vagas'], ['link', 'Mostrar oportunidades tratadas']] },
+  'opportunities-search': { headings: ['Oportunidades'], actions: [['button', 'Limpar filtros']] },
+  'opportunity': { headings: ['Eletricista', 'Fontes', 'Gerenciar oportunidade', 'Histórico'], actions: [] },
+  'handled': { headings: ['Oportunidades'], actions: [['link', 'Ocultar oportunidades tratadas']] },
+  'history': { headings: ['Histórico de candidaturas'], actions: [] },
+  'knowledge': { headings: ['Banco de respostas'], actions: [] },
+  'documents': { headings: ['Documentos', 'O que vem por aí'], actions: [['link', 'Abrir candidaturas']] },
+  'handoff': { headings: ['Abrir com o Gemini'], actions: [] },
+  'integrations': { headings: ['Integrações'], actions: [['link', 'Diagnóstico da Praxis']] },
+  'accounts': { headings: ['Minha conta', 'Meu perfil', 'Convidar alguém'], actions: [['button', 'Salvar foto']] },
+  'praxis-tab-visao': resumeTab('Linha do tempo', 'Mapa de competências'),
+  'praxis-tab-dados': resumeTab('Meu perfil'),
+  'praxis-tab-resumo': resumeTab(),
+  'praxis-tab-experiencias': resumeTab(),
+  'praxis-tab-formacao': resumeTab(),
+  'praxis-tab-cursos': resumeTab(),
+  'praxis-tab-competencias': resumeTab('Competências', 'Idiomas'),
+  'praxis-tab-preferencias': resumeTab(),
+  'radar': { headings: ['Radar Pessoal', 'Minha busca'], actions: [] },
+  'webmail': { headings: ['Correio', 'Conecte sua primeira conta'], actions: [['button', 'Adicionar conta']] },
+  'mail-account': { headings: ['Correio', 'Adicionar conta'], actions: [] },
+  'watch-overview': watch('Próximos eventos', 'Cobranças previstas'),
+  'watch-subscriptions': watch('Sample Cloud'),
+  'watch-timeline': watch('Eventos do dia'),
+  'watch-inbox': watch('Correio financeiro'),
+  'watch-refunds': watch('Reembolsos'),
+  'watch-settings': watch('Configurações'),
+};
+const expected = Object.keys(screens);
 const taken = new Set();
 const sizes = {};
 for (const name of (await readdir('web/praxis/dist/assets')).sort()) {
@@ -163,15 +197,51 @@ async function suite(width, name, check) {
       }
       assert.ok(steady >= 3, 'the page height kept changing');
     }
+    // Structural health of the page as drawn: what a screen reader, a narrow phone or a keyboard would trip over.
+    async function health() {
+      return page.evaluate(() => {
+        const found = [];
+        const visible = el => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length) && getComputedStyle(el).visibility !== 'hidden';
+        if (document.documentElement.scrollWidth > window.innerWidth) found.push('horizontal overflow: ' + document.documentElement.scrollWidth + ' > ' + window.innerWidth);
+        if (!document.documentElement.lang) found.push('missing html lang');
+        if (!document.title.trim()) found.push('empty document title');
+        const headings = [...document.querySelectorAll('h1')].filter(visible).length;
+        if (headings !== 1) found.push('visible h1 count: ' + headings);
+        const ids = new Map();
+        for (const el of document.querySelectorAll('[id]')) ids.set(el.id, (ids.get(el.id) || 0) + 1);
+        for (const [id, n] of ids) if (n > 1) found.push('duplicate id: ' + id);
+        for (const img of document.querySelectorAll('img')) if (visible(img) && !img.hasAttribute('alt')) found.push('image without alt: ' + (img.getAttribute('src') || '').slice(-30));
+        const named = el => {
+          if (el.getAttribute('aria-label')?.trim()) return true;
+          const by = el.getAttribute('aria-labelledby');
+          if (by && by.split(/\s+/).some(id => document.getElementById(id)?.textContent.trim())) return true;
+          if (el.labels && [...el.labels].some(label => label.textContent.trim())) return true;
+          if (el.title?.trim()) return true;
+          if (['button', 'submit', 'reset'].includes(el.type) && el.tagName === 'INPUT' && el.value) return true;
+          return !!(el.textContent.trim() || el.querySelector('img[alt]:not([alt=""])'));
+        };
+        for (const el of document.querySelectorAll('button, a[href], input:not([type=hidden]), select, textarea, summary')) {
+          if (visible(el) && !named(el)) found.push('control without a name: ' + el.tagName.toLowerCase() + (el.type ? '[' + el.type + ']' : '') + ' ' + (el.className || el.id || '').toString().slice(0, 40));
+        }
+        return found;
+      });
+    }
     async function shot(label) {
       await page.locator('[data-praxis-actions]').waitFor({ state: 'hidden' });
       await settle();
       await page.evaluate(() => document.fonts.ready);
       // Sticky bars are positioned from the scroll offset, which would make captures differ between runs.
       await page.evaluate(() => window.scrollTo(0, 0));
-      assert.ok(expected.includes(label), 'Unexpected capture name: ' + label);
-      assert.ok(!taken.has(width + '-' + label), 'Capture taken twice: ' + label);
-      taken.add(width + '-' + label);
+      assert.deepEqual(await health(), [], label + ': page health');
+      const screen = screens[label];
+      assert.ok(screen, 'No expectations for capture ' + label);
+      // Say what is missing, not just that a wait ran out.
+      const need = async (locator, what) => {
+        try { await locator.first().waitFor({ state: 'visible', timeout: 4000 }); }
+        catch { assert.fail(label + ' (' + width + ' px): missing ' + what); }
+      };
+      for (const name of ['Praxis', ...screen.headings]) await need(page.getByRole('heading', { name, exact: true }), 'heading "' + name + '"');
+      for (const [role, name] of screen.actions) await need(page.getByRole(role, { name, exact: true }), role + ' "' + name + '"');
       await page.screenshot({ path: output + '/' + width + '-' + label + '.png', fullPage: true, animations: 'disabled' });
       assert.deepEqual(errors, [], label + ': ' + errors.join('\n'));
     }
@@ -256,6 +326,9 @@ try {
       await listed('4 oportunidades encontradas.');
       await page.getByLabel('Ordenar por').selectOption('company');
       assert.match(await cards.locator('> *').first().innerText(), /Aurora Test/);
+      // The chosen order is kept for the next visit, so put it back before opening the first opportunity.
+      await page.getByLabel('Ordenar por').selectOption('relevance');
+      assert.match(await cards.locator('> *').first().innerText(), /Luna Test/);
       await visit(await page.locator('a[href*="&opportunity="]').first().evaluate(a => a.pathname + a.search), 'Última verificação');
       await shot('opportunity');
       await visit('/?view=opportunities&history=1', 'Ocultar oportunidades tratadas');
