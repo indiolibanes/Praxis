@@ -1,3 +1,4 @@
+import { mountOnce } from './lifetime';
 import { useLayoutEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 
@@ -5,11 +6,7 @@ import { createRoot } from 'react-dom/client';
 // its nodes and document listeners until navigation. Keep React children out
 // of this section so reconciliation cannot overwrite an edited form.
 export function LegacyMount({ host }: { host: HTMLElement }) {
-  useLayoutEffect(() => {
-    // Module evaluation runs once, even if React repeats the effect.
-    void import('../web/praxis/standalone.js').catch(error => reportError(error));
-    return () => host.replaceChildren();
-  }, [host]);
+  useLayoutEffect(() => mountOnce(host, () => import('../web/praxis/standalone.js')), [host]);
   return null;
 }
 
