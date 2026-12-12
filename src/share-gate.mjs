@@ -2,6 +2,7 @@ const productionOrigin = 'https://share.horologiarius.com';
 const previewOrigin = 'https://feat-praxis-read-only-access.horologiarius-share.pages.dev';
 const praxisOrigin = 'https://praxis.indiolibanes.dev';
 import { OWNER_ACCOUNT, resolveAccount } from './accounts.mjs';
+import { personalRadarEnabled } from './radar-profile.mjs';
 import { watchdogPrefix, watchdogWrite } from './watchdog/contract.mjs';
 import { workspaceMailWrite } from './webmail-contract.mjs';
 
@@ -112,13 +113,17 @@ export async function guardShare(context, accessPlugin, { collection, api = fals
           const ownerRadarSync = standalone && request.method === 'POST'
             && pathname === '/api/praxis-opportunities/v1/sync'
             && role === 'owner' && env.PRAXIS_RADAR_SYNC === 'true';
+          const radarWrite = standalone && personalRadarEnabled(env, data.share)
+            && ((request.method === 'PUT' && pathname === '/api/praxis-radar/v1/profile')
+              || (['PUT', 'DELETE'].includes(request.method) && pathname === '/api/praxis-radar/v1/resume'));
           const mailWrite = standalone && writer && env.PRAXIS_WEBMAIL_ENABLED === 'true'
             && pathname.startsWith('/api/praxis-mail/v2/')
             && workspaceMailWrite(request.method,pathname.slice('/api/praxis-mail/v2/'.length).replace(/\/$/,''));
           const financialWrite = standalone && writer && env.PRAXIS_WATCHDOG_ENABLED === 'true'
             && pathname.startsWith(watchdogPrefix)
             && watchdogWrite(request.method, pathname.slice(watchdogPrefix.length).replace(/\/$/,''));
-          if (!reading && readOnly && !ownerFeedWrite && !ownerLifecycleWrite && !draftSuggestion && !profileWrite && !ownerRadarSync && !ownerAccountsWrite && !mailWrite && !financialWrite) return denied(405, 'read_only');
+          if (!reading && readOnly && !ownerFeedWrite && !ownerLifecycleWrite && !draftSuggestion && !profileWrite
+            && !ownerRadarSync && !radarWrite && !ownerAccountsWrite && !mailWrite && !financialWrite) return denied(405, 'read_only');
           if (!reading && !writer) return denied(403, 'write_denied');
           if (env.PRAXIS_ENABLED !== 'true' || !env.PRAXIS_DB) return denied(503, 'service_unavailable');
           const minute = Math.floor(now / 60);
