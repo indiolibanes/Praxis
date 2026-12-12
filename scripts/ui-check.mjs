@@ -428,32 +428,47 @@ try {
       assert.equal(await page.locator('nav[aria-label="Navegação da Praxis"] a[href="/?view=radar"]').getAttribute('aria-current'), 'page');
       await visit('/?view=radar', 'Onde buscar');
       await shot('radar');
-      // A resume upload: stored, then read in the browser by the PDF library and its worker (a lazy script under the strict CSP).
-      // The real guard answers 405 read_only to every Radar write today (audit finding PE-01), so the two storage calls are
-      // answered here. Everything else is real: the page, the CSP, the lazy chunks, the worker and the PDF parsing.
+      const skills = page.getByLabel('Competências para priorizar, separadas por vírgula');
+      const saveSearch = async revision => {
+        const [response] = await Promise.all([
+          page.waitForResponse(response => new URL(response.url()).pathname === '/api/praxis-radar/v1/profile'
+            && response.request().method() === 'PUT'),
+          page.getByRole('button', { name: 'Salvar busca e alertas' }).click(),
+        ]);
+        assert.equal(response.status(), 200, 'Save Radar search');
+        const { profile } = await response.json();
+        assert.equal(profile.revision, revision);
+        assert.deepEqual(profile.states, ['MS', 'SP']);
+        await page.getByText('Busca salva. Resumo diário pausado.').waitFor();
+      };
+      await saveSearch(1);
+
+      // Store the PDF through the production-mode middleware, then extract skills in the browser.
       // The sample PDF uses a standard font that is not embedded, and the PDF library then logs this warning while it still
       // extracts the text (audit finding PE-02, an existing behaviour of the Radar page, not changed in stage 1).
       allow('Warning: UnknownErrorException: Ensure that the `standardFontDataUrl` API parameter is provided.');
-      let storedSize = 0;
-      await page.route('**/api/praxis-radar/v1/resume', route => {
-        const method = route.request().method();
-        if (method === 'PUT') {
-          storedSize = route.request().postDataBuffer().length;
-          return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ resume: { name: 'curriculo-teste.pdf', size: storedSize } }) });
-        }
-        if (method === 'DELETE') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ resume: null }) });
-        return route.fallback();
-      });
+      const pdf = samplePdf('Manutencao industrial, NR-10 e instalacoes eletricas');
+      const downloadLink = page.getByRole('link', { name: 'Baixar curriculo-teste.pdf' });
       await page.getByLabel('PDF ou DOCX, até 5 MB').setInputFiles({ name: 'curriculo-teste.pdf', mimeType: 'application/pdf',
-        buffer: samplePdf('Manutencao industrial, NR-10 e instalacoes eletricas') });
+        buffer: pdf });
       await page.getByRole('button', { name: 'Salvar currículo' }).click();
       await page.getByText('Encontramos no currículo: NR-10, Manutenção industrial, Instalações elétricas.').waitFor({ timeout: 15_000 });
-      await page.getByRole('link', { name: 'Baixar curriculo-teste.pdf' }).waitFor();
       await page.getByRole('button', { name: 'Usar sugestões' }).click();
-      assert.match(await page.getByLabel('Competências para priorizar, separadas por vírgula').inputValue(), /NR-10/);
+      const suggested = 'NR-10, Manutenção industrial, Instalações elétricas';
+      assert.equal(await skills.inputValue(), suggested);
       await shot('radar-resume');
+      await saveSearch(2);
+
+      await visit('/?view=radar', 'Onde buscar');
+      assert.equal(await skills.inputValue(), suggested);
+      const [download] = await Promise.all([page.waitForEvent('download'), downloadLink.click()]);
+      assert.equal(download.suggestedFilename(), 'curriculo-teste.pdf');
+      assert.deepEqual(await readFile(await download.path()), pdf);
       await page.getByRole('button', { name: 'Remover currículo' }).click();
-      await page.getByRole('link', { name: 'Baixar curriculo-teste.pdf' }).waitFor({ state: 'detached' });
+      await page.getByText('Currículo removido.').waitFor();
+      await visit('/?view=radar', 'Onde buscar');
+      assert.equal(await downloadLink.count(), 0);
+      assert.equal(await skills.inputValue(), suggested);
     });
     await suite(width, 'mail', async (page, visit, shot) => {
       await visit('/?view=mail', 'Conecte sua primeira conta');
