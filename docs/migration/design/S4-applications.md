@@ -122,6 +122,8 @@ The base is live main `79db0e6`. The candidate build is unit 8 at `cca85fd`. The
 | `praxis.js` | 174203 | 174203 | 48764 | 48764 |
 | `integration.js` | 2145 | 2145 | 1142 | 1142 |
 
+The static page preloads `standalone-runtime.js` with `<link rel="modulepreload">`, because `standalone.js` imports it statically and the browser would otherwise request it one round trip later on every route (audit finding S4-01). `ui-check` fails if a page's entry gains a static import that the same page does not preload. With 150 ms emulated latency, Applications and detail reach first content about 170 ms earlier than `main`; the other routes are unchanged (see `docs/migration/audit/S4.md`, section X).
+
 Applications and application detail use 268,631 raw bytes and 85,176 gzip bytes across the three React entries. The former shared shell and career entry used 417,966 raw bytes and 124,581 gzip bytes together. That saves 149,335 raw bytes and 39,405 gzip bytes for either Applications route. The shared shell and its statically imported runtime together add 681 raw bytes and 1,377 gzip bytes to the other routes.
 
 Local Chromium 158.0.8127.0, uncompressed loopback, 1200 × 900, reduced motion, and a fresh browser context per load. Each route and CPU setting has 12 interleaved main/head pairs with the starting tree alternating. There are 96 pairs and 192 page loads. Each cell reports median and interquartile range in milliseconds. The script metric is CDP ScriptDuration sampled at network idle.
