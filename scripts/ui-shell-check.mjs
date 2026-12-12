@@ -45,7 +45,7 @@ export async function verifyRoute(page, name, controls, assets, requests, before
   const entry = ['mail', 'webmail'].includes(name) ? 'mail' :
     name === 'subscriptions' || name.startsWith('watch-') ? 'watchdog' : name === 'radar' ? 'radar' : 'praxis';
   const modules = assets.filter(path => /^GET \/assets\/(praxis|watchdog|mail|radar|integration)\.js$/.test(path));
-  assert.deepEqual(modules, migrated ? (name === 'integrations' ? ['GET /assets/integration.js'] : []) :
+  assert.deepEqual(modules, migrated ? [] :
     ['GET /assets/' + entry + '.js'], name);
   assert.equal(requests.filter(path => path === 'GET /api/praxis/v1/session').length, 1, name);
   assert.deepEqual(controls.keys.map(([key, open, focus]) => [key, open, focus?.[0]]), [

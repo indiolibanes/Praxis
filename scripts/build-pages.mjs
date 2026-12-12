@@ -28,15 +28,6 @@ await Promise.all([
     loader: { '.svg': 'dataurl' },
   }),
   build({
-    stdin: { contents: "export { integration } from './praxis-opportunities.js';", resolveDir: resolve(source, 'scripts') },
-    bundle: true,
-    format: 'esm',
-    minify: true,
-    outfile: resolve(output, 'assets/integration.js'),
-    plugins: [adapters],
-    loader: { '.svg': 'dataurl' },
-  }),
-  build({
     entryPoints: {radar: resolve(site, 'radar.js')},
     bundle: true,
     splitting: true,
