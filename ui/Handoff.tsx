@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { settle } from '../web/share/src/scripts/praxis-motion.js';
-import { MAX_FILE_BYTES, MAX_PACKAGE_CHARS, blocked, buildPackage, destinations, estimateTokens, looksBinary, redact, templates } from '../shared/praxis-handoff-core.mjs';
+import { MAX_FILE_BYTES, MAX_PACKAGE_CHARS, blocked, buildPackage, destinations, looksBinary, redact, templates } from '../shared/praxis-handoff-core.mjs';
 
 type Template = keyof typeof templates;
 type Destination = keyof typeof destinations;
@@ -52,16 +52,18 @@ export function Handoff({ section }: { section: HTMLElement }) {
   useLayoutEffect(() => { settle(section); }, [section]);
   useLayoutEffect(() => { folder.current!.setAttribute('webkitdirectory', ''); }, []);
 
+  // The core redacts the request and each file's text, but lists file names as they are. Names are redacted here,
+  // before assembly: running the redactor again over the finished package would let a pattern match across parts,
+  // so a key header in one file and a footer in the next swallowed everything between them (audit finding S5-01).
   function build() {
-    const item = assemble({ request, template, ...picked });
-    const clean = redact(item.text);
-    if (clean.text === item.text) return item;
-    const names = [...picked.files, ...picked.skipped].reduce((sum, file) => {
-      const name = redact(file.name);
-      return sum + (name.text === file.name ? 0 : name.count);
-    }, 0);
-    return { ...item, text: clean.text, redactions: item.redactions + names,
-      tokens: estimateTokens(clean.text), tooLarge: clean.text.length > MAX_PACKAGE_CHARS };
+    let names = 0;
+    const safe = <T extends { name: string }>(entry: T): T => {
+      const clean = redact(entry.name);
+      names += clean.count;
+      return clean.count ? { ...entry, name: clean.text } : entry;
+    };
+    const item = assemble({ request, template, files: picked.files.map(safe), skipped: picked.skipped.map(safe) });
+    return names ? { ...item, redactions: item.redactions + names } : item;
   }
   const bundle = touched ? build() : null;
   const lines = [picked.files.length + (picked.files.length === 1 ? ' arquivo' : ' arquivos'), '≈ ' + (bundle?.tokens ?? 0).toLocaleString('pt-BR') + ' tokens'];
