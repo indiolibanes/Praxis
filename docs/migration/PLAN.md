@@ -105,6 +105,7 @@ For each stage: read the full diff, run tests and build, compare screenshots, ch
 - **D1.** The Share copy of Praxis is frozen. The migration changes only this repository.
 - **D2.** No new interface features until stage 10; bug fixes only. Webmail work is paused.
 - **D3.** The executing accounts have push access to this repository. Confirm it in round 1.
+- **D4.** On 12 December 2026 the owner authorized pinned 19.x devDependencies for `@types/react` and `@types/react-dom` only.
 
 ## 8. Prompt for the executor (first round and every handoff)
 
