@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
+import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { chromium } from 'playwright-core';
 
@@ -64,6 +65,7 @@ const screens = {
   'praxis-tab-competencias': resumeTab('Competências', 'Idiomas'),
   'praxis-tab-preferencias': resumeTab(),
   'radar': { headings: ['Radar Pessoal', 'Minha busca'], actions: [] },
+  'radar-resume': { headings: ['Radar Pessoal', 'Currículo'], actions: [['button', 'Usar sugestões'], ['button', 'Remover currículo']] },
   'webmail': { headings: ['Correio', 'Conecte sua primeira conta'], actions: [['button', 'Adicionar conta']] },
   'mail-account': { headings: ['Correio', 'Adicionar conta'], actions: [] },
   'watch-overview': watch('Próximos eventos', 'Cobranças previstas'),
@@ -75,8 +77,27 @@ const screens = {
 };
 const expected = Object.keys(screens);
 const taken = new Set();
+// A one-page PDF with a single line of text, built by hand so the suite needs no file and no library.
+function samplePdf(text) {
+  const stream = 'BT /F1 12 Tf 72 720 Td (' + text + ') Tj ET';
+  const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    '<< /Length ' + stream.length + ' >>\nstream\n' + stream + '\nendstream', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+  let pdf = '%PDF-1.4\n';
+  const offsets = objects.map((body, index) => { const at = pdf.length; pdf += (index + 1) + ' 0 obj\n' + body + '\nendobj\n'; return at; });
+  const xref = pdf.length;
+  pdf += 'xref\n0 6\n0000000000 65535 f \n' + offsets.map(at => String(at).padStart(10, '0') + ' 00000 n \n').join('');
+  return Buffer.from(pdf + 'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
+}
+const builtAssets = (await readdir('web/praxis/dist/assets')).sort();
+// What the built pages point to. Anything else in the report is loaded later (a lazy chunk or a worker).
+const referenced = new Set();
+for (const page of ['index.html', 'subscriptions.html', 'webmail.html', '404.html']) {
+  const html = await readFile('web/praxis/dist/' + page, 'utf8');
+  for (const match of html.matchAll(/(?:src|href)="(\/assets\/[^"?#]+)/g)) referenced.add(match[1]);
+}
 const sizes = {};
-for (const name of (await readdir('web/praxis/dist/assets')).sort()) {
+for (const name of builtAssets) {
   if (!/\.(m?js|css)$/.test(name)) continue;
   const file = await readFile('web/praxis/dist/assets/' + name);
   sizes[name] = { bytes: file.length, gzip: gzipSync(file).length };
@@ -86,10 +107,13 @@ for (const name of ['praxis.js', 'praxis.css', 'standalone.js', 'mail.js', 'watc
   assert.ok(sizes[name]?.bytes > 0, 'Missing or empty bundle: ' + name);
 }
 assert.ok(Object.keys(sizes).some(name => /^radar-[A-Z0-9]+\.js$/.test(name)), 'Missing hashed radar chunk');
-console.table(sizes);
-await writeFile(output + '/bundles.json', JSON.stringify(sizes, null, 2));
+// Which groups of the suite actually requested each built file. Filled while the browser runs.
+const requestedBy = new Map();
 
 // The browser itself must not reach out either: no component updates, sync or background traffic.
+// Traffic the browser starts on its own (not by a page) cannot be seen by the page routes. In this sandbox the proxy
+// logged a few attempts to accounts.google.com per run and refused them (audit limitation L-03); a refusing browser proxy
+// was tried and abandoned because this Chromium build also sent loopback traffic through it.
 const browser = await chromium.launch({ executablePath: process.env.PRAXIS_TEST_CHROMIUM || 'google-chrome',
   args: ['--disable-background-networking', '--disable-component-update', '--disable-sync', '--no-first-run', '--no-default-browser-check'] });
 // The production policy and response headers, written out in full. A deliberate change to any of them is an edit here,
@@ -127,14 +151,8 @@ async function assetCheck() {
     const [origin] = await timeLimit(Promise.race([listening, exited]), 15_000, 'Preview did not report its address');
     const types = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml',
       '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
-    const files = (await readdir('web/praxis/dist/assets')).sort();
-    const paths = files.map(name => '/assets/' + name);
-    // Files the pages and the manifest point to must be among the built ones.
-    const referenced = new Set();
-    for (const page of ['index.html', 'subscriptions.html', 'webmail.html', '404.html']) {
-      const html = await readFile('web/praxis/dist/' + page, 'utf8');
-      for (const match of html.matchAll(/(?:src|href)="(\/assets\/[^"?#]+)/g)) referenced.add(match[1]);
-    }
+    const paths = builtAssets.map(name => '/assets/' + name);
+    // Files the pages point to must be among the built ones.
     for (const path of referenced) assert.ok(paths.includes(path), 'Referenced but not built: ' + path);
     for (const path of [...paths, '/watchdog-sw.js']) {
       const response = await fetch(origin + path, { redirect: 'manual' });
@@ -176,11 +194,16 @@ async function suite(width, name, check) {
       return route.abort();
     });
     page.on('pageerror', error => errors.push(error.message));
+    // Exact messages a group may knowingly tolerate, each with its reason at the place that allows it.
+    const allowed = new Set();
+    const allow = message => allowed.add(message);
     page.on('console', msg => {
-      if (['error', 'warning'].includes(msg.type())) errors.push(msg.text());
+      if (['error', 'warning'].includes(msg.type()) && !allowed.has(msg.text())) errors.push(msg.text());
     });
     page.on('response', response => {
       if (response.status() >= 400) errors.push(response.status() + ' ' + response.url());
+      const path = new URL(response.url()).pathname;
+      if (path.startsWith('/assets/')) requestedBy.set(path.slice(8), new Set([...(requestedBy.get(path.slice(8)) ?? []), name]));
     });
     await page.addInitScript(() => document.addEventListener('securitypolicyviolation',
       event => console.error('CSP violation: ' + event.violatedDirective)));
@@ -266,7 +289,7 @@ async function suite(width, name, check) {
       await page.screenshot({ path: output + '/' + width + '-' + label + '.png', fullPage: true, animations: 'disabled' });
       assert.deepEqual(errors, [], label + ': ' + errors.join('\n'));
     }
-    await check(page, visit, shot, follow);
+    await check(page, visit, shot, follow, allow);
     // Failures that arrive after the last assertion still count.
     // A minute of page time passes at once, so a timer, a poll or a retry that fires later is exercised too.
     await page.clock.runFor(60_000);
@@ -398,13 +421,39 @@ try {
         await shot(await tab.getAttribute('id'));
       }
     });
-    await suite(width, 'member', async (page, visit, shot, follow) => {
+    await suite(width, 'member', async (page, visit, shot, follow, allow) => {
       // A member reaches the Radar from the navigation, not only by its address.
       await visit('/?view=handoff', 'Tudo acontece neste aparelho');
       await follow('/?view=radar', 'Onde buscar', '/');
       assert.equal(await page.locator('nav[aria-label="Navegação da Praxis"] a[href="/?view=radar"]').getAttribute('aria-current'), 'page');
       await visit('/?view=radar', 'Onde buscar');
       await shot('radar');
+      // A resume upload: stored, then read in the browser by the PDF library and its worker (a lazy script under the strict CSP).
+      // The real guard answers 405 read_only to every Radar write today (audit finding PE-01), so the two storage calls are
+      // answered here. Everything else is real: the page, the CSP, the lazy chunks, the worker and the PDF parsing.
+      // The sample PDF uses a standard font that is not embedded, and the PDF library then logs this warning while it still
+      // extracts the text (audit finding PE-02, an existing behaviour of the Radar page, not changed in stage 1).
+      allow('Warning: UnknownErrorException: Ensure that the `standardFontDataUrl` API parameter is provided.');
+      let storedSize = 0;
+      await page.route('**/api/praxis-radar/v1/resume', route => {
+        const method = route.request().method();
+        if (method === 'PUT') {
+          storedSize = route.request().postDataBuffer().length;
+          return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ resume: { name: 'curriculo-teste.pdf', size: storedSize } }) });
+        }
+        if (method === 'DELETE') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ resume: null }) });
+        return route.fallback();
+      });
+      await page.getByLabel('PDF ou DOCX, até 5 MB').setInputFiles({ name: 'curriculo-teste.pdf', mimeType: 'application/pdf',
+        buffer: samplePdf('Manutencao industrial, NR-10 e instalacoes eletricas') });
+      await page.getByRole('button', { name: 'Salvar currículo' }).click();
+      await page.getByText('Encontramos no currículo: NR-10, Manutenção industrial, Instalações elétricas.').waitFor({ timeout: 15_000 });
+      await page.getByRole('link', { name: 'Baixar curriculo-teste.pdf' }).waitFor();
+      await page.getByRole('button', { name: 'Usar sugestões' }).click();
+      assert.match(await page.getByLabel('Competências para priorizar, separadas por vírgula').inputValue(), /NR-10/);
+      await shot('radar-resume');
+      await page.getByRole('button', { name: 'Remover currículo' }).click();
+      await page.getByRole('link', { name: 'Baixar curriculo-teste.pdf' }).waitFor({ state: 'detached' });
     });
     await suite(width, 'mail', async (page, visit, shot) => {
       await visit('/?view=mail', 'Conecte sua primeira conta');
@@ -442,8 +491,33 @@ try {
       }
     });
   }
+  // The report is comparable between builds: content hashes become a placeholder, and each entry says how it was loaded.
+  const bundles = Object.entries(sizes).map(([file, size]) => ({
+    file: file.replace(/-[A-Z0-9]{8}(\.m?js)$/, '-[hash]$1'),
+    loading: referenced.has('/assets/' + file) ? 'html' : requestedBy.has(file) ? 'dynamic' : 'not requested by this suite',
+    requestedBy: [...(requestedBy.get(file) ?? [])].sort(),
+    ...size,
+  })).sort((a, b) => a.file.localeCompare(b.file) || b.bytes - a.bytes);
+  console.table(bundles.map(({ requestedBy: groups, ...rest }) => ({ ...rest, groups: groups.join(',') })));
+  await writeFile(output + '/bundles.json', JSON.stringify(bundles, null, 2) + '\n');
   // Every expected capture exists, and nothing else is in the output directory.
-  const wanted = [...[390, 1200].flatMap(width => expected.map(label => width + '-' + label + '.png')), 'bundles.json'].sort();
+  const shots = [390, 1200].flatMap(width => expected.map(label => width + '-' + label + '.png'));
+  const wanted = [...shots, 'bundles.json', 'manifest.json'].sort();
+  for (const file of ['radar-pdf.mjs', 'radar-[hash].js']) {
+    assert.ok(bundles.filter(bundle => bundle.file === file).every(bundle => bundle.requestedBy.includes('member')), file + ' was never loaded by the Radar upload');
+  }
+  // The manifest records where and how this evidence was produced, and a fingerprint of every capture.
+  const lock = JSON.parse(await readFile('node_modules/playwright-core/package.json', 'utf8'));
+  const captures = {};
+  for (const name of shots) {
+    const bytes = await readFile(output + '/' + name);
+    captures[name] = { bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
+  }
+  await writeFile(output + '/manifest.json', JSON.stringify({
+    environment: { node: process.version, platform: process.platform + ' ' + process.arch, browser: browser.version(),
+      playwright: lock.version, fixedTime: fixedNow, locale: 'pt-BR', timezone: 'America/Campo_Grande', widths: [390, 1200] },
+    captures,
+  }, null, 2) + '\n');
   assert.deepEqual((await readdir(output)).sort(), wanted, 'The output directory does not match the expected captures');
   failed = false;
 } catch (error) {
