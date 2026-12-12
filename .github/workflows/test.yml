@@ -30,6 +30,7 @@ jobs:
           node-version: 22
       - run: npm ci --no-audit --no-fund
       - run: npm test
+      - run: npm run typecheck
       - run: npm ci --no-audit --no-fund
         working-directory: mcp/remote
       - run: node --test *.test.mjs
