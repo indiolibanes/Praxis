@@ -6,7 +6,7 @@ Navigation loads a new document. Each document may start one legacy area, either
 
 ## Inventory and ownership
 
-The inventory comes from searching selectors, title, class, language, body, session and listener writes across both browser directories. The static main in index.html remains the first-paint and no-script fallback on all three HTML paths. React creates one root **inside** main.praxis-workspace and replaces its children in one synchronous commit. No hydration mismatch recovery, new wrapper, CSS or inline code. The original standalone.js and career view functions stay in source for stage 10. The build stops running the old standalone dispatcher. Static HTML and the script-blocked first paint must compare with main. Also compare the live shell before the session returns and all settled screens.
+The inventory comes from searching selectors, title, class, language, body, session and listener writes across both browser directories. The static main in index.html remains the first-paint and no-script fallback on all three HTML paths. React hydrates main.praxis-workspace, preserving the existing nodes and formatting text. This avoids a second image request and retains any early focus. No hydration mismatch recovery, new wrapper, CSS or inline code. The original standalone.js and career view functions stay in source for stage 10. The build stops running the old standalone dispatcher. Static HTML and the script-blocked first paint must compare with main. Also compare the live shell before the session returns and all settled screens.
 
 All hooks below use data-praxis- unless written in full.
 
