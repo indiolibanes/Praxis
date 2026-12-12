@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { lifecycle } from '../web/share/src/scripts/praxis-editor.js';
 import { initials } from '../web/share/src/scripts/praxis-format.js';
 import { settle } from '../web/share/src/scripts/praxis-motion.js';
-import { date, labels } from './Overview';
+import { applicationStatus, date, labels } from './Overview';
 import type { Application } from './Overview';
 
 export const switchSubmission = 'Trocar de formulário e descartar os campos ainda não salvos?';
@@ -33,6 +33,7 @@ function fold(value: string) {
 }
 
 function row(item: Application): ListRow {
+  const status = applicationStatus(item);
   return {
     href: '?view=applications&app=' + encodeURIComponent(item.id),
     initials: initials(item.company_name),
@@ -41,10 +42,10 @@ function row(item: Application): ListRow {
     meta: [item.platform_name || 'Plataforma não informada',
       item.submitted_at ? 'enviada em ' + date(item.submitted_at) : 'sem data de envio',
       '#' + String(item.reference_number).padStart(3, '0')].join(' · '),
-    chip: String(labels[item.status] || 'Não informada'),
-    highlight: ['interview', 'offer', 'hired'].includes(item.status),
+    chip: String(labels[status] || 'Não informada'),
+    highlight: ['interview', 'offer', 'hired'].includes(status),
     platform: item.platform_name,
-    status: item.status,
+    status,
     search: fold([item.role, item.company_name, item.platform_name].join(' ')),
   };
 }

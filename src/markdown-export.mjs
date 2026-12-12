@@ -6,7 +6,7 @@ const field = (name, value) => '- ' + name + ': ' + yaml(value);
 export function applicationMarkdown({ item, questions, events, merged_records = [] }) {
   const properties = [
     ['id', item.id], ['reference_number', item.reference_number], ['company', item.company_name],
-    ['role', item.role], ['platform', item.platform_name], ['status', item.status],
+    ['role', item.role], ['platform', item.platform_name], ['status', item.feedback_status ?? item.status],
     ['submitted_at', item.submitted_at], ['discovered_at', item.discovered_at], ['job_url', item.job_url],
     ['canonical_url', item.canonical_url], ['external_job_id', item.external_job_id],
     ['seniority', item.seniority], ['employment_type', item.employment_type], ['work_mode', item.work_mode],

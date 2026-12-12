@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { findDuplicates, mergeApplications, writeApplication } from '../src/application-lifecycle.mjs';
+import { findDuplicates, mergeApplications, recordApplicationFeedback, writeApplication } from '../src/application-lifecycle.mjs';
 import { ingestOpportunities } from '../src/opportunities.mjs';
 import { createApplication, getApplication, listApplications, updateApplication } from '../src/applications.mjs';
 import { runApplicationTool } from '../mcp/application-tools.mjs';
@@ -205,4 +205,40 @@ test('confirming an application recorded earlier by its ID links the feed record
   assert.equal(opp.manual_state,'submitted');
   assert.equal(db.sql.prepare('SELECT submitted_at FROM applications WHERE id=?').get(draft.id).submitted_at,'2026-10-03');
   assert.equal(db.sql.prepare('SELECT COUNT(*) AS n FROM applications').get().n,1);
+});
+
+test('recruiter feedback is scoped, durable and independent of the last active stage during a hold', async () => {
+  const db = database();
+  const { id } = await createApplication(db, ACCOUNT, 'principal', 'synthetic-feedback-create', {
+    company: 'Synthetic', role: 'Example', status: 'submitted',
+  });
+  const feedback = {
+    id, revision:1, key:'synthetic-feedback-hold', outcome:'on_hold', channel:'email',
+    received_on:'2026-10-12', description:'Hiring paused while the team reviews its needs.',
+  };
+  assert.deepEqual(await recordApplicationFeedback(db, 'acct_other', 'principal', feedback), {error:'not_found'});
+  const first = await recordApplicationFeedback(db, ACCOUNT, 'principal', feedback);
+  assert.equal(first.revision, 2);
+  assert.deepEqual(await recordApplicationFeedback(db, ACCOUNT, 'principal', feedback), first);
+  assert.deepEqual(await recordApplicationFeedback(db, ACCOUNT, 'principal', {...feedback, description:'Edited'}), {error:'idempotency_conflict'});
+  assert.deepEqual(await recordApplicationFeedback(db, ACCOUNT, 'principal', {...feedback, key:'synthetic-feedback-stale'}), {error:'revision_conflict'});
+  const detail = await getApplication(db, ACCOUNT, id);
+  assert.equal(detail.item.status, 'submitted');
+  assert.equal(detail.item.feedback_status, 'on_hold');
+  const entries = detail.events.filter(event => event.event_type === 'recruiter_feedback');
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].description, feedback.description);
+  assert.equal(entries[0].event_at, feedback.received_on);
+  assert.equal(entries[0].source, 'email');
+
+  await updateApplication(db, ACCOUNT, id, {revision:2, notes:'Keep this note'});
+  assert.equal((await listApplications(db, ACCOUNT)).items[0].feedback_status, 'on_hold');
+  const followup = await recordApplicationFeedback(db, ACCOUNT, 'principal', {
+    ...feedback, revision:3, key:'synthetic-feedback-resumed', outcome:'interview', channel:'manual',
+  });
+  assert.equal(followup.revision, 4);
+  const resumed = (await getApplication(db, ACCOUNT, id)).item;
+  assert.equal(resumed.status, 'interview');
+  assert.equal(resumed.feedback_status, null);
+  assert.equal(resumed.notes, 'Keep this note');
 });

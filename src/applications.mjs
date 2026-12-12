@@ -1,7 +1,12 @@
 import { applicationCandidates, jobIdentity, matchingApplications } from './job-identity.mjs';
 import { validateApplication, STATUSES } from './validation.mjs';
 
-const selection = `SELECT a.*, c.name AS company_name, p.name AS platform_name
+const selection = `SELECT a.*, (
+    SELECT CASE WHEN e.event_type='recruiter_feedback' AND e.new_status='on_hold' THEN 'on_hold' END
+    FROM application_events e WHERE e.application_id=a.id
+      AND (e.event_type='recruiter_feedback' OR e.previous_status IS NOT e.new_status)
+    ORDER BY e.created_at DESC,e.rowid DESC LIMIT 1
+  ) AS feedback_status, c.name AS company_name, p.name AS platform_name
   FROM applications a JOIN companies c ON c.id = a.company_id
   LEFT JOIN platforms p ON p.id = a.platform_id`;
 
