@@ -14,6 +14,21 @@ if (process.argv.includes('--exit-with-parent')) {
   process.stdin.on('close', () => process.exit(0));
   process.stdin.resume();
 }
+// PRAXIS_PREVIEW_NOW starts the process clock at a fixed instant (the clock keeps running), so the
+// dates drawn in the captures do not depend on the day the suite runs.
+const pinned = Date.parse(process.env.PRAXIS_PREVIEW_NOW ?? '');
+if (Number.isFinite(pinned)) {
+  const offset = pinned - Date.now();
+  globalThis.Date = new Proxy(Date, {
+    construct: (target, args) => args.length ? new target(...args) : new target(target.now() + offset),
+    apply: target => new target(target.now() + offset).toString(),
+    get(target, key) {
+      if (key === 'now') return () => target.now() + offset;
+      const value = Reflect.get(target, key);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+}
 const member = process.argv.includes('--member');
 const owner = 'owner@example.test';
 const email = member ? 'member@example.test' : owner;

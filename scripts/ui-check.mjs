@@ -24,6 +24,8 @@ async function describe(page) {
   catch (error) { return '(page text unavailable: ' + String(error.message).split('\n')[0] + ')'; }
 }
 
+// Every capture is taken at this instant, in this time zone and language, whatever machine runs the suite.
+const fixedNow = '2026-06-15T15:00:00.000Z';
 const output = 'dist/ui-baseline';
 await mkdir(output, { recursive: true });
 const sizes = {};
@@ -41,7 +43,8 @@ const browser = await chromium.launch({ executablePath: process.env.PRAXIS_TEST_
 async function suite(width, name, check) {
   // A fresh database per group keeps traffic below the real per-identity quota.
   const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'scripts/ui-preview.mjs',
-    '--exit-with-parent', ...(name === 'member' ? ['--member'] : [])], { stdio: ['pipe', 'pipe', 'inherit'] });
+    '--exit-with-parent', ...(name === 'member' ? ['--member'] : [])],
+    { stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, PRAXIS_PREVIEW_NOW: fixedNow } });
   children.add(child);
   const lines = createInterface({ input: child.stdout });
   // Listen before the first await: the preview can print its address before the page exists,
@@ -52,6 +55,7 @@ async function suite(width, name, check) {
   const page = await browser.newPage({ viewport: { width, height: 900 }, locale: 'pt-BR',
     timezoneId: 'America/Campo_Grande', reducedMotion: 'reduce' });
   page.setDefaultTimeout(7000);
+  await page.clock.setFixedTime(new Date(fixedNow));
   const errors = [];
   try {
     const [origin] = await timeLimit(Promise.race([listening, exited]), 15_000, 'Preview did not report its address');
@@ -79,9 +83,25 @@ async function suite(width, name, check) {
       }
       if (text) await page.locator('[data-praxis-results]').getByText(text).first().waitFor();
     }
+    // A capture must show a finished page: no requests in flight and a page height that stopped changing.
+    async function settle() {
+      await page.waitForLoadState('networkidle');
+      let previous = -1;
+      let steady = 0;
+      for (let attempt = 0; attempt < 50 && steady < 3; attempt++) {
+        const height = await page.evaluate(() => document.documentElement.scrollHeight);
+        steady = height === previous ? steady + 1 : 0;
+        previous = height;
+        await page.waitForTimeout(100);
+      }
+      assert.ok(steady >= 3, 'the page height kept changing');
+    }
     async function shot(label) {
       await page.locator('[data-praxis-actions]').waitFor({ state: 'hidden' });
+      await settle();
       await page.evaluate(() => document.fonts.ready);
+      // Sticky bars are positioned from the scroll offset, which would make captures differ between runs.
+      await page.evaluate(() => window.scrollTo(0, 0));
       await page.screenshot({ path: output + '/' + width + '-' + label + '.png', fullPage: true, animations: 'disabled' });
       assert.deepEqual(errors, [], label + ': ' + errors.join('\n'));
     }
