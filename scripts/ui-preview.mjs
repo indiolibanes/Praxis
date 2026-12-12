@@ -7,7 +7,8 @@ import { extname } from 'node:path';
 import { d1 } from '../tests/sqlite-d1.mjs';
 import { OWNER_ACCOUNT, inviteAccount, resolveAccount } from '../src/accounts.mjs';
 import { createApplication } from '../src/applications.mjs';
-import { ingestOpportunities } from '../src/opportunities.mjs';
+import { ingestOpportunities, listOpportunities, updateOpportunity } from '../src/opportunities.mjs';
+import { watchdogApi } from '../web/praxis/watchdog-api.mjs';
 import { onRequest } from '../web/praxis/functions/_middleware.js';
 
 if (process.argv.includes('--exit-with-parent')) {
@@ -36,13 +37,51 @@ const db = d1({ schema: (await readdir(new URL('../migrations/', import.meta.url
   .filter(file => file.endsWith('.sql')).sort() });
 await resolveAccount(db, owner, owner);
 await inviteAccount(db, OWNER_ACCOUNT, { email: 'member@example.test' });
-await createApplication(db, OWNER_ACCOUNT, 'preview', 'preview-application', {
-  company: 'Orion Test', role: 'Analista', status: 'submitted', job_url: 'https://example.test/1',
-});
-await ingestOpportunities(db, OWNER_ACCOUNT, { schema_version: 1, run_id: 'preview-fixtures', items: [{
-  company: 'Luna Test', role: 'Eletricista', platform: 'Fixture', job_url: 'https://example.test/2',
-  discovered_at: new Date().toISOString(), availability: 'open', relevance: 90,
-}] });
+// Synthetic records only. Several of each kind, in different states, so lists, filters and sorting have something to work on.
+const applications = [
+  ['Orion Test', 'Analista', 'submitted'], ['Vega Test', 'Técnico de campo', 'interview'],
+  ['Sirius Test', 'Redator', 'rejected'], ['Lira Test', 'Revisor', 'preparing'],
+];
+for (const [index, [company, role, status]] of applications.entries()) {
+  await createApplication(db, OWNER_ACCOUNT, 'preview', 'preview-application-' + (index + 1), {
+    company, role, status, job_url: 'https://example.test/' + (index + 1),
+  });
+}
+const discovered = [
+  ['Luna Test', 'Eletricista', 'Fixture', 90, 'open'], ['Aurora Test', 'Técnico de manutenção', 'Plataforma Beta', 45, 'open'],
+  ['Vesta Test', 'Redator', 'Fixture', undefined, 'unknown'], ['Nox Test', 'Operador', 'Plataforma Beta', 72, 'closed'],
+  ['Rhea Test', 'Auxiliar', 'Fixture', 30, 'open'],
+];
+await ingestOpportunities(db, OWNER_ACCOUNT, { schema_version: 1, run_id: 'preview-fixtures', items: discovered.map(
+  ([company, role, platform, relevance, availability], index) => ({ company, role, platform,
+    job_url: 'https://example.test/opportunity-' + (index + 1), discovered_at: new Date().toISOString(), availability,
+    ...(relevance === undefined ? {} : { relevance }) })) });
+// One opportunity is already handled, so the "handled" view and the default view differ.
+const rhea = (await listOpportunities(db, OWNER_ACCOUNT, 0, true)).items.find(item => item.company === 'Rhea Test');
+await updateOpportunity(db, OWNER_ACCOUNT, rhea.id, { state: 'discarded', discard_reason: 'Synthetic fixture', revision: rhea.revision });
+
+// Subscriptions through the real Watchdog handler: an active monthly, an annual one, one with renewal disabled,
+// a charge and a refund case.
+const watchEnv = { PRAXIS_DB: db, PRAXIS_WATCHDOG_ENABLED: 'true' };
+async function watchdog(path, body) {
+  const site = 'https://praxis.example.test';
+  const response = await watchdogApi(new Request(site + '/api/praxis-watchdog/v1/' + path, { method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: site }, body: JSON.stringify(body) }),
+  watchEnv, { account: OWNER_ACCOUNT, role: 'owner' }, path, new Date());
+  if (response.status !== 201 && response.status !== 200) throw new Error('Watchdog fixture ' + path + ' failed: ' + response.status);
+}
+const base = { status: 'active', autoRenew: true, intervalUnit: 'months', intervalCount: 1, email: 'fixture@example.test' };
+await watchdog('subscriptions', { id: 'fixture_notes', data: { ...base, name: 'Example Notes', nextRenewalOn: '2026-06-20',
+  anchorDay: 20, amount: { minor: 4900, currency: 'BRL' }, category: 'Produtividade' } });
+await watchdog('subscriptions', { id: 'fixture_cloud', data: { ...base, name: 'Sample Cloud', nextRenewalOn: '2026-09-01',
+  anchorDay: 1, intervalCount: 12, amount: { minor: 59880, currency: 'BRL' }, category: 'Armazenamento' } });
+await watchdog('subscriptions', { id: 'fixture_studio', data: { ...base, name: 'Trial Studio', status: 'renewal_disabled',
+  autoRenew: false, nextRenewalOn: '2026-07-05', anchorDay: 5, amount: { minor: 1990, currency: 'BRL' }, category: 'Criação' } });
+await watchdog('ledger', { id: 'fixture_charge', subscriptionId: 'fixture_notes', data: { kind: 'charge',
+  amount: { minor: 4900, currency: 'BRL' }, occurredAt: '2026-05-20' } });
+await watchdog('cases', { id: 'fixture_refund', subscriptionId: 'fixture_notes', data: { kind: 'refund',
+  status: 'awaiting_response', amount: { minor: 4900, currency: 'BRL' }, chargedAt: '2026-05-20T15:58-04:00',
+  notifiedOn: '2026-06-10' } });
 
 const issuer = 'https://sample.cloudflareaccess.com';
 const audience = randomBytes(32).toString('hex');

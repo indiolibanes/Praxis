@@ -32,7 +32,7 @@ await rm(output, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
 // The exact captures this suite must produce at every width. Adding or dropping a view is a deliberate edit here.
 const expected = [
-  'overview', 'applications', 'submission', 'application', 'answers', 'duplicates', 'opportunities', 'opportunity',
+  'overview', 'applications', 'applications-filtered', 'submission', 'application', 'answers', 'duplicates', 'opportunities', 'opportunities-search', 'opportunity',
   'handled', 'history', 'knowledge', 'documents', 'handoff', 'integrations', 'accounts',
   'praxis-tab-visao', 'praxis-tab-dados', 'praxis-tab-resumo', 'praxis-tab-experiencias', 'praxis-tab-formacao',
   'praxis-tab-cursos', 'praxis-tab-competencias', 'praxis-tab-preferencias',
@@ -202,6 +202,24 @@ try {
       assert.equal(await menu.evaluate(el => !el.parentElement.open && document.activeElement === el), true);
       await visit('/?view=applications', 'Orion Test');
       await shot('applications');
+      // Four applications in different states: the list, the status filter and the search must all narrow it.
+      const found = text => page.locator('.praxis-count', { hasText: text }).waitFor();
+      const list = page.locator('.praxis-list');
+      await found('4 candidaturas encontradas.');
+      for (const company of ['Orion Test', 'Vega Test', 'Sirius Test', 'Lira Test']) await list.getByText(company).first().waitFor();
+      await page.getByLabel('Situação').selectOption('interview');
+      await found('1 candidatura encontrada.');
+      await list.getByText('Vega Test').first().waitFor();
+      assert.equal(await list.getByText('Orion Test').count(), 0);
+      await shot('applications-filtered');
+      await page.getByLabel('Situação').selectOption('');
+      await page.getByLabel('Buscar').fill('sirius');
+      await found('1 candidatura encontrada.');
+      await list.getByText('Sirius Test').first().waitFor();
+      await page.getByLabel('Buscar').fill('nada disso');
+      await found('Nenhuma candidatura encontrada.');
+      await page.getByLabel('Buscar').fill('');
+      await found('4 candidaturas encontradas.');
       await page.getByText('Registrar candidatura enviada').click();
       await page.locator('[data-praxis-submission]').waitFor();
       await shot('submission');
@@ -215,9 +233,34 @@ try {
       await shot('duplicates');
       await visit('/?view=opportunities', 'Luna Test');
       await shot('opportunities');
+      // Five opportunities, one already handled: the default list shows four, search and platform filters narrow it.
+      const listed = text => page.locator('.praxis-count', { hasText: text }).waitFor();
+      const cards = page.locator('.praxis-list');
+      await listed('4 oportunidades encontradas.');
+      assert.equal(await cards.getByText('Rhea Test').count(), 0);
+      assert.deepEqual(await page.locator('.praxis-metric').evaluateAll(items => Object.fromEntries(items.map(item =>
+        [item.querySelector('dt').textContent, item.querySelector('dd').textContent]))),
+      { 'Última sincronização': '15/06/2026', 'Novas': '4', 'Abertas': '2', 'Alta relevância': '1' });
+      await page.getByText('Busca e filtros').click();
+      await page.getByLabel('Buscar').fill('aurora');
+      await listed('1 oportunidade encontrada.');
+      await cards.getByText('Aurora Test').first().waitFor();
+      assert.equal(await cards.getByText('Luna Test').count(), 0);
+      await shot('opportunities-search');
+      await page.getByText('Limpar filtros').click();
+      await listed('4 oportunidades encontradas.');
+      await page.getByRole('button', { name: /Plataforma Beta/ }).click();
+      await listed('2 oportunidades encontradas.');
+      assert.equal(await cards.getByText('Luna Test').count(), 0);
+      await page.getByRole('button', { name: /Todas/ }).click();
+      await listed('4 oportunidades encontradas.');
+      await page.getByLabel('Ordenar por').selectOption('company');
+      assert.match(await cards.locator('> *').first().innerText(), /Aurora Test/);
       await visit(await page.locator('a[href*="&opportunity="]').first().evaluate(a => a.pathname + a.search), 'Última verificação');
       await shot('opportunity');
       await visit('/?view=opportunities&history=1', 'Ocultar oportunidades tratadas');
+      await page.locator('.praxis-count', { hasText: '5 oportunidades encontradas.' }).waitFor();
+      await page.locator('.praxis-list').getByText('Rhea Test').first().waitFor();
       await shot('handled');
       for (const [view, marker] of Object.entries({
         history: '001 · Analista', knowledge: 'Nenhuma entrada encontrada', documents: 'Abrir candidaturas',
@@ -277,13 +320,29 @@ try {
     });
     await suite(width, 'watchdog', async (page, visit, shot) => {
       await visit('/subscriptions', 'Equivalente mensal');
+      const content = { overview: 'R$ 98,90', subscriptions: 'Sample Cloud', timeline: 'Example Notes',
+        inbox: 'Correio financeiro', refunds: 'Aguardando resposta', settings: 'Configurações' };
       for (const tab of ['overview','subscriptions','timeline','inbox','refunds','settings']) {
         const link = page.locator('.watch-tabs [data-watch-view="' + tab + '"]');
         await link.click();
         assert.equal(await link.getAttribute('aria-current'), 'page');
         const panel = page.locator('[data-watch-panel][aria-busy="false"]');
         assert.ok((await panel.innerText()).trim());
+        await panel.getByText(content[tab]).first().waitFor();
         await shot('watch-' + tab);
+        if (tab === 'subscriptions') {
+          // Three subscriptions: search narrows the cards and says so.
+          const count = page.locator('[data-watch-count]');
+          const search = page.getByLabel('Buscar assinaturas');
+          assert.equal((await count.innerText()).trim(), '3 de 3 assinaturas');
+          await search.fill('cloud');
+          await page.locator('[data-watch-count]', { hasText: '1 de 3 assinaturas' }).waitFor();
+          assert.equal(await page.locator('[data-watch-subscriptions] .watch-card').count(), 1);
+          await search.fill('nada disso');
+          await page.getByText('Nenhuma assinatura encontrada para esta busca.').waitFor();
+          await search.fill('');
+          await page.locator('[data-watch-count]', { hasText: '3 de 3 assinaturas' }).waitFor();
+        }
       }
     });
   }
