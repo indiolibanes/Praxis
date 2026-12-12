@@ -1,8 +1,9 @@
+import { History } from './History';
 import { getVaultSession } from '../web/praxis/session.js';
 import { messages } from '../web/praxis/http.js';
 import { enter } from '../web/share/src/scripts/praxis-motion.js';
 import { Overview, records, type Application } from './Overview';
-import { memo, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { Install } from './Install';
 import { LegacyMount } from './LegacyMount';
@@ -63,7 +64,7 @@ const Navigation = memo(function Navigation() {
 
 const params = new URLSearchParams(location.search);
 const view = params.get('view') || 'overview';
-const migrated = location.pathname === '/' && ['overview'].includes(view);
+const migrated = location.pathname === '/' && ['overview', 'history'].includes(view);
 
 interface Session {
   roles: { praxis?: string };
@@ -79,6 +80,10 @@ export function failure(error: unknown) {
 function Shell({ host }: { host: HTMLElement }) {
   const [page, setPage] = useState<{ session: Session; items: Application[]; section: HTMLElement }>();
   const [error, setError] = useState('');
+  const fail = useCallback((reason: unknown) => {
+    host.querySelector('[data-praxis-results]')?.classList.remove('praxis-enter');
+    setError(failure(reason));
+  }, [host]);
   const email = page?.session.account?.email;
   useLayoutEffect(() => {
     if (!migrated) return;
@@ -95,11 +100,8 @@ function Shell({ host }: { host: HTMLElement }) {
     Promise.all([getVaultSession(), data]).then(([session, items]) => {
       if (!session.roles.praxis) throw { code: 'collection_denied' };
       setPage({ session, items, section });
-    }).catch(reason => {
-      section.classList.remove('praxis-enter');
-      setError(failure(reason));
-    });
-  }, [host]);
+    }).catch(fail);
+  }, [host, fail]);
 
   return <>
     {line(4)}<header className="praxis-hero">
@@ -127,6 +129,7 @@ function Shell({ host }: { host: HTMLElement }) {
       {line(6)}<section data-praxis-results="" aria-label="Conteúdo da Praxis">
         {!migrated && <LegacyMount host={host} />}
         {page && view === 'overview' && <Overview items={page.items} section={page.section} />}
+        {page && view === 'history' && <History section={page.section} fail={fail} />}
       </section>
       {line(6)}<Install />
       {line(6)}<noscript><p>Ative o JavaScript para consultar os registros.</p></noscript>
