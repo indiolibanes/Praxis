@@ -126,15 +126,29 @@ async function suite(width, name, check) {
     });
     await page.addInitScript(() => document.addEventListener('securitypolicyviolation',
       event => console.error('CSP violation: ' + event.violatedDirective)));
-    async function visit(path, text) {
-      console.log(width, path);
-      const response = await page.goto(origin + path);
+    function expectPage(response) {
       assert.equal(response.status(), 200);
       const policy = response.headers()['content-security-policy'] || '';
       for (const rule of ["default-src 'none'", "script-src 'self'", "style-src 'self'", "object-src 'none'"]) {
         assert.ok(policy.split(';').map(value => value.trim()).includes(rule), policy);
       }
+    }
+    async function visit(path, text) {
+      console.log(width, path);
+      expectPage(await page.goto(origin + path));
       if (text) await page.locator('[data-praxis-results]').getByText(text).first().waitFor();
+    }
+    // Reach a view the way a person does: click its link in the navigation (opening the menu group when it is closed).
+    async function follow(href, text, pathname) {
+      console.log(width, 'click', href);
+      const nav = page.locator('nav[aria-label="Navegação da Praxis"]');
+      // The account pill sits in the header, outside the navigation.
+      const link = (href === '/?view=accounts' ? page : nav).locator('a[href="' + href + '"]').first();
+      if (!(await link.isVisible())) await nav.locator('summary').first().click();
+      const [response] = await Promise.all([page.waitForNavigation(), link.click()]);
+      expectPage(response);
+      assert.equal(new URL(page.url()).pathname, pathname);
+      await page.locator('[data-praxis-results]').getByText(text).first().waitFor();
     }
     // A capture must show a finished page: no requests in flight and a page height that stopped changing.
     async function settle() {
@@ -161,7 +175,7 @@ async function suite(width, name, check) {
       await page.screenshot({ path: output + '/' + width + '-' + label + '.png', fullPage: true, animations: 'disabled' });
       assert.deepEqual(errors, [], label + ': ' + errors.join('\n'));
     }
-    await check(page, visit, shot);
+    await check(page, visit, shot, follow);
     // Failures that arrive after the last assertion still count.
     await page.waitForLoadState('networkidle');
     await page.waitForTimeout(250);
@@ -213,6 +227,27 @@ try {
         await shot(view);
       }
     });
+    // Own group, own database: the many page loads would otherwise hit the per-minute session quota.
+    await suite(width, 'navigation', async (page, visit, shot, follow) => {
+      // Every navigation link leads to its own view; the pages that replace the career page come last.
+      await visit('/?view=history', '001 · Analista');
+      await follow('/', 'Orion Test', '/');
+      assert.equal(await page.locator('nav[aria-label="Navegação da Praxis"] a[href="/"]').getAttribute('aria-current'), 'page');
+      for (const [href, text, pathname] of [
+        ['/?view=applications', 'Orion Test', '/'], ['/?view=opportunities', 'Luna Test', '/'],
+        ['/?view=resume', 'Currículo completo', '/'], ['/?view=history', '001 · Analista', '/'],
+        ['/?view=knowledge', 'Nenhuma entrada encontrada', '/'], ['/?view=documents', 'Abrir candidaturas', '/'],
+        ['/?view=handoff', 'Tudo acontece neste aparelho', '/'], ['/?view=integrations', 'Diagnóstico da Praxis', '/'],
+        ['/?view=accounts', 'Meu perfil', '/'],
+        ['/subscriptions', 'Equivalente mensal', '/subscriptions'], ['/webmail', 'Conecte sua primeira conta', '/webmail'],
+      ]) {
+        await visit('/', 'Orion Test');
+        await follow(href, text, pathname);
+        if (pathname === '/' && href.includes('view=') && href !== '/?view=accounts') {
+          assert.equal(await page.locator('nav[aria-label="Navegação da Praxis"] a[href="' + href + '"]').first().getAttribute('aria-current'), 'page', href);
+        }
+      }
+    });
     await suite(width, 'resume', async (page, visit, shot) => {
       await visit('/?view=resume', 'Currículo completo');
       const tabs = page.getByRole('tab');
@@ -224,7 +259,11 @@ try {
         await shot(await tab.getAttribute('id'));
       }
     });
-    await suite(width, 'member', async (page, visit, shot) => {
+    await suite(width, 'member', async (page, visit, shot, follow) => {
+      // A member reaches the Radar from the navigation, not only by its address.
+      await visit('/?view=handoff', 'Tudo acontece neste aparelho');
+      await follow('/?view=radar', 'Onde buscar', '/');
+      assert.equal(await page.locator('nav[aria-label="Navegação da Praxis"] a[href="/?view=radar"]').getAttribute('aria-current'), 'page');
       await visit('/?view=radar', 'Onde buscar');
       await shot('radar');
     });
