@@ -9,7 +9,8 @@ import { gzipSync } from 'node:zlib';
 import { chromium } from 'playwright-core';
 
 // A failing run must end quickly and never leave processes behind.
-const deadlineMs = 240_000;
+// About 75 s on a developer machine; the margin allows for a slower runner.
+const deadlineMs = 420_000;
 const deadline = setTimeout(() => {
   console.error('ui-check exceeded its ' + deadlineMs / 1000 + ' s deadline');
   process.exit(1);
