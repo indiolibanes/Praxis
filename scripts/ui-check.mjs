@@ -57,18 +57,54 @@ await writeFile(output + '/bundles.json', JSON.stringify(sizes, null, 2));
 // The browser itself must not reach out either: no component updates, sync or background traffic.
 const browser = await chromium.launch({ executablePath: process.env.PRAXIS_TEST_CHROMIUM || 'google-chrome',
   args: ['--disable-background-networking', '--disable-component-update', '--disable-sync', '--no-first-run', '--no-default-browser-check'] });
-async function suite(width, name, check) {
-  // A fresh database per group keeps traffic below the real per-identity quota.
+// A fresh preview (and database) per group keeps traffic below the real per-identity quota.
+function startPreview(args = []) {
   const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'scripts/ui-preview.mjs',
-    '--exit-with-parent', ...(name === 'member' ? ['--member'] : [])],
+    '--exit-with-parent', ...args],
     { stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, PRAXIS_PREVIEW_NOW: fixedNow } });
   children.add(child);
   const lines = createInterface({ input: child.stdout });
-  // Listen before the first await: the preview can print its address before the page exists,
+  // Listen before the first await: the preview can print its address before anything else is ready,
   // and a line emitted while nothing listens is lost for good.
   const listening = once(lines, 'line');
   const exited = once(child, 'exit').then(() => { throw new Error('Preview exited before listening'); });
   exited.catch(() => {});
+  return { child, listening, exited };
+}
+function stop(child) { child.kill('SIGKILL'); children.delete(child); }
+
+// Every built file must be reachable through the real middleware and allowlist, not only the ones a page happens to load.
+async function assetCheck() {
+  const { child, listening, exited } = startPreview();
+  try {
+    const [origin] = await timeLimit(Promise.race([listening, exited]), 15_000, 'Preview did not report its address');
+    const types = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml',
+      '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+    const files = (await readdir('web/praxis/dist/assets')).sort();
+    const paths = files.map(name => '/assets/' + name);
+    // Files the pages and the manifest point to must be among the built ones.
+    const referenced = new Set();
+    for (const page of ['index.html', 'subscriptions.html', 'webmail.html', '404.html']) {
+      const html = await readFile('web/praxis/dist/' + page, 'utf8');
+      for (const match of html.matchAll(/(?:src|href)="(\/assets\/[^"?#]+)/g)) referenced.add(match[1]);
+    }
+    for (const path of referenced) assert.ok(paths.includes(path), 'Referenced but not built: ' + path);
+    for (const path of [...paths, '/watchdog-sw.js']) {
+      const response = await fetch(origin + path, { redirect: 'manual' });
+      const body = Buffer.from(await response.arrayBuffer());
+      assert.equal(response.status, 200, path);
+      const expectedType = types[path.slice(path.lastIndexOf('.'))] ?? 'text/javascript';
+      assert.ok((response.headers.get('content-type') || '').startsWith(expectedType), path + ' ' + response.headers.get('content-type'));
+      assert.equal(response.headers.get('x-content-type-options'), 'nosniff', path);
+      assert.ok(body.length > 0, path + ' is empty');
+      const onDisk = await readFile('web/praxis/dist' + path);
+      assert.ok(body.equals(onDisk), path + ' differs from the built file');
+    }
+    console.log('assets', paths.length + 1, 'files served by the middleware');
+  } finally { stop(child); }
+}
+async function suite(width, name, check) {
+  const { child, listening, exited } = startPreview(name === 'member' ? ['--member'] : []);
   const page = await browser.newPage({ viewport: { width, height: 900 }, locale: 'pt-BR',
     timezoneId: 'America/Campo_Grande', reducedMotion: 'reduce' });
   page.setDefaultTimeout(7000);
@@ -134,14 +170,14 @@ async function suite(width, name, check) {
     console.error(name, width, errors, await describe(page));
     throw error;
   } finally {
-    child.kill('SIGKILL');
-    children.delete(child);
+    stop(child);
     await within(page.unrouteAll({ behavior: 'ignoreErrors' }).then(() => page.close()), 5000);
   }
 }
 
 let failed = true;
 try {
+  await assetCheck();
   for (const width of [390, 1200]) {
     await suite(width, 'career', async (page, visit, shot) => {
       await visit('/', 'Orion Test');
