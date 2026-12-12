@@ -67,8 +67,9 @@ Run the unchanged 60 Applications cases plus these named browser cases. Capture 
 8. keys — decision errors, changed reason, previous fingerprint and disabled state.
 9. conflict — two contexts, stale decision after a real PATCH.
 10. transitions — select, restore, PATCH and failures.
-11. draft — identity, suggestion role, guard, payload and navigation.
+11. draft — identity, suggestion role, guard, payload and real invalid_input response.
 12. submitted — state entry, unchecked gate, collision, retry and property order.
 13. integrations — status, diagnostics and empty history.
 14. handoff — templates, files, redactions, skipped entries, synchronous destinations, byte-exact download and no network.
 15. limits — empty request, oversized package, clipboard failure and download.
+16. card-submission — real checked save and application navigation.

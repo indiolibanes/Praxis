@@ -1,0 +1,153 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { createInterface } from 'node:readline';
+import { parseArgs } from 'node:util';
+import { chromium } from 'playwright-core';
+
+import { cases } from './ui-opportunities-cases.mjs';
+
+const { values } = parseArgs({ options: {
+  base: { type: 'string' },
+  head: { type: 'string', default: '.' },
+  output: { type: 'string', default: 'dist/opportunities-scenarios' },
+  verify: { type: 'boolean' },
+  migrated: { type: 'boolean' },
+  scenario: { type: 'string' },
+} });
+const scenarios = Object.entries(cases).filter(([name]) => !values.scenario || name === values.scenario);
+assert.ok(scenarios.length, 'No matching scenario');
+assert.ok(values.base || values.verify, 'Use --verify or supply --base <built checkout>');
+const clock = '2026-06-15T15:00:00Z';
+const output = resolve(values.output);
+await mkdir(output, { recursive: true });
+
+async function withPreview(checkout, run) {
+  const child = spawn(process.execPath, ['scripts/ui-preview.mjs', '--exit-with-parent'], {
+    cwd: resolve(checkout), env: { ...process.env, PRAXIS_PREVIEW_NOW: clock }, stdio: ['pipe', 'pipe', 'inherit'],
+  });
+  const lines = createInterface({ input: child.stdout });
+  try {
+    const [origin] = await once(lines, 'line', { signal: AbortSignal.timeout(15000) });
+    assert.match(origin, /^http:\/\/127\.0\.0\.1:\d+$/);
+    await run(origin);
+  } finally {
+    lines.close();
+    child.kill();
+  }
+}
+
+function locationOf(url) {
+  const { pathname, search, hash } = new URL(url);
+  return pathname + search + hash;
+}
+function normalized(value) {
+  const ids = new Map();
+  return JSON.parse(JSON.stringify(value).replace(
+    /chips-[a-z0-9]{8}\b|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}/gi,
+    id => {
+      if (!ids.has(id)) ids.set(id, 'uuid-' + ids.size);
+      return ids.get(id);
+    },
+  ));
+}
+
+function stateOfDocument() {
+  const root = document.querySelector('[data-praxis-results]');
+  function markup(node) {
+    const clone = node.cloneNode(true);
+    function sort(element) {
+      const attributes = [...element.attributes].sort((a, b) => a.name.localeCompare(b.name, 'en'));
+      for (const attr of attributes) element.removeAttribute(attr.name);
+      for (const attr of attributes) element.setAttribute(attr.name, attr.value);
+    }
+    sort(clone);
+    clone.querySelectorAll('*').forEach(sort);
+    return clone.outerHTML;
+  }
+  const actions = document.querySelector('[data-praxis-actions]');
+  const active = document.activeElement;
+  return {
+    title: document.title,
+    message: document.querySelector('[data-praxis-message]').textContent,
+    mode: document.querySelector('[data-praxis-mode]').textContent,
+    actions: [!actions.hidden, actions.innerText],
+    navigation: [...document.querySelectorAll('[data-praxis-nav] [aria-current]')]
+      .map(el => [el.getAttribute('href'), el.getAttribute('aria-current')]),
+    results: root.innerText,
+    markup: markup(root),
+    focus: [active.tagName, active.getAttribute('aria-label'), active.labels?.[0]?.textContent ?? active.textContent.slice(0, 120)],
+    fields: [...root.querySelectorAll('input,select,textarea,button')].map(el => [
+      el.tagName, el.type, el.value, el.disabled, el.checked, el.tagName === 'SELECT' ? el.selectedIndex : null,
+    ]),
+  };
+}
+
+async function record(browser, origin, name, scenario, migrated) {
+  const page = await browser.newPage({
+    viewport: { width: 1200, height: 900 }, locale: 'pt-BR', timezoneId: 'America/Campo_Grande',
+    serviceWorkers: 'block', reducedMotion: name === 'entrance-motion' ? 'no-preference' : 'reduce',
+  });
+  page.setDefaultTimeout(5000);
+  await page.clock.setFixedTime(new Date(clock));
+  const requests = [], errors = [], checkpoints = [], assets = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('request', req => {
+    const path = locationOf(req.url());
+    if (path.startsWith('/assets/')) assets.push(path);
+    if (path.startsWith('/api/')) requests.push([req.method(), path, req.postData()]);
+  });
+  await page.context().route('**/*', route => route.request().url().startsWith(origin + '/')
+    ? route.fallback() : route.abort());
+  const snapshot = async () => {
+    await page.waitForLoadState('networkidle');
+    const state = await page.evaluate(stateOfDocument);
+    const missing = await page.locator('.praxis-feedback:not([role=status]),.praxis-count:not([role=status])').allTextContents();
+    for (const line of missing) assert.equal(line, 'O descarte é uma decisão pessoal, não uma rejeição pelo empregador.');
+    checkpoints.push([locationOf(page.url()), state]);
+  };
+  try {
+    await scenario({ page, origin, snapshot, requests, browser });
+    await snapshot();
+    assert.deepEqual(errors, []);
+    if (migrated) {
+      for (const path of ['praxis','integration']) assert.ok(!assets.includes('/assets/' + path + '.js'), path);
+      const view = name === 'card-submission' ? 'opportunities' : new URL(page.url()).searchParams.get('view');
+      assert.equal(assets.includes('/assets/applications.js'), name === 'card-submission');
+      for (const chunk of ['opportunities','handoff']) {
+        assert.equal(assets.includes('/assets/' + chunk + '.js'), view === chunk, chunk);
+      }
+    }
+    return { observed: normalized({ requests, checkpoints, errors }), assets };
+  } finally { await page.close(); }
+}
+
+async function collect(browser, checkout, label, migrated) {
+  const result = {};
+  for (const [name, scenario] of scenarios) {
+    console.log(label, name);
+    await withPreview(checkout, async origin => {
+      result[name] = await record(browser, origin, name, scenario, migrated);
+    });
+    await writeFile(output + '/' + label + '.json', JSON.stringify(result, null, 2));
+  }
+  return result;
+}
+const browser = await chromium.launch({ executablePath: process.env.PRAXIS_TEST_CHROMIUM || 'google-chrome' });
+try {
+  const base = values.base ? await collect(browser, values.base, 'base', false) : null;
+  const head = await collect(browser, values.head, 'head', Boolean(values.migrated));
+  if (base) {
+    const differences = Object.keys(base).filter(name => {
+      try { assert.deepEqual(head[name].observed, base[name].observed); return false; }
+      catch { return true; }
+    });
+    await writeFile(output + '/comparison.json', JSON.stringify({ scenarios: scenarios.length, differences }, null, 2) + '\n');
+    assert.deepEqual(differences, []);
+  }
+  console.log(scenarios.length + ' Opportunity browser scenarios' + (base ? ' matched both checkouts' : ' passed'));
+} finally {
+  await browser.close();
+}
