@@ -2,6 +2,7 @@ import { createApplication, getApplication, listApplications, updateApplication 
 import { applicationMarkdown } from '../../../../../../src/markdown-export.mjs';
 import {createQuestion,listQuestions,saveAnswer,answerHistory,confirmSubmittedAnswer,createKnowledge,reviseKnowledge,searchKnowledge,knowledgeHistory,linkKnowledgeAnswer,linkKnowledgeTag,listKnowledgeReferences} from '../../../../../../src/knowledge-service.mjs';
 
+import { recordApplicationFeedback } from '../../../../../../src/application-lifecycle.mjs';
 import { runApplicationTool } from '../../../../../../mcp/application-tools.mjs';
 import { getAccount, inviteAccount, listAccounts, setAccountStatus } from '../../../../../../src/accounts.mjs';
 import { suggestDraft } from '../../../../../../src/draft-suggestions.mjs';
@@ -86,7 +87,10 @@ export async function onRequest({request,env,params,data}, { standalone = false 
       if (payload.tool === 'praxis_decide_opportunity' && env.PRAXIS_OPPORTUNITIES_OWNER_WRITE !== 'true') {
         return json({error:'write_denied'},403);
       }
-      const result = await runApplicationTool(db, account, data.cloudflareAccess.JWT.payload.sub, payload.tool, payload.arguments);
+      const principal = data.cloudflareAccess.JWT.payload.sub;
+      const result = standalone && payload.tool === 'praxis_record_application_feedback'
+        ? await recordApplicationFeedback(db, account, principal, payload.arguments)
+        : await runApplicationTool(db, account, principal, payload.tool, payload.arguments);
       return json(result, result.error === 'not_found' ? 404 : result.error ? 409 : 200);
     }
     if (method === 'GET' && parts.length === 1 && parts[0] === 'diagnostics') {

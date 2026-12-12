@@ -8,13 +8,14 @@ export interface Application {
   role: string;
   reference_number: number;
   status: string;
+  feedback_status?: 'on_hold' | null;
   company_name: string | null;
   platform_name: string | null;
   submitted_at: string | null;
 }
 
 export const labels: Record<string, string> = {
-  discovered: 'Encontrada', evaluating: 'Em avaliação', preparing: 'Em preparação', submitted: 'Enviada',
+  on_hold: 'Em pausa', discovered: 'Encontrada', evaluating: 'Em avaliação', preparing: 'Em preparação', submitted: 'Enviada',
   screening: 'Triagem', interview: 'Entrevista', technical_assessment: 'Avaliação técnica', offer: 'Proposta',
   rejected: 'Não aprovada', withdrawn: 'Retirada', hired: 'Contratação', closed_without_response: 'Encerrada sem resposta', archived: 'Arquivada',
 };
@@ -34,10 +35,15 @@ export async function records() {
   return items;
 }
 
+export function applicationStatus(item: Application) {
+  return item.feedback_status ?? item.status;
+}
+
 const active = new Set(['submitted','screening','interview','technical_assessment','offer']);
 
 function Recent({ item }: { item: Application }) {
-  const highlight = ['interview','offer','hired'].includes(item.status);
+  const status = applicationStatus(item);
+  const highlight = ['interview','offer','hired'].includes(status);
   const meta = [item.platform_name || 'Plataforma não informada',
     item.submitted_at ? 'enviada em ' + date(item.submitted_at) : 'sem data de envio',
     '#' + String(item.reference_number).padStart(3, '0')].join(' · ');
@@ -48,7 +54,7 @@ function Recent({ item }: { item: Application }) {
         <strong className="praxis-row__title">{item.role}</strong>
         <span className="praxis-row__text">{item.company_name || 'Empresa não informada'}</span>
         <span className="praxis-row__meta">{meta}</span>
-        <span className={highlight ? 'praxis-chip praxis-chip--gold' : 'praxis-chip'}>{labels[item.status] || 'Não informada'}</span>
+        <span className={highlight ? 'praxis-chip praxis-chip--gold' : 'praxis-chip'}>{labels[status] || 'Não informada'}</span>
       </span>
     </a>
   </article>;
@@ -62,12 +68,12 @@ export function Overview({ items, section }: { items: Application[]; section: HT
   return <>
     <a href="?view=applications" className="praxis-balance">
       <span className="praxis-balance__title">Processos ativos</span>
-      <strong className="praxis-balance__value">{items.filter(item => active.has(item.status)).length}</strong>
+      <strong className="praxis-balance__value">{items.filter(item => active.has(applicationStatus(item))).length}</strong>
       <span className="praxis-balance__hint">{'de ' + items.length + (items.length === 1 ? ' candidatura registrada' : ' candidaturas registradas')}</span>
     </a>
     <dl className="praxis-metrics praxis-metrics--three">
-      <div className="praxis-metric"><dt>Entrevistas</dt><dd>{items.filter(item => item.status === 'interview').length}</dd></div>
-      <div className="praxis-metric"><dt>Propostas</dt><dd>{items.filter(item => item.status === 'offer').length}</dd></div>
+      <div className="praxis-metric"><dt>Entrevistas</dt><dd>{items.filter(item => applicationStatus(item) === 'interview').length}</dd></div>
+      <div className="praxis-metric"><dt>Propostas</dt><dd>{items.filter(item => applicationStatus(item) === 'offer').length}</dd></div>
       <div className="praxis-metric"><dt>Plataformas</dt><dd>{new Set(items.map(item => item.platform_name).filter(Boolean)).size}</dd></div>
     </dl>
     <h2 className="praxis-subheading">Candidaturas recentes</h2>

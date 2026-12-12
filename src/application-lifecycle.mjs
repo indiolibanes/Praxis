@@ -68,6 +68,44 @@ async function receipt(db, principal, operation, input) {
   };
 }
 
+const feedbackOutcomes = new Set(['on_hold', 'screening', 'interview', 'technical_assessment', 'offer', 'rejected', 'hired']);
+
+export async function recordApplicationFeedback(db, account, principal, input) {
+  keys(input, ['id', 'revision', 'key', 'outcome', 'channel', 'received_on', 'description']);
+  requireAccount(account);
+  const id = identifier(input.id);
+  const expected = revision(input.revision);
+  if (!feedbackOutcomes.has(input.outcome) || !['email', 'manual'].includes(input.channel)) {
+    throw new TypeError('Invalid feedback outcome or channel');
+  }
+  const description = string(input.description, 4000, 'feedback').trim();
+  const receivedOn = input.received_on === undefined ? null : date(input.received_on);
+  if (!principal) throw new TypeError('Principal required');
+  const tx = await receipt(db, JSON.stringify([account, principal]), 'recruiter_feedback', input);
+  if (tx.previous) return tx.previous;
+  const current = await db.prepare(`SELECT status, revision, submitted_at FROM applications
+    WHERE id=? AND account_id=? AND merged_into_id IS NULL`).bind(id, account).first();
+  if (!current) return {error:'not_found'};
+  if (current.revision !== expected) return {error:'revision_conflict'};
+  if (current.status === 'archived' || (!current.submitted_at && !submitStates.has(current.status))) {
+    return {error:'feedback_requires_submission'};
+  }
+
+  const time = stamp();
+  const status = input.outcome === 'on_hold' ? current.status : input.outcome;
+  const conditions = [{
+    sql:'EXISTS (SELECT 1 FROM applications WHERE id=? AND account_id=? AND revision=? AND merged_into_id IS NULL)',
+    args:[id, account, expected],
+  }];
+  return tx.commit({id, revision:expected + 1, outcome:input.outcome}, conditions, [
+    db.prepare(`INSERT INTO application_events(id,application_id,event_type,previous_status,new_status,event_at,description,source,created_at)
+      SELECT ?,?,'recruiter_feedback',?,?,?,?,?,? WHERE ${tx.guard}`)
+      .bind(tx.nonce, id, current.status, input.outcome, receivedOn ?? time, description, input.channel, time, ...tx.args),
+    db.prepare(`UPDATE applications SET status=?,updated_at=?,revision=revision+1
+      WHERE id=? AND account_id=? AND ${tx.guard}`).bind(status, time, id, account, ...tx.args),
+  ]);
+}
+
 export async function findDuplicates(db, account, input) {
   keys(input, ['id', 'company', 'role', 'platform', 'external_job_id', 'job_url']);
   const rows = await applicationCandidates(db, requireAccount(account));
