@@ -137,4 +137,27 @@ export async function verifyData(browser, origin) {
     assert.ok(await page.locator('[data-praxis-nav]').isVisible(), 'null item: navigation survives');
     assert.deepEqual(errors, [], 'null item: no uncaught error');
   } finally { await page.close(); }
+  // Knowledge: an answer without a list fails like a failed request; malformed details fail inside their own block.
+  {
+    const { page, errors } = await openWith(browser, origin, '/?view=knowledge', path =>
+      path === '/api/praxis/v1/knowledge' ? {} : undefined);
+    try {
+      assert.equal(await page.locator('[data-praxis-message]').innerText(), messages.network, 'knowledge without items: message');
+      assert.ok(await page.locator('[data-praxis-actions]').isVisible(), 'knowledge without items: actions');
+      assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+  }
+  {
+    const entry = { id: '00000000-0000-4000-8000-0000000000aa', title: 'Synthetic title', content: 'Synthetic content' };
+    const { page, errors } = await openWith(browser, origin, '/?view=knowledge', path =>
+      path === '/api/praxis/v1/knowledge' ? { items: [entry] } : path.endsWith('/versions') ? { items: [] } :
+      path.endsWith('/references') ? {} : undefined);
+    try {
+      await page.locator('summary', { hasText: 'Versões e referências' }).click();
+      await page.locator('details p', { hasText: messages.network }).waitFor();
+      assert.equal(await page.locator('h2', { hasText: 'Banco de respostas' }).count(), 1, 'details failure keeps the view');
+      assert.equal(await page.locator('[data-praxis-message]').innerText(), '', 'details failure stays inside the details');
+      assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+  }
 }

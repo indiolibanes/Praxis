@@ -5,10 +5,7 @@ import { failure } from './failure';
 
 const api = '/api/praxis/v1/knowledge';
 interface Entry { id: string; title: string; content: string }
-interface Details {
-  versions: { items: { version_number: number; content: string }[] };
-  refs: { tags: { name: string }[]; categories: { name: string }[]; answers: { application_id: string }[] };
-}
+interface Details { names: string[]; applications: string[]; versions: string[] }
 
 function Answer({ item }: { item: Entry }) {
   const [feedback, setFeedback] = useState('');
@@ -28,7 +25,13 @@ function Answer({ item }: { item: Entry }) {
     try {
       const base = api + '/' + encodeURIComponent(item.id);
       const [versions, refs] = await Promise.all([requestPraxis(base + '/versions'), requestPraxis(base + '/references')]);
-      setDetails({ versions, refs });
+      // Read every field inside the try block: a malformed answer must fail here, next to the details,
+      // not while rendering.
+      setDetails({
+        names: [...refs.tags, ...refs.categories].map((tag: { name: string }) => tag.name),
+        applications: refs.answers.map((answer: { application_id: string }) => answer.application_id),
+        versions: versions.items.map((version: { version_number: number; content: string }) => 'Versão ' + version.version_number + ' · ' + version.content),
+      });
     } catch (reason) { setError(failure(reason)); }
   }
   return <article className="praxis-entry">
@@ -42,13 +45,11 @@ function Answer({ item }: { item: Entry }) {
       <summary>Versões e referências</summary>
       {error && <p>{error}</p>}
       {details && <>
-        {[...details.refs.tags, ...details.refs.categories].map((tag, i) => <p key={i}>{tag.name}</p>)}
-        {details.refs.answers.map((answer, i) => <p key={i}>
-          <a href={'?view=applications&app=' + encodeURIComponent(answer.application_id)}>Candidatura relacionada</a>
+        {details.names.map((name, i) => <p key={i}>{name}</p>)}
+        {details.applications.map((id, i) => <p key={i}>
+          <a href={'?view=applications&app=' + encodeURIComponent(id)}>Candidatura relacionada</a>
         </p>)}
-        {details.versions.items.map(version => <p className="praxis-answer" key={version.version_number}>
-          {'Versão ' + version.version_number + ' · ' + version.content}
-        </p>)}
+        {details.versions.map((text, i) => <p className="praxis-answer" key={i}>{text}</p>)}
       </>}
     </details>
   </article>;
@@ -60,7 +61,10 @@ export function Knowledge({ section, fail }: { section: HTMLElement; fail: (reas
   useLayoutEffect(() => {
     const input = query.current!;
     input.value = new URLSearchParams(location.search).get('q') || '';
-    void requestPraxis(api + '?q=' + encodeURIComponent(input.value)).then(data => setItems(data.items)).catch(fail);
+    void requestPraxis(api + '?q=' + encodeURIComponent(input.value)).then(data => {
+      if (!Array.isArray(data.items)) throw new TypeError('The knowledge answer has no list of entries');
+      setItems(data.items);
+    }).catch(fail);
   }, [fail]);
   useLayoutEffect(() => { if (items) settle(section); }, [items, section]);
   return <>
