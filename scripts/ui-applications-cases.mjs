@@ -591,3 +591,54 @@ cases['entrance-motion'] = async test => {
   await test.waitText('1 candidatura encontrada.');
   await test.page.waitForFunction(() => !document.querySelector('[data-praxis-results]').classList.contains('praxis-enter'));
 };
+
+cases['draft-full-navigation'] = async test => {
+  await openNew(test, true);
+  await identity(test);
+  detailAnswer(test);
+  test.respond('praxis_upsert_application', { json: { id: record.id } });
+  await Promise.all([
+    test.page.waitForNavigation(),
+    test.button('Salvar rascunho').click(),
+  ]);
+  await test.waitText('Há versões ou eventos mais antigos disponíveis pela API.');
+  assert.equal(new URL(test.page.url()).search, '?view=applications&app=case-detail');
+  assert.equal(test.requests.filter(req => req.path === test.api + 'session').length, 2);
+};
+
+cases['answer-existing-current-version'] = async test => {
+  detailAnswer(test);
+  await test.open(detailPath);
+  await test.button('Editar respostas').click();
+  await test.field('Pergunta').selectOption(question.id);
+  const answer = test.field('Nova versão da resposta');
+  assert.equal(await answer.inputValue(), version.content);
+  await answer.fill('Versão em verificação');
+  await test.field('Texto enviado sem confirmação da versão exata').check();
+  test.respond('praxis_save_application_answers', { status: 409, json: { error: 'revision_conflict' } });
+  await writeCase(test, 'save_application_answers', 'Salvar versão',
+    'A operação não foi concluída. Recarregue se o registro tiver mudado.');
+  const { key, ...payload } = test.post('save_application_answers')[0];
+  assert.match(key, /^[0-9a-f-]{36}$/i);
+  assert.deepEqual(payload, { id: record.id, revision: 19, answers: [{
+    question_id: question.id, expected_version_id: version.id, content: 'Versão em verificação', state: 'unverified',
+  }] });
+};
+
+cases['merge-full-navigation'] = async test => {
+  detailAnswer(test);
+  test.respond('praxis_find_duplicates', { json: { items: [
+    { ...record, id: 'case-merge', reference_number: 109, evidence: 'job_identity', revision: 4 },
+  ] } });
+  test.respond('praxis_merge_duplicates', { json: { id: record.id } });
+  await test.open(detailPath);
+  await test.button('Mesclar duplicatas').click();
+  test.confirm(true);
+  await Promise.all([
+    test.page.waitForNavigation(),
+    test.button('Incorporar #109').click(),
+  ]);
+  await test.button('Editar respostas').waitFor();
+  assert.equal(test.requests.filter(req => req.path === test.api + 'session').length, 2);
+  assert.equal(test.post('merge_duplicates').length, 1);
+};

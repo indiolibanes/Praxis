@@ -109,3 +109,47 @@ Use an isolated real preview with a synthetic database. Inject extra data throug
 Plant mutations in disposable copies for key reuse, key regeneration, every revision guard, each native gate, the explicit submission checkbox and write feedback. Record the assertion and failure for each. For visual comparison, keep the stage 4 six groups and opportunity route at both widths plus all existing suite captures. Report exact manifest equality, matches to a reference capture state, reproduced variations and unexplained differences independently.
 
 The two-checkout command after building both trees is `PRAXIS_TEST_CHROMIUM=/absolute/path/to/chromium node scripts/ui-applications-check.mjs --base /path/to/main --head /path/to/head --output /fresh/output`. Use `--migrated` when the head has the React route wiring. For a single tree use `--verify`. The output stores `base.json` and `head.json` on a comparison, and `comparison.json` lists differing cases. Run a case alone with `--scenario <name>`.
+
+## Bundle and browser measurements
+
+The base is live main `79db0e6`. The candidate build is unit 8 at `cca85fd`. The bundle measurements use the same local Chromium and clean builds as the visual suite. The JS entries below are the files involved in the route split. All other built JS and CSS byte counts agree, including the Radar and PDF chunks.
+
+| Bundle | Main bytes | Stage 4 bytes | Main gzip bytes | Stage 4 gzip bytes |
+| --- | ---: | ---: | ---: | ---: |
+| `standalone.js` | 243763 | 228968 | 75817 | 71377 |
+| `standalone-runtime.js` | absent | 15476 | absent | 5817 |
+| `applications.js` | absent | 24187 | absent | 7982 |
+| `praxis.js` | 174203 | 174203 | 48764 | 48764 |
+| `integration.js` | 2145 | 2145 | 1142 | 1142 |
+
+Applications and application detail use 268,631 raw bytes and 85,176 gzip bytes across the three React entries. The former shared shell and career entry used 417,966 raw bytes and 124,581 gzip bytes together. That saves 149,335 raw bytes and 39,405 gzip bytes for either Applications route. The shared shell and its statically imported runtime together add 681 raw bytes and 1,377 gzip bytes to the other routes.
+
+Local Chromium 158.0.8127.0, uncompressed loopback, 1200 × 900, reduced motion, and a fresh browser context per load. Each route and CPU setting has 12 interleaved main/head pairs with the starting tree alternating. There are 96 pairs and 192 page loads. Each cell reports median and interquartile range in milliseconds. The script metric is CDP ScriptDuration sampled at network idle.
+
+Content ready is the first nonempty text in the results section. It first sees the list heading on Applications. The separate first-data selector observes the first result row there, the first fact on detail, the first recent application row on Overview, and the first listing article on Opportunities. Data is synthetic and served by the preview handlers.
+
+| Route | CPU | Content ready main → head | First data main → head | Script main → head |
+| --- | --- | --- | --- | --- |
+| Applications | 1× | 64.4 [59.6, 76.6] → 53.5 [51.3, 61.3] | 69.7 [63.9, 79.7] → 57.8 [56.1, 65.1] | 27.3 [26.0, 33.7] → 19.4 [17.7, 24.9] |
+| Applications | 4× | 192.4 [180.8, 197.9] → 165.0 [159.1, 183.7] | 201.1 [188.9, 214.5] → 192.7 [179.6, 206.0] | 103.3 [99.2, 107.8] → 78.3 [73.1, 83.4] |
+| Application detail | 1× | 61.8 [59.0, 64.9] → 52.7 [51.1, 54.9] | 61.8 [59.1, 64.9] → 52.7 [51.1, 55.0] | 25.8 [24.7, 27.2] → 16.7 [15.6, 20.4] |
+| Application detail | 4× | 196.8 [184.4, 207.3] → 165.5 [157.0, 170.8] | 197.1 [184.5, 207.3] → 165.9 [157.0, 171.1] | 102.6 [99.9, 109.9] → 74.8 [72.7, 80.3] |
+| Overview | 1× | 48.7 [46.1, 52.5] → 52.6 [50.4, 55.0] | 48.7 [46.1, 52.6] → 52.7 [50.5, 55.0] | 19.4 [18.9, 21.9] → 16.4 [14.9, 19.1] |
+| Overview | 4× | 151.0 [145.1, 156.8] → 167.6 [160.0, 182.5] | 151.1 [145.7, 157.1] → 168.0 [160.4, 182.6] | 71.5 [67.1, 74.5] → 72.3 [71.0, 79.5] |
+| Opportunities | 1× | 72.4 [70.4, 74.7] → 73.4 [72.1, 74.8] | 72.5 [70.4, 74.7] → 73.4 [72.1, 74.8] | 26.8 [26.0, 30.9] → 23.0 [22.3, 25.4] |
+| Opportunities | 4× | 222.1 [212.3, 230.3] → 226.6 [208.2, 242.4] | 222.1 [213.0, 230.3] → 226.8 [208.2, 242.4] | 106.3 [98.1, 108.9] → 96.4 [94.1, 102.7] |
+
+| Route | CPU | Paired content delta | Paired first-data delta | Paired script delta |
+| --- | --- | --- | --- | --- |
+| Applications | 1× | -11.5 [-17.7, -7.7] | -10.6 [-18.6, -4.8] | -8.3 [-10.1, -7.8] |
+| Applications | 4× | -18.5 [-36.9, -9.2] | -9.5 [-31.6, 15.0] | -25.6 [-33.7, -17.8] |
+| Application detail | 1× | -6.2 [-10.7, -4.3] | -6.3 [-10.7, -4.4] | -8.9 [-10.6, -7.9] |
+| Application detail | 4× | -27.9 [-39.0, -21.4] | -28.2 [-38.9, -21.2] | -25.8 [-30.3, -23.4] |
+| Overview | 1× | 3.5 [0.8, 5.6] | 3.6 [0.8, 5.6] | -2.8 [-5.1, 0.0] |
+| Overview | 4× | 11.2 [9.5, 23.1] | 11.8 [8.9, 22.9] | -0.2 [-2.1, 5.1] |
+| Opportunities | 1× | 1.9 [-1.8, 3.7] | 1.9 [-1.8, 3.6] | -4.2 [-4.8, -3.0] |
+| Opportunities | 4× | -4.6 [-8.9, 28.0] | -4.5 [-9.0, 27.4] | -7.2 [-14.4, 3.2] |
+
+Applications and detail improve in both settings. Overview's 4× paired first-data median increases by 11.8 ms. Opportunities' median paired script time decreases by 7.2 ms at 4×, and its paired first-data spread spans both signs. The figures describe this environment with synthetic records and local preview. No production network, browser cache, deployment, physical device, or service latency was measured.
+
+Reproduce from the candidate tree with `PRAXIS_TEST_CHROMIUM=/absolute/path/to/chromium node scripts/ui-applications-perf.mjs /path/to/built-main /path/to/built-head /fresh/output`. Keep `samples.json` to inspect the pairs and `summary.json` for the median, quartiles and range.
