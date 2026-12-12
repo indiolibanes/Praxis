@@ -51,3 +51,8 @@ test('CI checks the strict TSX project without emitting code before the browser 
   assert.equal(compilerOptions.jsx, 'react-jsx');
   assert.ok(include.includes('**/*.tsx'));
 });
+
+test('CI exercises shell ownership and install contracts after the baseline', () => {
+  const run = parse(workflow).jobs.test.steps.find(step => step.run?.includes('node scripts/ui-check.mjs')).run;
+  assert.match(run, /node scripts\/ui-check\.mjs\s+PRAXIS_TEST_CHROMIUM=.* node scripts\/ui-equivalence\.mjs dist\/equivalence --verify/);
+});

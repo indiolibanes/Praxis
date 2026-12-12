@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict';
+
+// Installed before any application module. Keep this independent of the React implementation.
+export function observeShell(mode) {
+  const probe = window.shellProbe = { listeners: {}, prompts: 0, violations: [] };
+  document.addEventListener('securitypolicyviolation', event => probe.violations.push(event.violatedDirective));
+  if (mode === 'standalone') {
+    const media = window.matchMedia.bind(window);
+    window.matchMedia = query => media(query === '(display-mode: standalone)' ? 'all' : query);
+  }
+  probe.offer = () => {
+    const event = new Event('beforeinstallprompt', { cancelable: true });
+    event.prompt = async () => { probe.prompts++; };
+    return !window.dispatchEvent(event);
+  };
+  const add = EventTarget.prototype.addEventListener;
+  EventTarget.prototype.addEventListener = function(type, ...args) {
+    add.call(this, type, ...args);
+    if ((this === document && ['click', 'keydown'].includes(type)) ||
+        (this === window && ['beforeinstallprompt', 'appinstalled'].includes(type))) {
+      probe.listeners[type] = (probe.listeners[type] || 0) + 1;
+      if (mode === 'early' && type === 'beforeinstallprompt') probe.prevented = probe.offer();
+    }
+  };
+}
+
+export function shellState() {
+  return ['nav', 'mode', 'account', 'message', 'actions'].map(hook =>
+    document.querySelector('[data-praxis-' + hook + ']').outerHTML);
+}
+
+export async function verifyRoute(page, name, controls, assets, requests, before) {
+  if (name === 'integrations') {
+    assert.equal(await page.locator('a[href="/api/praxis/v1/diagnostics"]').count(), 1);
+  }
+  const hooks = ['mode', 'account', 'account-initial', 'account-label', 'nav', 'radar', 'watchdog',
+    'message', 'actions', 'results', 'install'];
+  for (const hook of [...hooks.map(key => 'data-praxis-' + key), 'data-career-menu']) {
+    assert.equal(await page.locator('[' + hook + ']').count(), 1, name + ' ' + hook);
+  }
+  const migrated = ['overview', 'history', 'career', 'knowledge', 'documents', 'integrations'].includes(name);
+  const entry = ['mail', 'webmail'].includes(name) ? 'mail' :
+    name === 'subscriptions' || name.startsWith('watch-') ? 'watchdog' : name === 'radar' ? 'radar' : 'praxis';
+  const modules = assets.filter(path => /^GET \/assets\/(praxis|watchdog|mail|radar|integration)\.js$/.test(path));
+  assert.deepEqual(modules, migrated ? (name === 'integrations' ? ['GET /assets/integration.js'] : []) :
+    ['GET /assets/' + entry + '.js'], name);
+  assert.equal(requests.filter(path => path === 'GET /api/praxis/v1/session').length, 1, name);
+  assert.deepEqual(controls.keys.map(([key, open, focus]) => [key, open, focus?.[0]]), [
+    ['Enter', true, 'SUMMARY'], ['Tab', true, 'A'], ['Escape', false, 'SUMMARY'],
+    ['Space', true, 'SUMMARY'], ['leave', false, undefined],
+  ], name);
+  assert.ok(controls.install.visible && controls.install.help.includes('Instalar app'), name);
+  const menu = page.locator('[data-career-menu]');
+  await menu.locator('summary').click();
+  assert.ok(await menu.evaluate(el => el.open));
+  await page.locator('h1').click();
+  assert.equal(await menu.evaluate(el => el.open), false);
+  assert.equal(await page.evaluate(() => window.shellProbe.offer()), true);
+  await page.locator('#praxis-install-help').waitFor({ state: 'hidden' });
+  await page.locator('[data-praxis-install] button').click();
+  await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
+  await page.locator('[data-praxis-install]').waitFor({ state: 'hidden' });
+  assert.deepEqual(await page.evaluate(shellState), before, name + ' after install renders');
+  const probe = await page.evaluate(() => window.shellProbe);
+  assert.equal(probe.prompts, 1);
+  assert.deepEqual(probe.violations, []);
+  assert.deepEqual(probe.listeners, { click: 1, keydown: 1, beforeinstallprompt: 1, appinstalled: 1 });
+}
+
+export async function verifyInstall(browser, origin) {
+  for (const mode of ['early', 'standalone']) {
+    const page = await browser.newPage();
+    try {
+      const errors = [];
+      page.on('pageerror', e => errors.push(e.message));
+      page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
+      await page.addInitScript(observeShell, mode);
+      await page.goto(origin + '/?view=integrations', { waitUntil: 'networkidle' });
+      assert.equal(await page.locator('a[href="/api/praxis/v1/diagnostics"]').count(), 0);
+      const button = page.locator('[data-praxis-install] button');
+      assert.equal(await button.isVisible(), mode === 'early');
+      if (mode === 'early') {
+        await button.click();
+        assert.ok(await page.evaluate(() => window.shellProbe.prevented && window.shellProbe.prompts === 1));
+        await button.click();
+        await page.locator('#praxis-install-help').waitFor();
+      }
+      assert.deepEqual(await page.evaluate(() => window.shellProbe.violations), []);
+      assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+  }
+}

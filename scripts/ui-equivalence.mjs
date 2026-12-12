@@ -7,6 +7,9 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import { chromium } from 'playwright-core';
 
+import { observeShell, shellState, verifyInstall, verifyRoute } from './ui-shell-check.mjs';
+
+const verify = process.argv.includes('--verify');
 const output = process.argv[2] || 'dist/equivalence';
 const fixed = '2026-06-15T15:00:00Z';
 const views = ['applications','opportunities','history','knowledge','documents','handoff','integrations','accounts','resume','radar'];
@@ -72,6 +75,7 @@ async function record(browser, name, path) {
       timezoneId: 'America/Campo_Grande', reducedMotion: 'reduce' });
     try {
       page.setDefaultTimeout(10000);
+      if (verify) await page.addInitScript(observeShell, 'normal');
       await page.clock.install({ time: new Date(fixed) });
       const assets = [], requests = [], errors = [];
       page.on('pageerror', e => errors.push(e.message));
@@ -94,7 +98,9 @@ async function record(browser, name, path) {
       await page.evaluate(() => document.fonts.ready);
       const raw = await page.locator('html').evaluate(el => el.outerHTML);
       const aria = await page.locator('body').ariaSnapshot();
+      const before = verify && await page.evaluate(shellState);
       const controls = await keyboard(page);
+      if (verify) await verifyRoute(page, name, controls, assets, requests, before);
       assert.deepEqual(errors, [], name + ' errors: ' + errors.join(', '));
       const ids = new Map();
       const normalized = JSON.stringify({ raw, aria, requests, assets, controls }, null, 2)
@@ -112,5 +118,6 @@ const browser = await chromium.launch({ executablePath: process.env.PRAXIS_TEST_
 try {
   const pending = Object.entries(routes);
   while (pending.length) await Promise.all(pending.splice(0, 2).map(([name,path]) => record(browser,name,path)));
+  if (verify) await preview(true, origin => verifyInstall(browser, origin));
   console.log(Object.keys(routes).length, 'route dumps');
 } finally { await browser.close(); }
