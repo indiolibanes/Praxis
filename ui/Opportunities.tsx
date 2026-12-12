@@ -1,0 +1,255 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import indeedLogo from '../web/praxis/indeed.svg';
+import { initials } from '../web/share/src/scripts/praxis-format.js';
+import { countUp, enter, settle } from '../web/share/src/scripts/praxis-motion.js';
+import { captureView, describeRefresh, describeSync, idsOf, radarDay, radarTime } from '../web/share/src/scripts/praxis-refresh.js';
+import { failure } from './failure';
+import { availability, displayDate, filters, loadOpportunities, opportunityApi, opportunityUrl, salary, sourcePlatforms, states } from './opportunity-data';
+import type { Feed, FilterKey, Opportunity } from './opportunity-data';
+
+const filterKeys = Object.keys(filters) as FilterKey[];
+const fold = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const alpha = (a: string, b: string) => a.localeCompare(b, 'pt-BR');
+const optionLabel = (key: FilterKey, value: string) => (key === 'manual_state' ? states[value] : key === 'availability' ? availability[value] : value) ?? value;
+const resultsCount = (count: number) => count ? count + (count === 1 ? ' oportunidade encontrada.' : ' oportunidades encontradas.') : 'Nenhuma oportunidade encontrada.';
+
+function Card({ item }: { item: Opportunity }) {
+  const meta = [
+    [item.work_mode, item.location, item.employment_type].filter(Boolean).join(' · '),
+    item.salary_min == null && item.salary_max == null ? '' : salary(item),
+    [item.relevance == null ? '' : 'Relevância ' + item.relevance + '/100', 'descoberta em ' + displayDate(item.discovered_at)].filter(Boolean).join(' · '),
+  ].filter(Boolean);
+  return <article className="praxis-item opportunity-card">
+    <a className="praxis-row" href={opportunityUrl + '&opportunity=' + encodeURIComponent(item.id)}>
+      <span className="praxis-avatar" aria-hidden="true">{initials(item.company)}</span>
+      <span className="praxis-row__main">
+        <strong className="praxis-row__title">{item.role}</strong>
+        <span className="praxis-row__text">{[item.company, sourcePlatforms(item).join(', ')].filter(Boolean).join(' · ')}</span>
+        {meta.map((line, i) => <span key={i} className="praxis-row__meta">{line}</span>)}
+        <span className={(item.relevance ?? 0) >= 80 ? 'praxis-chip praxis-chip--gold' : 'praxis-chip'}>{states[item.manual_state] ?? item.manual_state}</span>
+      </span>
+    </a>
+    <div className="praxis-offer__extra">
+      {item.summary && <p className="praxis-opportunity-summary">{item.summary}</p>}
+    </div>
+  </article>;
+}
+
+function Metrics({ data }: { data: Feed }) {
+  const { items, status } = data;
+  const last = status.items.find(run => run.status === 'complete');
+  const facts = [
+    ['Última sincronização', last ? displayDate(last.completed_at) : 'Ainda não realizada'],
+    ['Novas', items.filter(item => item.manual_state === 'new').length],
+    ['Abertas', items.filter(item => item.availability === 'open').length],
+    ['Alta relevância', items.filter(item => (item.relevance ?? 0) >= 80).length],
+  ];
+  return <dl className="praxis-metrics">
+    {facts.map(([name, value]) => <div key={name} className="praxis-metric"><dt>{name}</dt><dd>{value}</dd></div>)}
+  </dl>;
+}
+
+const sortValues = {
+  match: 'Compatibilidade com meu perfil', relevance: 'Relevância', published_at: 'Publicação',
+  discovered_at: 'Descoberta', company: 'Empresa', salary: 'Remuneração',
+};
+type Sort = keyof typeof sortValues;
+const relevanceValues = { high: 'Alta · 80–100', medium: 'Média · 50–79', low: 'Baixa · 0–49', unknown: 'Não informada' };
+
+function relevanceMatches(value: number | null, query: string) {
+  if (!query) return true;
+  if (query === 'unknown') return value == null;
+  if (value == null) return false;
+  return query === (value >= 80 ? 'high' : value >= 50 ? 'medium' : 'low');
+}
+
+function sorted(a: Opportunity, b: Opportunity, sort: Sort, matches: Feed['matches']) {
+  const byDate = b.discovered_at.localeCompare(a.discovered_at);
+  if (sort === 'match') return (matches.get(b.id)?.score ?? -1) - (matches.get(a.id)?.score ?? -1) || byDate;
+  const left = sort === 'salary' ? a.salary_max ?? a.salary_min : a[sort];
+  const right = sort === 'salary' ? b.salary_max ?? b.salary_min : b[sort];
+  if (left == null || right == null) return Number(left == null) - Number(right == null) || byDate;
+  if (sort === 'company') return alpha(String(left), String(right)) || byDate;
+  return (typeof left === 'number' && typeof right === 'number' ? right - left : String(right).localeCompare(String(left))) || byDate;
+}
+
+type View = {
+  query: string; platform: string; selects: Partial<Record<FilterKey, string>>;
+  relevance: string; from: string; fitOnly: boolean; sort: Sort; panelOpen: boolean; restoreFocus?: boolean;
+};
+
+function OpportunityList({ data, history, refresh, waiting, message, kept }: {
+  kept: View | undefined;
+  data: Feed;
+  history: boolean;
+  refresh: (read: () => View, button: HTMLButtonElement) => Promise<void>;
+  waiting: boolean;
+  message: string;
+}) {
+  const [query, setQuery] = useState(kept?.query ?? '');
+  const [platform, setPlatform] = useState(kept?.platform ?? '');
+  const [selects, setSelects] = useState<Partial<Record<FilterKey, string>>>(kept?.selects ?? {});
+  const [relevance, setRelevance] = useState(kept?.relevance ?? '');
+  const [from, setFrom] = useState(kept?.from ?? '');
+  const [fit, setFit] = useState(kept?.fitOnly ?? false);
+  const [sort, setSort] = useState<Sort>(kept?.sort ?? (data.matches.size ? 'match' : 'relevance'));
+  const panel = useRef<HTMLDetailsElement>(null);
+  const grid = useRef<HTMLDivElement>(null);
+  const refreshButton = useRef<HTMLButtonElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const date = useRef<HTMLInputElement>(null);
+  const [generation, resetCards] = useState(0);
+  useLayoutEffect(() => {
+    if (kept) {
+      panel.current!.open = kept.panelOpen;
+      search.current!.value = kept.query;
+      date.current!.value = kept.from;
+      if (kept.restoreFocus) refreshButton.current!.focus();
+    }
+  }, [kept]);
+  const { items, status, matches } = data;
+  const platforms = [...new Set(items.flatMap(sourcePlatforms))].sort(alpha);
+  const activePlatform = platforms.includes(platform) ? platform : '';
+  const options = Object.fromEntries(filterKeys.map(key => [key, [...new Set(items.map(item => item[key]).filter((name): name is string => Boolean(name)))].sort(alpha)])) as Record<FilterKey, string[]>;
+  const currentFilters = filterKeys.flatMap(key => {
+    const value = selects[key];
+    return value && options[key].includes(value) ? [{ key, value }] : [];
+  });
+  const activeCount = currentFilters.length + Number(Boolean(query)) + Number(Boolean(relevance)) + Number(Boolean(from)) + Number(fit);
+  const shown = items.filter(item =>
+    fold(item.company + ' ' + item.role).includes(fold(query))
+    && (!activePlatform || sourcePlatforms(item).includes(activePlatform))
+    && currentFilters.every(({ key, value }) => item[key] === value)
+    && (!from || radarDay(item.discovered_at) >= from)
+    && (!fit || matches.get(item.id)?.fit !== false)
+    && relevanceMatches(item.relevance, relevance));
+  shown.sort((a, b) => sorted(a, b, sort === 'match' && !matches.size ? 'relevance' : sort, matches));
+  const current = useRef<View>(null);
+  useLayoutEffect(() => {
+    current.current = { query, platform: activePlatform, selects: Object.fromEntries(currentFilters.map(f => [f.key, f.value])),
+      relevance, from, sort, fitOnly: fit, panelOpen: panel.current!.open };
+  });
+  function clear() {
+    resetCards(n => n + 1);
+    search.current!.value = date.current!.value = '';
+    setQuery(''); setSelects({}); setFrom(''); setRelevance(''); setFit(false);
+  }
+
+  return <>
+    {data.truncated && <p className="control-hint">O feed atingiu o limite de consulta desta visualização.</p>}
+    <h2 className="praxis-heading">Oportunidades</h2>
+    <div className="praxis-actions">
+      <button type="button" className="praxis-button praxis-button--primary" disabled={waiting} ref={refreshButton}
+        onClick={event => void refresh(() => captureView({ ...current.current!, panelOpen: panel.current!.open }), event.currentTarget)}>
+        {status.manualSync ? 'Atualizar banco de dados' : 'Recarregar vagas'}
+      </button>
+      <a className="praxis-button" href={opportunityUrl + (history ? '' : '&history=1')}>
+        {history ? 'Ocultar oportunidades tratadas' : 'Mostrar oportunidades tratadas'}
+      </a>
+    </div>
+    <p className="praxis-feedback" role="status">{message}</p>
+    {!status.configured && <p className="control-hint">Integração aguardando configuração</p>}
+    <Metrics data={data} />
+    {status.owner && !status.ownerWrite && <p className="control-hint">Ações de vagas aguardam ativação para o proprietário.</p>}
+    <nav className="opportunity-platforms" aria-label="Filtrar oportunidades por plataforma">
+      {['', ...platforms].map(name => <button type="button" key={name} className="opportunity-platform"
+        aria-pressed={name === activePlatform} onClick={() => {
+          enter(grid.current);
+          setPlatform(name);
+          resetCards(n => n + 1);
+          settle(grid.current);
+        }}>
+        <span className="opportunity-platform__mark" aria-hidden="true">
+          {name.toLowerCase() === 'indeed' ? <img src={indeedLogo} alt="" width={20} height={20} /> : name.trim().slice(0, 1).toUpperCase() || '✦'}
+        </span>
+        <span>{name || 'Todas'}</span>
+      </button>)}
+    </nav>
+    <details ref={panel} className="opportunity-filter-panel" onChange={() => resetCards(n => n + 1)}>
+      <summary>{'Busca e filtros' + (activeCount ? ' · ' + activeCount + (activeCount === 1 ? ' ativo' : ' ativos') : '')}</summary>
+      <div className="praxis-filters">
+        <label>Buscar<input type="search" placeholder="Empresa ou cargo" ref={search} onChange={event => setQuery(event.currentTarget.value)} /></label>
+        {filterKeys.map(key => <label key={key}>{filters[key]}
+          <select value={currentFilters.find(filter => filter.key === key)?.value ?? ''} onChange={event => setSelects({ ...selects, [key]: event.currentTarget.value })}>
+            <option value="">Todas</option>
+            {options[key].map(value => <option key={value} value={value}>{optionLabel(key, value)}</option>)}
+          </select>
+        </label>)}
+        <label>Relevância<select value={relevance} onChange={event => setRelevance(event.currentTarget.value)}>
+          <option value="">Todas</option>
+          {Object.entries(relevanceValues).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select></label>
+        <label>Descobertas a partir de<input type="date" ref={date} onChange={event => setFrom(event.currentTarget.value)} /></label>
+        <label>Ordenar por<select value={sort === 'match' && !matches.size ? 'relevance' : sort} onChange={event => setSort(event.currentTarget.value as Sort)}>
+          {Object.entries(sortValues).filter(([value]) => value !== 'match' || matches.size).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select></label>
+        <label className="praxis-check" hidden={!matches.size}><input type="checkbox" checked={fit}
+          onChange={event => setFit(event.currentTarget.checked)} />Só vagas na minha modalidade e região</label>
+      </div>
+      <button type="button" className="praxis-button" disabled={!activeCount} onClick={clear}>Limpar filtros</button>
+    </details>
+    {data.incompleteProfile ? <p className="control-hint">Preencha cargos, experiências ou competências no <a href="?view=resume">seu currículo</a> para a Praxis ordenar as vagas pelo que combina com você.</p>
+      : matches.size > 0 && <p className="control-hint">Ordenadas pelo que combina com o seu currículo e as vagas que você busca. <a href="?view=resume&secao=preferencias">Ajustar preferências</a></p>}
+    <p className="praxis-count" role="status">{resultsCount(shown.length)}</p>
+    <div ref={grid} className="praxis-list">{shown.map(item => <Card key={generation + item.id} item={item} />)}</div>
+  </>;
+}
+
+export function Opportunities({ selected, history, section, fail, onWritable }: {
+  selected: string | null;
+  history: boolean;
+  section: HTMLElement;
+  fail: (error: unknown) => void;
+  onWritable: (allowed: boolean) => void;
+}) {
+  const [data, setData] = useState<Feed>();
+  const [waiting, setWaiting] = useState(false);
+  const [message, setMessage] = useState('');
+  const busy = useRef(false);
+  const [kept, setKept] = useState<View>();
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    let active = true;
+    void loadOpportunities(history, selected, onWritable).then(result => {
+      if (active) setData(result);
+    }).catch(reason => { if (active) fail(reason); });
+    return () => { active = false; };
+  }, [history, selected, fail, onWritable]);
+  useLayoutEffect(() => {
+    if (data) {
+      if (!kept) countUp(section);
+      settle(section);
+    }
+  }, [data, section, kept]);
+
+  async function refresh(read: () => View, button: HTMLButtonElement) {
+    if (!data || busy.current) return;
+    busy.current = true;
+    setWaiting(true);
+    setMessage(data.status.manualSync ? 'Sincronizando lotes do radar…' : 'Consultando o banco de vagas…');
+    let syncMessage = '';
+    try {
+      if (data.status.manualSync) {
+        const response = await fetch(opportunityApi + 'sync', { method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'manual' });
+        if (response.type === 'opaqueredirect' || response.status === 401) throw { code: 'authentication_required' };
+        if (!response.ok) throw { code: response.status === 503 ? 'service_unavailable' : 'operation_failed' };
+        syncMessage = describeSync(await response.json()) + ' ';
+      }
+      const view = read();
+      const next = await loadOpportunities(history, selected, onWritable);
+      setKept({ ...view, restoreFocus: document.activeElement === button || document.activeElement === document.body });
+      setVersion(v => v + 1);
+      setData(next);
+      setMessage(syncMessage + describeRefresh({ previousIds: idsOf(data.items), items: next.items, runs: next.status.items,
+        configured: Boolean(next.status.configured), checkedAt: radarTime(new Date()) }));
+    } catch (error) {
+      setMessage(syncMessage + failure(error));
+    } finally {
+      busy.current = false;
+      setWaiting(false);
+    }
+  }
+
+  if (!data) return null;
+  return <OpportunityList kept={kept} key={version} data={data} history={history} waiting={waiting} refresh={refresh} message={message} />;
+}
