@@ -1,18 +1,21 @@
 import { useLayoutEffect } from 'react';
-import { createRoot } from 'react-dom/client';
+import { mountOnce } from './lifetime';
 
-// One legacy view per document. The existing module picks the view and owns
-// its nodes and document listeners until navigation. Keep React children out
-// of this section so reconciliation cannot overwrite an edited form.
+function dispatch() {
+  const view = new URLSearchParams(location.search).get('view');
+  const entry = location.pathname === '/subscriptions' ? 'watchdog'
+    : location.pathname === '/webmail' || view === 'mail' ? 'mail'
+    : view === 'radar' ? 'radar' : 'praxis';
+  // Only built sibling entries are eligible, never an arbitrary query value.
+  const path = './' + entry + '.js';
+  return import(path);
+}
+
 export function LegacyMount({ host }: { host: HTMLElement }) {
   useLayoutEffect(() => {
-    // Module evaluation runs once, even if React repeats the effect.
-    void import('../web/praxis/standalone.js').catch(error => reportError(error));
-    return () => host.replaceChildren();
+    const section = host.querySelector<HTMLElement>('[data-praxis-results]');
+    if (!section) throw new Error('Missing Praxis results container');
+    return mountOnce(section, dispatch);
   }, [host]);
   return null;
 }
-
-const host = document.querySelector('[data-praxis-results]');
-if (!(host instanceof HTMLElement)) throw new Error('Missing Praxis results container');
-createRoot(host).render(<LegacyMount host={host} />);

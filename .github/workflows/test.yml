@@ -42,6 +42,7 @@ jobs:
           npm install --no-save --no-audit --no-fund playwright-core@1.56.1
           npm run build
           PRAXIS_TEST_CHROMIUM="$(command -v google-chrome)" node scripts/ui-check.mjs
+          PRAXIS_TEST_CHROMIUM="$(command -v google-chrome)" node scripts/ui-equivalence.mjs dist/equivalence --verify
       - uses: actions/upload-artifact@v4
         if: always()
         with:
