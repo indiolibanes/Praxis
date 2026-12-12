@@ -38,7 +38,10 @@ export async function verifyRoute(page, name, controls, assets, requests, before
   for (const hook of [...hooks.map(key => 'data-praxis-' + key), 'data-career-menu']) {
     assert.equal(await page.locator('[' + hook + ']').count(), 1, name + ' ' + hook);
   }
-  const migrated = ['overview', 'history', 'career', 'knowledge', 'documents', 'integrations'].includes(name);
+  const application = ['applications', 'application'].includes(name);
+  const migrated = application || ['overview', 'history', 'career', 'knowledge', 'documents', 'integrations'].includes(name);
+  assert.deepEqual(assets.filter(path => path === 'GET /assets/applications.js'),
+    application ? ['GET /assets/applications.js'] : [], name + ' application chunk');
   const entry = ['mail', 'webmail'].includes(name) ? 'mail' :
     name === 'subscriptions' || name.startsWith('watch-') ? 'watchdog' : name === 'radar' ? 'radar' : 'praxis';
   const modules = assets.filter(path => /^GET \/assets\/(praxis|watchdog|mail|radar|integration)\.js$/.test(path));

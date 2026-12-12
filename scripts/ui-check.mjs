@@ -96,6 +96,24 @@ for (const page of ['index.html', 'subscriptions.html', 'webmail.html', '404.htm
   const html = await readFile('web/praxis/dist/' + page, 'utf8');
   for (const match of html.matchAll(/(?:src|href)="(\/assets\/[^"?#]+)/g)) referenced.add(match[1]);
 }
+// A module that a page's entry imports statically is requested only after the entry has arrived and been parsed: one
+// more network round trip before the page can run. Every such dependency must be preloaded by the same page, so that
+// splitting the build never delays a route (audit finding S4-01). Dynamic imports are lazy on purpose and are not listed.
+for (const page of ['index.html', 'subscriptions.html', 'webmail.html', '404.html']) {
+  const html = await readFile('web/praxis/dist/' + page, 'utf8');
+  const preloaded = new Set([...html.matchAll(/<link rel="modulepreload" href="(\/assets\/[^"?#]+)"/g)].map(match => match[1]));
+  const pending = [...html.matchAll(/<script type="module" src="(\/assets\/[^"?#]+)"/g)].map(match => match[1]);
+  for (const seen = new Set(); pending.length;) {
+    const entry = pending.pop();
+    if (seen.has(entry)) continue;
+    seen.add(entry);
+    const code = await readFile('web/praxis/dist' + entry, 'utf8');
+    for (const [, name] of code.matchAll(/(?:\bfrom|\bimport)\s*"\.\/([^"]+\.m?js)"/g)) {
+      assert.ok(preloaded.has('/assets/' + name), page + ': ' + entry + ' imports /assets/' + name + ' without a modulepreload link');
+      pending.push('/assets/' + name);
+    }
+  }
+}
 const sizes = {};
 for (const name of builtAssets) {
   if (!/\.(m?js|css)$/.test(name)) continue;
