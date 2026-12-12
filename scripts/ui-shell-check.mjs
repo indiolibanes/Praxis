@@ -127,4 +127,14 @@ export async function verifyData(browser, origin) {
       assert.deepEqual(errors, []);
     } finally { await page.close(); }
   }
+  // A malformed answer must end as a failed request does: the failure message and its actions, the navigation intact.
+  const { messages } = await import('../web/praxis/http.js');
+  const { page, errors } = await openWith(browser, origin, '/', path =>
+    path === '/api/praxis/v1/applications' ? { items: [record(1, 'submitted'), null], next: 0 } : undefined);
+  try {
+    assert.equal(await page.locator('[data-praxis-message]').innerText(), messages.network, 'null item: message');
+    assert.ok(await page.locator('[data-praxis-actions]').isVisible(), 'null item: actions');
+    assert.ok(await page.locator('[data-praxis-nav]').isVisible(), 'null item: navigation survives');
+    assert.deepEqual(errors, [], 'null item: no uncaught error');
+  } finally { await page.close(); }
 }

@@ -8,6 +8,7 @@ import { enter } from '../web/share/src/scripts/praxis-motion.js';
 import { Overview, records, type Application } from './Overview';
 import { memo, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import { hydrateRoot } from 'react-dom/client';
+import { Boundary } from './Boundary';
 import { Install } from './Install';
 import { LegacyMount } from './LegacyMount';
 
@@ -127,11 +128,13 @@ function Shell({ host }: { host: HTMLElement }) {
       {line(6)}<div data-praxis-actions="" hidden={!error}><a href="/cdn-cgi/access/logout">Renovar sessão</a> · <a href="">Tentar novamente</a></div>
       {line(6)}<section data-praxis-results="" aria-label="Conteúdo da Praxis">
         {!migrated && <LegacyMount host={host} />}
-        {page && view === 'overview' && <Overview items={page.items} section={page.section} />}
-        {page && view === 'history' && <History section={page.section} fail={fail} />}
-        {page && view === 'integrations' && <Integrations section={page.section} owner={page.session.roles.praxis === 'owner'} fail={fail} />}
-        {page && view === 'documents' && <Documents section={page.section} />}
-        {page && view === 'knowledge' && <Knowledge section={page.section} fail={fail} />}
+        {page && <Boundary fail={fail}>
+          {view === 'overview' && <Overview items={page.items} section={page.section} />}
+          {view === 'history' && <History section={page.section} fail={fail} />}
+          {view === 'integrations' && <Integrations section={page.section} owner={page.session.roles.praxis === 'owner'} fail={fail} />}
+          {view === 'documents' && <Documents section={page.section} />}
+          {view === 'knowledge' && <Knowledge section={page.section} fail={fail} />}
+        </Boundary>}
       </section>
       {line(6)}<Install />
       {line(6)}<noscript><p>Ative o JavaScript para consultar os registros.</p></noscript>
