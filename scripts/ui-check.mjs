@@ -8,6 +8,22 @@ import { createInterface } from 'node:readline';
 import { gzipSync } from 'node:zlib';
 import { chromium } from 'playwright-core';
 
+// A failing run must end quickly and never leave processes behind.
+const deadlineMs = 240_000;
+const deadline = setTimeout(() => {
+  console.error('ui-check exceeded its ' + deadlineMs / 1000 + ' s deadline');
+  process.exit(1);
+}, deadlineMs);
+const children = new Set();
+process.on('exit', () => { for (const child of children) child.kill('SIGKILL'); });
+const within = (promise, ms) => Promise.race([promise, new Promise(resolve => setTimeout(resolve, ms))]).catch(() => {});
+const timeLimit = (promise, ms, message) => Promise.race([promise,
+  new Promise((resolve, reject) => setTimeout(() => reject(new Error(message)), ms))]);
+async function describe(page) {
+  try { return (await page.locator('body').innerText({ timeout: 2000 })).slice(-500); }
+  catch (error) { return '(page text unavailable: ' + String(error.message).split('\n')[0] + ')'; }
+}
+
 const output = 'dist/ui-baseline';
 await mkdir(output, { recursive: true });
 const sizes = {};
@@ -19,20 +35,26 @@ for (const name of (await readdir('web/praxis/dist/assets')).sort()) {
 console.table(sizes);
 await writeFile(output + '/bundles.json', JSON.stringify(sizes, null, 2));
 
-const browser = await chromium.launch({ executablePath: process.env.PRAXIS_TEST_CHROMIUM || 'google-chrome' });
+// The browser itself must not reach out either: no component updates, sync or background traffic.
+const browser = await chromium.launch({ executablePath: process.env.PRAXIS_TEST_CHROMIUM || 'google-chrome',
+  args: ['--disable-background-networking', '--disable-component-update', '--disable-sync', '--no-first-run', '--no-default-browser-check'] });
 async function suite(width, name, check) {
   // A fresh database per group keeps traffic below the real per-identity quota.
-  const child = spawn(process.execPath, ['scripts/ui-preview.mjs', ...(name === 'member' ? ['--member'] : [])],
-    { stdio: ['ignore', 'pipe', 'inherit'] });
+  const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'scripts/ui-preview.mjs',
+    '--exit-with-parent', ...(name === 'member' ? ['--member'] : [])], { stdio: ['pipe', 'pipe', 'inherit'] });
+  children.add(child);
   const lines = createInterface({ input: child.stdout });
+  // Listen before the first await: the preview can print its address before the page exists,
+  // and a line emitted while nothing listens is lost for good.
+  const listening = once(lines, 'line');
+  const exited = once(child, 'exit').then(() => { throw new Error('Preview exited before listening'); });
+  exited.catch(() => {});
   const page = await browser.newPage({ viewport: { width, height: 900 }, locale: 'pt-BR',
     timezoneId: 'America/Campo_Grande', reducedMotion: 'reduce' });
   page.setDefaultTimeout(7000);
   const errors = [];
   try {
-    const [origin] = await Promise.race([once(lines, 'line'), once(child, 'exit').then(() => {
-      throw new Error('Preview exited before listening');
-    })]);
+    const [origin] = await timeLimit(Promise.race([listening, exited]), 15_000, 'Preview did not report its address');
     await page.route('**/*', route => {
       if (new URL(route.request().url()).origin === origin) return route.continue();
       errors.push('External request: ' + route.request().url());
@@ -64,15 +86,21 @@ async function suite(width, name, check) {
       assert.deepEqual(errors, [], label + ': ' + errors.join('\n'));
     }
     await check(page, visit, shot);
+    // Failures that arrive after the last assertion still count.
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(250);
+    assert.deepEqual(errors, [], name + ' ' + width + ' (after the last capture): ' + errors.join('\n'));
   } catch (error) {
-    console.error(name, width, errors, (await page.locator('body').innerText()).slice(-500));
+    console.error(name, width, errors, await describe(page));
     throw error;
   } finally {
-    child.kill();
-    await page.close();
+    child.kill('SIGKILL');
+    children.delete(child);
+    await within(page.unrouteAll({ behavior: 'ignoreErrors' }).then(() => page.close()), 5000);
   }
 }
 
+let failed = true;
 try {
   for (const width of [390, 1200]) {
     await suite(width, 'career', async (page, visit, shot) => {
@@ -144,6 +172,12 @@ try {
       }
     });
   }
+  failed = false;
+} catch (error) {
+  console.error(error);
 } finally {
-  await browser.close();
+  clearTimeout(deadline);
+  await within(browser.close(), 10_000);
 }
+// Leave explicitly: a browser that is slow to close must not keep a failed run alive.
+process.exit(failed ? 1 : 0);

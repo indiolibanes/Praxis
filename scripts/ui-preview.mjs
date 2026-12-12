@@ -1,4 +1,5 @@
 // Standalone test process. Run after npm run build, optionally with --member.
+// --exit-with-parent ends this process when its parent closes our stdin, so a killed runner leaves nothing behind.
 import { createServer } from 'node:http';
 import { randomBytes, generateKeyPairSync, sign } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
@@ -9,6 +10,10 @@ import { createApplication } from '../src/applications.mjs';
 import { ingestOpportunities } from '../src/opportunities.mjs';
 import { onRequest } from '../web/praxis/functions/_middleware.js';
 
+if (process.argv.includes('--exit-with-parent')) {
+  process.stdin.on('close', () => process.exit(0));
+  process.stdin.resume();
+}
 const member = process.argv.includes('--member');
 const owner = 'owner@example.test';
 const email = member ? 'member@example.test' : owner;
