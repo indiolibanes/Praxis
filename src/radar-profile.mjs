@@ -10,6 +10,10 @@ export const pilotProfile = {
   timezone: 'America/Campo_Grande', hour: 8, email: false,
 };
 
+export function personalRadarEnabled(env, identity) {
+  return env.PRAXIS_PERSONAL_RADAR === 'true' && Boolean(env.PRAXIS_RADAR_RESUMES) && identity?.role === 'member';
+}
+
 function labels(input, limit, length, required = false) {
   if (!Array.isArray(input) || input.length > limit || (required && !input.length) ||
       input.some(value => typeof value !== 'string' || !normalizedLabel(value) ||

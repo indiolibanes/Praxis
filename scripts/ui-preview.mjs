@@ -1,10 +1,12 @@
 // Standalone test process. Run after npm run build, optionally with --member.
 // --exit-with-parent ends this process when its parent closes our stdin, so a killed runner leaves nothing behind.
 import { createServer } from 'node:http';
-import { randomBytes, generateKeyPairSync, sign } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { d1 } from '../tests/sqlite-d1.mjs';
+import { signedAccess } from '../tests/pages-access-fixture.mjs';
+import { resumeBucket } from '../tests/resume-bucket.mjs';
 import { OWNER_ACCOUNT, inviteAccount, resolveAccount } from '../src/accounts.mjs';
 import { createApplication } from '../src/applications.mjs';
 import { ingestOpportunities, listOpportunities, updateOpportunity } from '../src/opportunities.mjs';
@@ -89,19 +91,10 @@ await watchdog('cases', { id: 'fixture_refund', subscriptionId: 'fixture_notes',
 
 const issuer = 'https://sample.cloudflareaccess.com';
 const audience = randomBytes(32).toString('hex');
-let resume;
 const env = {
   ACCESS_TEAM_DOMAIN: issuer, PRAXIS_SITE_ACCESS_AUD: audience, PRAXIS_SESSION_NOT_BEFORE: '1',
   PRAXIS_SITE_OWNER: owner, PRAXIS_PRODUCTION_BRANCH: 'fixture', CF_PAGES_BRANCH: 'fixture',
-  PRAXIS_ENABLED: 'true', PRAXIS_DB: db, PRAXIS_PERSONAL_RADAR: 'true', PRAXIS_RADAR_RESUMES: {
-    async head() { return resume; },
-    async get() { return resume; },
-    async put(key, body, metadata) {
-      resume = { ...metadata, body, size: body.byteLength };
-      return resume;
-    },
-    async delete() { resume = undefined; },
-  },
+  PRAXIS_ENABLED: 'true', PRAXIS_DB: db, PRAXIS_PERSONAL_RADAR: 'true', PRAXIS_RADAR_RESUMES: resumeBucket(),
   PRAXIS_APPLICATIONS_OWNER_WRITE: 'true', PRAXIS_OPPORTUNITIES_OWNER_WRITE: 'true',
   PRAXIS_WATCHDOG_ENABLED: 'true', PRAXIS_WEBMAIL_ENABLED: 'true',
   PRAXIS_WEBMAIL_KEY: randomBytes(32).toString('hex'), PRAXIS_MAIL_GATEWAY_TOKEN: randomBytes(32).toString('hex'),
@@ -109,18 +102,8 @@ const env = {
 };
 
 // Exercise the installed verifier with a process-local key. Never contact providers.
-const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
-globalThis.fetch = async url => {
-  if (url !== issuer + '/cdn-cgi/access/certs') throw new Error('External fetch disabled');
-  return Response.json({ keys: [{ ...publicKey.export({ format: 'jwk' }), kid: 'preview', alg: 'RS256' }] });
-};
-const encode = data => Buffer.from(JSON.stringify(data)).toString('base64url');
-function token() {
-  const iat = Math.floor(Date.now() / 1000);
-  const data = encode({ alg: 'RS256', kid: 'preview' }) + '.' +
-    encode({ iss: issuer, aud: [audience], iat, exp: iat + 120, sub: 'fixture', email });
-  return data + '.' + sign('sha256', Buffer.from(data), privateKey).toString('base64url');
-}
+const access = signedAccess({ issuer, audience });
+globalThis.fetch = access.fetchCerts;
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript',
   '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
@@ -144,7 +127,7 @@ const server = createServer(async (req, res) => {
         !['same-origin', 'none', undefined].includes(req.headers['sec-fetch-site'])) {
       return res.writeHead(403).end();
     }
-    const headers = new Headers({ 'Cf-Access-Jwt-Assertion': token() });
+    const headers = new Headers({ 'Cf-Access-Jwt-Assertion': access.token(email) });
     for (const name of ['content-type', 'sec-fetch-site', 'idempotency-key', 'x-praxis-filename']) {
       if (req.headers[name]) headers.set(name, req.headers[name]);
     }
