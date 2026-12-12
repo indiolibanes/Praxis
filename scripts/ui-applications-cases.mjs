@@ -458,3 +458,29 @@ cases['list-lifecycle-unavailable'] = async test => {
   assert.equal(await test.button('Registrar candidatura enviada').count(), 0);
   assert.equal(await test.button('Criar rascunho').count(), 0);
 };
+
+cases['submission-error-retry'] = async test => {
+  await openNew(test, false);
+  await identity(test);
+  await test.field('Confirmo que já enviei esta candidatura').check();
+  test.respond('praxis_confirm_application', { status: 409, json: { error: 'existing_application', id: record.id } });
+  test.respond('praxis_get_application', { json: {} });
+  await writeCase(test, 'confirm_application', 'Registrar envio', 'Abra a candidatura existente antes de continuar.');
+  test.respond('praxis_confirm_application', { status: 403, json: { error: 'write_denied' } });
+  await writeCase(test, 'confirm_application', 'Registrar envio',
+    'Não foi possível registrar o envio. Recarregue a página se o registro tiver mudado.');
+  test.respond('praxis_confirm_application', { abort: true });
+  await writeCase(test, 'confirm_application', 'Registrar envio', localError);
+  test.respond('praxis_confirm_application', { json: null });
+  await writeCase(test, 'confirm_application', 'Registrar envio', localError);
+  assert.equal(new Set(test.post('confirm_application').map(body => body.key)).size, 1);
+  assert.equal(test.post('confirm_application').length, 4);
+};
+
+cases['suggestion-disabled'] = async test => {
+  test.respond('draft-suggestion', { json: { enabled: false, ai: true } });
+  await openNew(test, true);
+  await test.page.waitForLoadState('networkidle');
+  assert.equal(await test.button('Sugerir com dados salvos').count(), 0);
+  assert.equal(await test.button('Salvar rascunho').isEnabled(), true);
+};
