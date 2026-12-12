@@ -51,7 +51,17 @@ await Promise.all([
     return copyFile(resolve(site, 'icons', name), resolve(output, 'assets', name));
   }),
   copyFile(resolve(site, 'watchdog-sw.js'), resolve(output, 'watchdog-sw.js')),
-  copyFile(resolve(site, 'standalone.js'), resolve(output, 'assets/standalone.js')),
+  build({
+    entryPoints: [resolve(root, 'ui/LegacyMount.tsx')],
+    bundle: true,
+    format: 'esm',
+    target: 'es2022',
+    minify: true,
+    define: { 'process.env.NODE_ENV': '"production"' },
+    // Keep the dispatcher's relative imports pointing to the separately built views.
+    external: ['./praxis.js', './mail.js', './radar.js', './watchdog.js'],
+    outfile: resolve(output, 'assets/standalone.js'),
+  }),
   copyFile(resolve(site, 'index.html'), resolve(output, 'index.html')),
   copyFile(resolve(site, 'index.html'), resolve(output, 'webmail.html')),
   copyFile(resolve(site, 'index.html'), resolve(output, 'subscriptions.html')),
