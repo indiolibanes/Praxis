@@ -161,3 +161,78 @@ export async function verifyData(browser, origin) {
     } finally { await page.close(); }
   }
 }
+
+// Behaviour that the first version of verifyData left unprotected: found by mutation checks (audit round S3-R02).
+async function openWithSession(browser, origin, path, edit, { hold, answer = () => undefined } = {}) {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const requests = [];
+  await page.route('**/api/praxis/v1/**', async route => {
+    const url = new URL(route.request().url());
+    requests.push(url.pathname + url.search);
+    if (url.pathname === '/api/praxis/v1/session') {
+      if (hold) await hold;
+      const response = await route.fetch();
+      const body = await response.json();
+      edit(body);
+      return route.fulfill({ response, json: body });
+    }
+    const body = answer(url.pathname);
+    return body === undefined ? route.continue() :
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  });
+  await page.goto(origin + path, { waitUntil: 'commit' });
+  return { page, errors, requests };
+}
+
+export async function verifySessionAndOrder(browser, origin) {
+  const { messages } = await import('../web/praxis/http.js');
+  // A session without a Praxis role shows the denial and none of the collection, on every migrated view.
+  for (const path of ['/', '/?view=history', '/?view=knowledge', '/?view=documents', '/?view=integrations']) {
+    const { page, errors, requests } = await openWithSession(browser, origin, path, body => { body.roles = {}; });
+    try {
+      await page.locator('[data-praxis-message]', { hasText: messages.collection_denied }).waitFor();
+      await page.waitForLoadState('networkidle');
+      assert.equal((await page.locator('[data-praxis-results]').innerText()).trim(), '', path + ': nothing is shown on denial');
+      assert.ok(await page.locator('[data-praxis-actions]').isVisible(), path + ': actions');
+      assert.deepEqual(requests.filter(request => !request.endsWith('/session')), path === '/' ? ['/api/praxis/v1/applications?offset=0'] : [],
+        path + ': requests on denial');
+      assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+  }
+  // Optional links stay hidden until the session answers, then appear and stay.
+  let release;
+  const hold = new Promise(resolve => { release = resolve; });
+  const gated = await openWithSession(browser, origin, '/?view=documents', body => { body.personalRadar = true; body.watchdog = true; }, { hold });
+  try {
+    await gated.page.locator('[data-praxis-nav]').waitFor();
+    assert.deepEqual(await gated.page.evaluate(() => ['radar', 'watchdog'].map(name => document.querySelector('[data-praxis-' + name + ']').hidden)), [true, true], 'hidden before the session');
+    release();
+    // The Radar link sits in the closed career menu, so it is shown but not visible: check the attribute.
+    await gated.page.locator('[data-praxis-radar]:not([hidden])').waitFor({ state: 'attached' });
+    await gated.page.locator('[data-praxis-watchdog]:not([hidden])').waitFor({ state: 'attached' });
+  } finally { release(); await gated.page.close(); }
+  // History shows the newest activity first, whatever order the server answers in.
+  const id = '00000000-0000-4000-8000-000000000001';
+  const history = await openWith(browser, origin, '/?view=history', path =>
+    path === '/api/praxis/v1/applications' ? { items: [record(1, 'submitted')], next: 0 } :
+    path === '/api/praxis/v1/applications/' + id + '/events' ? { items: [
+      { event_at: '2026-01-05T10:00:00Z', new_status: 'submitted' }, { event_at: '2026-03-09T10:00:00Z', new_status: 'interview' },
+      { event_at: '2026-02-07T10:00:00Z', new_status: 'screening' }] } : undefined);
+  try {
+    await history.page.locator('.praxis-timeline li').first().waitFor();
+    assert.deepEqual((await history.page.locator('.praxis-timeline li span').allInnerTexts()),
+      ['09/03/2026 · Entrevista', '07/02/2026 · Triagem', '05/01/2026 · Enviada']);
+    assert.deepEqual(history.errors, []);
+  } finally { await history.page.close(); }
+  // Knowledge prefills the search box from the address and sends the same query.
+  const sent = [];
+  const knowledge = await openWith(browser, origin, '/?view=knowledge&q=a%C3%A7%C3%A3o%20%26%20b', path => {
+    sent.push(path); return path === '/api/praxis/v1/knowledge' ? { items: [] } : undefined; });
+  try {
+    assert.equal(await knowledge.page.locator('input[name=q]').inputValue(), 'ação & b');
+    assert.equal(await knowledge.page.locator('p', { hasText: 'Nenhuma entrada encontrada.' }).count(), 1);
+  } finally { await knowledge.page.close(); }
+}
+

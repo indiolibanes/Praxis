@@ -7,7 +7,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import { chromium } from 'playwright-core';
 
-import { observeShell, shellState, verifyData, verifyInstall, verifyRoute } from './ui-shell-check.mjs';
+import { observeShell, shellState, verifyData, verifyInstall, verifyRoute, verifySessionAndOrder } from './ui-shell-check.mjs';
 
 const verify = process.argv.includes('--verify');
 const output = process.argv[2] || 'dist/equivalence';
@@ -120,5 +120,6 @@ try {
   while (pending.length) await Promise.all(pending.splice(0, 2).map(([name,path]) => record(browser,name,path)));
   if (verify) await preview(true, origin => verifyInstall(browser, origin));
   if (verify) await preview(false, origin => verifyData(browser, origin));
+  if (verify) await preview(false, origin => verifySessionAndOrder(browser, origin));
   console.log(Object.keys(routes).length, 'route dumps');
 } finally { await browser.close(); }
