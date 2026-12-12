@@ -1,6 +1,7 @@
+import { Knowledge } from './Knowledge';
 import { History } from './History';
 import { getVaultSession } from '../web/praxis/session.js';
-import { messages } from '../web/praxis/http.js';
+import { failure } from "./failure";
 import { enter } from '../web/share/src/scripts/praxis-motion.js';
 import { Overview, records, type Application } from './Overview';
 import { memo, useLayoutEffect, useRef, useState, useCallback } from 'react';
@@ -64,7 +65,7 @@ const Navigation = memo(function Navigation() {
 
 const params = new URLSearchParams(location.search);
 const view = params.get('view') || 'overview';
-const migrated = location.pathname === '/' && ['overview', 'history'].includes(view);
+const migrated = location.pathname === '/' && ['overview', 'history', 'knowledge'].includes(view);
 
 interface Session {
   roles: { praxis?: string };
@@ -72,10 +73,6 @@ interface Session {
   readOnly: boolean;
 }
 
-export function failure(error: unknown) {
-  const code = (error as { code?: string } | null)?.code;
-  return code && Object.hasOwn(messages, code) ? messages[code as keyof typeof messages] : messages.network;
-}
 
 function Shell({ host }: { host: HTMLElement }) {
   const [page, setPage] = useState<{ session: Session; items: Application[]; section: HTMLElement }>();
@@ -130,6 +127,7 @@ function Shell({ host }: { host: HTMLElement }) {
         {!migrated && <LegacyMount host={host} />}
         {page && view === 'overview' && <Overview items={page.items} section={page.section} />}
         {page && view === 'history' && <History section={page.section} fail={fail} />}
+        {page && view === 'knowledge' && <Knowledge section={page.section} fail={fail} />}
       </section>
       {line(6)}<Install />
       {line(6)}<noscript><p>Ative o JavaScript para consultar os registros.</p></noscript>
