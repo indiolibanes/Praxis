@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
+import { parse } from 'yaml';
 
 // The workflow is the only thing that produces the evidence a reviewer reads, so its guarantees are pinned here.
 const workflow = await readFile(new URL('../.github/workflows/test.yml', import.meta.url), 'utf8');
@@ -33,4 +34,20 @@ test('the browser suite runs and its evidence is always kept for 90 days', () =>
 test('the workflow is read-only and uses no secrets', () => {
   assert.match(workflow, /permissions:\n {2}contents: read\n/);
   assert.doesNotMatch(workflow, /secrets\./);
+});
+
+test('CI checks the strict TSX project without emitting code before the browser build', async () => {
+  const { steps } = parse(workflow).jobs.test;
+  const check = steps.findIndex(step => step.run === 'npm run typecheck');
+  const build = steps.findIndex(step => step.run?.includes('npm run build'));
+  assert.ok(check > steps.findIndex(step => step.run === 'npm test') && check < build);
+  assert.deepEqual(steps[check], { run: 'npm run typecheck' });
+  const json = async path => JSON.parse(await readFile(new URL(path, import.meta.url), 'utf8'));
+  const { scripts } = await json('../package.json');
+  assert.equal(scripts.typecheck, 'tsc --noEmit -p ui');
+  const { compilerOptions, include } = await json('../ui/tsconfig.json');
+  assert.equal(compilerOptions.strict, true);
+  assert.equal(compilerOptions.noEmit, true);
+  assert.equal(compilerOptions.jsx, 'react-jsx');
+  assert.ok(include.includes('**/*.tsx'));
 });

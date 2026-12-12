@@ -2,7 +2,7 @@
 // address, photo) stay in the personal profile; this record holds the career
 // history and the job-search preferences the radar and the matcher read.
 import { requireAccount } from './applications.mjs';
-import { experienceMonths } from '../web/share/src/scripts/praxis-resume-assist.js';
+import { experienceMonths } from '../shared/praxis-resume-assist.mjs';
 
 export { experienceMonths };
 
