@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import { gzipSync } from 'node:zlib';
 import { chromium } from 'playwright-core';
@@ -27,13 +27,30 @@ async function describe(page) {
 // Every capture is taken at this instant, in this time zone and language, whatever machine runs the suite.
 const fixedNow = '2026-06-15T15:00:00.000Z';
 const output = 'dist/ui-baseline';
+// Start from an empty directory so a stale file from an earlier run can never pass for a fresh capture.
+await rm(output, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
+// The exact captures this suite must produce at every width. Adding or dropping a view is a deliberate edit here.
+const expected = [
+  'overview', 'applications', 'submission', 'application', 'answers', 'duplicates', 'opportunities', 'opportunity',
+  'handled', 'history', 'knowledge', 'documents', 'handoff', 'integrations', 'accounts',
+  'praxis-tab-visao', 'praxis-tab-dados', 'praxis-tab-resumo', 'praxis-tab-experiencias', 'praxis-tab-formacao',
+  'praxis-tab-cursos', 'praxis-tab-competencias', 'praxis-tab-preferencias',
+  'radar', 'webmail', 'mail-account',
+  'watch-overview', 'watch-subscriptions', 'watch-timeline', 'watch-inbox', 'watch-refunds', 'watch-settings',
+];
+const taken = new Set();
 const sizes = {};
 for (const name of (await readdir('web/praxis/dist/assets')).sort()) {
   if (!/\.(m?js|css)$/.test(name)) continue;
   const file = await readFile('web/praxis/dist/assets/' + name);
   sizes[name] = { bytes: file.length, gzip: gzipSync(file).length };
 }
+// A build that silently loses an entry point must fail here, not in production.
+for (const name of ['praxis.js', 'praxis.css', 'standalone.js', 'mail.js', 'watchdog.js', 'radar.js', 'radar-pdf.mjs']) {
+  assert.ok(sizes[name]?.bytes > 0, 'Missing or empty bundle: ' + name);
+}
+assert.ok(Object.keys(sizes).some(name => /^radar-[A-Z0-9]+\.js$/.test(name)), 'Missing hashed radar chunk');
 console.table(sizes);
 await writeFile(output + '/bundles.json', JSON.stringify(sizes, null, 2));
 
@@ -102,6 +119,9 @@ async function suite(width, name, check) {
       await page.evaluate(() => document.fonts.ready);
       // Sticky bars are positioned from the scroll offset, which would make captures differ between runs.
       await page.evaluate(() => window.scrollTo(0, 0));
+      assert.ok(expected.includes(label), 'Unexpected capture name: ' + label);
+      assert.ok(!taken.has(width + '-' + label), 'Capture taken twice: ' + label);
+      taken.add(width + '-' + label);
       await page.screenshot({ path: output + '/' + width + '-' + label + '.png', fullPage: true, animations: 'disabled' });
       assert.deepEqual(errors, [], label + ': ' + errors.join('\n'));
     }
@@ -192,6 +212,9 @@ try {
       }
     });
   }
+  // Every expected capture exists, and nothing else is in the output directory.
+  const wanted = [...[390, 1200].flatMap(width => expected.map(label => width + '-' + label + '.png')), 'bundles.json'].sort();
+  assert.deepEqual((await readdir(output)).sort(), wanted, 'The output directory does not match the expected captures');
   failed = false;
 } catch (error) {
   console.error(error);
