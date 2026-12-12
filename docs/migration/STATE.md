@@ -1,9 +1,9 @@
 # Migration state
 
-Stage: 1 — `chore/ui-safety-net`
-Status: ready for audit
-Last good commit: dd205bf59ec6e722654a8cfc6c5624073d7e58a86a870c8cba0de27cbf8a4301 (feature head; pull_request run 48930962825 passed; later commits change documents only).
-Done: stage 1 implementation (Astra, S1-R01) and independent audit with fixes F-01 to F-12 (Claude, S1-R02, commits d0741fd to dd205bf).
-Next action: The owner decides whether to merge PR #32 (verdict READY WITH CONDITIONS in `docs/migration/audit/S1.md`). Nothing else on this branch; stage 2 does not start before the merge. Before stage 8 the owner decides PE-01 (Radar writes denied by the guard).
-Broken or unverified: PE-01 (existing; Radar writes return 405 read_only through the production guard), Webmail connected states, write flows, contrast and keyboard checks, live Cloudflare, OAuth clients, physical phones, Safari and Firefox; the CI artifact was not downloaded (checked by metadata).
-Tests: npm test 143 Node and 5 Python pass; npm run build passes; scripts/ui-check.mjs exit 0 with 70 captures, 32 of 32 mutations detected; CI run 48930962825 on dd205bf passed all steps.
+Stage: 2 — `feat/react-foundation`
+Status: in progress
+Last good commit: 27cc0f25988c77faebf797e6477dcd32756a7170fdac57586abe48b77233ba93
+Done: Stage 1 merged at 27cc0f2 (PR #32). Captured the main reference and opened S2-R01.
+Next action: Add the approved dependencies to package.json and its lockfile.
+Broken or unverified: Stage 2 pending. Stage 1 PE-01, PE-02, U-01–U-07 and L-01–L-03 remain. No live Cloudflare, real OAuth clients, phones or manual visual review.
+Tests: main passed npm test (143 Node, 5 Python), mcp/remote (11), npm run build and scripts/ui-check.mjs (70 captures).
