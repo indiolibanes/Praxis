@@ -1,11 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import indeedLogo from '../web/praxis/indeed.svg';
 import { initials } from '../web/share/src/scripts/praxis-format.js';
 import { countUp, enter, settle } from '../web/share/src/scripts/praxis-motion.js';
 import { captureView, describeRefresh, describeSync, idsOf, radarDay, radarTime } from '../web/share/src/scripts/praxis-refresh.js';
+import { safeOriginal } from './application-data';
+import { OpportunityCardActions, OpportunityEditor } from './OpportunityActions';
 import { failure } from './failure';
 import { availability, displayDate, filters, loadOpportunities, opportunityApi, opportunityUrl, salary, sourcePlatforms, states } from './opportunity-data';
-import type { Feed, FilterKey, Match, Opportunity } from './opportunity-data';
+import type { Feed, FilterKey, Match, Opportunity, OpportunityDetailData } from './opportunity-data';
 
 const filterKeys = Object.keys(filters) as FilterKey[];
 const fold = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -31,7 +33,7 @@ export function MatchSummary({ match }: { match: Match }) {
   </div>;
 }
 
-function Card({ item, match }: { item: Opportunity; match: Match | undefined }) {
+function Card({ item, match, writable }: { item: Opportunity; match: Match | undefined; writable: boolean }) {
   const meta = [
     [item.work_mode, item.location, item.employment_type].filter(Boolean).join(' · '),
     item.salary_min == null && item.salary_max == null ? '' : salary(item),
@@ -50,6 +52,7 @@ function Card({ item, match }: { item: Opportunity; match: Match | undefined }) 
     <div className="praxis-offer__extra">
       {match && <MatchSummary match={match} />}
       {item.summary && <p className="praxis-opportunity-summary">{item.summary}</p>}
+      {writable && <OpportunityCardActions item={item} />}
     </div>
   </article>;
 }
@@ -210,7 +213,61 @@ function OpportunityList({ data, history, refresh, waiting, message, kept }: {
     {data.incompleteProfile ? <p className="control-hint">Preencha cargos, experiências ou competências no <a href="?view=resume">seu currículo</a> para a Praxis ordenar as vagas pelo que combina com você.</p>
       : matches.size > 0 && <p className="control-hint">Ordenadas pelo que combina com o seu currículo e as vagas que você busca. <a href="?view=resume&secao=preferencias">Ajustar preferências</a></p>}
     <p className="praxis-count" role="status">{resultsCount(shown.length)}</p>
-    <div ref={grid} className="praxis-list">{shown.map(item => <Card key={generation + item.id} item={item} match={matches.get(item.id)} />)}</div>
+    <div ref={grid} className="praxis-list">{shown.map(item => <Card key={generation + item.id} item={item} match={matches.get(item.id)} writable={Boolean(status.ownerWrite)} />)}</div>
+  </>;
+}
+
+function discardNote(event: OpportunityDetailData['events'][number]) {
+  if (event.actor !== 'owner' || event.event_type !== 'manual_update') return '';
+  try {
+    const details = typeof event.details === 'string' ? JSON.parse(event.details) : event.details;
+    return details?.state === 'discarded' && typeof details.discard_reason === 'string' ? details.discard_reason : '';
+  } catch { return ''; }
+}
+
+function OpportunityDetail({ data, match, writable }: { data: OpportunityDetailData; match: Match | undefined; writable: boolean }) {
+  const { item, sources, events } = data;
+
+  const facts = [
+    ['Empresa', item.company], ['Plataforma', item.platform], ['Senioridade', item.seniority],
+    ['Modalidade', item.work_mode], ['Localização', item.location], ['Regime', item.employment_type], ['Área', item.professional_area],
+    ['Remuneração', salary(item)], ['Relevância', item.relevance == null ? null : item.relevance + '/100'],
+    ['Publicação', displayDate(item.published_at)], ['Descoberta', displayDate(item.discovered_at)], ['Última verificação', displayDate(item.verified_at)],
+    ['Disponibilidade', availability[item.availability]], ['Situação', states[item.manual_state]],
+  ];
+  const texts = [['Atribuições', item.summary], ['Compatibilidade', item.alignment_reason],
+    ['Possíveis impeditivos', item.blockers], ['Notas pessoais', item.personal_notes]] as const;
+  return <>
+    <a className="praxis-back" href={opportunityUrl}>← Oportunidades</a>
+    <h2 className="praxis-heading">{item.role}</h2>
+    <dl className="praxis-facts">{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || 'Não informada'}</dd></div>)}</dl>
+    {match && <>
+      <h3 className="praxis-subheading">Compatibilidade com o seu currículo</h3>
+      <MatchSummary match={match} />
+      {([['Por que combina', match.reasons], ['O que pode pesar', match.gaps]] as const).map(([label, notes]) =>
+        notes.length ? <Fragment key={label}>
+          <p className="praxis-match__title">{label}</p>
+          <ul className="praxis-match__list">{notes.map((line, i) => <li key={i}>{line}</li>)}</ul>
+        </Fragment> : null)}
+    </>}
+    {texts.filter(([, value]) => value).map(([title, value]) => <Fragment key={title}>
+      <h3 className="praxis-subheading">{title}</h3><p className="praxis-answer">{value}</p>
+    </Fragment>)}
+    <h3 className="praxis-subheading">Fontes</h3>
+    <div className="praxis-actions">{sources.map(({ platform, original_url }, i) => {
+      const href = safeOriginal(original_url);
+      return href ? <a key={i} className="praxis-button" href={href} rel="noreferrer">{platform}</a> : null;
+    })}</div>
+    {writable && <OpportunityEditor item={item} />}
+    <h3 className="praxis-subheading">Histórico</h3>
+    {!events.length && <p>Nenhuma atividade registrada.</p>}
+    <ol className="praxis-timeline">{events.map((event, i) => {
+      const reason = discardNote(event);
+      return <li key={event.id ?? i}>
+        {displayDate(event.created_at) + ' · ' + (event.actor === 'owner' ? 'Atualização manual' : 'Atualização da curadoria')}
+        {reason.trim() && <p className="praxis-answer">{'Justificativa do descarte: ' + reason}</p>}
+      </li>;
+    })}</ol>
   </>;
 }
 
@@ -236,6 +293,7 @@ export function Opportunities({ selected, history, section, fail, onWritable }: 
   }, [history, selected, fail, onWritable]);
   useLayoutEffect(() => {
     if (data) {
+      if (data.detail) document.title = data.detail.item.role + ' · Praxis';
       if (!kept) countUp(section);
       settle(section);
     }
@@ -270,5 +328,6 @@ export function Opportunities({ selected, history, section, fail, onWritable }: 
   }
 
   if (!data) return null;
+  if (data.detail) return <OpportunityDetail data={data.detail} match={data.matches.get(data.detail.item.id)} writable={Boolean(data.status.ownerWrite)} />;
   return <OpportunityList kept={kept} key={version} data={data} history={history} waiting={waiting} refresh={refresh} message={message} />;
 }

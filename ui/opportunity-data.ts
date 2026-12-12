@@ -103,6 +103,7 @@ export async function loadOpportunities(history: boolean, selected: string | nul
     requestPraxis(opportunityApi + 'opportunities' + (history ? '?history=1' : '')),
     requestPraxis(opportunityApi + 'status'), careerProfile(),
   ]);
+  if (!status || !Array.isArray(status.items) || status.items.some(run => !run)) throw new TypeError('Invalid feed status');
   if (status.ownerWrite) writable(true);
   const items = [...first.items];
   let next = first.next;
@@ -111,7 +112,10 @@ export async function loadOpportunities(history: boolean, selected: string | nul
     items.push(...page.items);
     next = page.next;
   }
+  if (items.some(item => !item || typeof item.discovered_at !== 'string')) throw new TypeError('Invalid opportunity list');
   const detail: OpportunityDetailData | null = selected ? await requestPraxis(opportunityDetailPath(selected)) : null;
+  if (selected && (!detail?.item || !Array.isArray(detail.sources) || detail.sources.some(source => !source)
+    || !Array.isArray(detail.events) || detail.events.some(event => !event))) throw new TypeError('Invalid opportunity detail');
   const matches = new Map<string, Match>();
   if (profile?.ready) {
     for (const item of detail ? [detail.item] : items) {
