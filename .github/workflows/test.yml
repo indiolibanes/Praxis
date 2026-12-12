@@ -3,7 +3,7 @@ name: Test
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, chore/ui-safety-net]
 
 permissions:
   contents: read
@@ -29,3 +29,15 @@ jobs:
         working-directory: mcp/remote
         env:
           PRAXIS_TEST_CHROMIUM: google-chrome
+      - name: Build and check the browser interface
+        run: |
+          npm install --no-save --no-audit --no-fund playwright-core@1.56.1
+          npm run build
+          PRAXIS_TEST_CHROMIUM="$(command -v google-chrome)" node scripts/ui-check.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-baseline
+          path: dist/ui-baseline/
+          if-no-files-found: error
+          retention-days: 30
