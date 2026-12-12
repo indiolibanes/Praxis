@@ -91,6 +91,18 @@ await writeFile(output + '/bundles.json', JSON.stringify(sizes, null, 2));
 // The browser itself must not reach out either: no component updates, sync or background traffic.
 const browser = await chromium.launch({ executablePath: process.env.PRAXIS_TEST_CHROMIUM || 'google-chrome',
   args: ['--disable-background-networking', '--disable-component-update', '--disable-sync', '--no-first-run', '--no-default-browser-check'] });
+// The production policy and response headers, written out in full. A deliberate change to any of them is an edit here,
+// reviewed on purpose; a drift anywhere (a wider connect-src, a lost frame-ancestors, a new unsafe source) fails the suite.
+const policy = "default-src 'none'; manifest-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; " +
+  "base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'";
+// The mail reader may show remote images in messages; everything else stays identical.
+const webmailPolicy = policy.replace("img-src 'self' data:", "img-src 'self' data: https:");
+const securityHeaders = { 'cache-control': 'private, no-store', 'permissions-policy': 'camera=(), microphone=(), geolocation=()',
+  'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex, nofollow' };
+function expectSecurity(header, pathname) {
+  assert.equal(header('content-security-policy'), pathname === '/webmail' ? webmailPolicy : policy, pathname + ': content-security-policy');
+  for (const [name, value] of Object.entries(securityHeaders)) assert.equal(header(name), value, pathname + ': ' + name);
+}
 // A fresh preview (and database) per group keeps traffic below the real per-identity quota.
 function startPreview(args = []) {
   const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'scripts/ui-preview.mjs',
@@ -129,11 +141,21 @@ async function assetCheck() {
       assert.equal(response.status, 200, path);
       const expectedType = types[path.slice(path.lastIndexOf('.'))] ?? 'text/javascript';
       assert.ok((response.headers.get('content-type') || '').startsWith(expectedType), path + ' ' + response.headers.get('content-type'));
-      assert.equal(response.headers.get('x-content-type-options'), 'nosniff', path);
+      expectSecurity(name => response.headers.get(name), path);
       assert.ok(body.length > 0, path + ' is empty');
       const onDisk = await readFile('web/praxis/dist' + path);
       assert.ok(body.equals(onDisk), path + ' differs from the built file');
     }
+    // Anything that is not an allowed built file or a known page is refused by the middleware, with the same headers.
+    for (const path of ['/nothing-here', '/index.html', '/404.html', '/assets/Praxis.JS', '/assets/%2e%2e/index.html', '/api/praxis/v1/nothing']) {
+      const response = await fetch(origin + path, { redirect: 'manual' });
+      assert.equal(response.status, 404, path);
+      expectSecurity(name => response.headers.get(name), path);
+    }
+    // The JSON API carries the same headers as the pages.
+    const api = await fetch(origin + '/api/praxis/v1/session');
+    assert.equal(api.status, 200);
+    expectSecurity(name => api.headers.get(name), '/api/praxis/v1/session');
     console.log('assets', paths.length + 1, 'files served by the middleware');
   } finally { stop(child); }
 }
@@ -162,10 +184,7 @@ async function suite(width, name, check) {
       event => console.error('CSP violation: ' + event.violatedDirective)));
     function expectPage(response) {
       assert.equal(response.status(), 200);
-      const policy = response.headers()['content-security-policy'] || '';
-      for (const rule of ["default-src 'none'", "script-src 'self'", "style-src 'self'", "object-src 'none'"]) {
-        assert.ok(policy.split(';').map(value => value.trim()).includes(rule), policy);
-      }
+      expectSecurity(name => response.headers()[name], new URL(response.url()).pathname);
     }
     async function visit(path, text) {
       console.log(width, path);
