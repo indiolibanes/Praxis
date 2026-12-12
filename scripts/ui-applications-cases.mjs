@@ -436,3 +436,25 @@ cases['submission-real-save'] = async test => {
   assert.equal(test.post('confirm_application').length, 1);
   assert.equal(test.requests.filter(req => req.path === test.api + 'session').length, 2);
 };
+
+cases['list-missing-fields'] = async test => {
+  listAnswer(test, { items: [
+    { id: 'one', role: 'Operadora', reference_number: 8, status: 'evaluating' },
+    { id: 'two', role: 'Analista', reference_number: 9, status: 'preparing', company_name: null, platform_name: null },
+  ], next: 0 });
+  await test.open();
+  await test.waitText('2 candidaturas encontradas.');
+  assert.deepEqual(await test.page.locator('.praxis-list .praxis-row__text').allTextContents(),
+    ['Empresa não informada', 'Empresa não informada']);
+  assert.match(await test.page.locator('.praxis-list .praxis-row__meta').first().innerText(), /Plataforma não informada · sem data de envio · #008/);
+  assert.deepEqual(await test.page.getByLabel('Plataforma').locator('option').allTextContents(), ['Todas']);
+};
+
+cases['list-lifecycle-unavailable'] = async test => {
+  listAnswer(test);
+  test.respond('lifecycle', { abort: true });
+  await test.open();
+  await test.waitText('1 candidatura encontrada.');
+  assert.equal(await test.button('Registrar candidatura enviada').count(), 0);
+  assert.equal(await test.button('Criar rascunho').count(), 0);
+};
