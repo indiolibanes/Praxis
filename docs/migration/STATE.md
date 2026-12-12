@@ -1,9 +1,9 @@
 # Migration state
 
-Stage: 4 — `feat/react-applications`
+Stage: 5 — `feat/react-opportunities`
 Status: ready for audit
-Last good commit: `ce90fa489df33e6fb8b420245cb8dd79250e3232a18bd15d0c8bee4ee5d472ac` (audited candidate; later commits on this branch are documentation)
-Done: Stage 3 merged at 0f29547 (PR #34). The executor's stage 4 units 0 to 9 are in `docs/migration/log/S4-R01.md`. The independent audit (round S4-R02) synced `main` at 79db0e6 (PR #35, PE-01) into the branch and fixed S4-01 (runtime chunk preload) and S4-02 (live-region and stale-suggestion checks). Verdict READY WITH CONDITIONS in `docs/migration/audit/S4.md`; the owner authorized the conditional merge of PR #37.
-Next action: merge PR #37 after the Test workflow passes on the newest head, then set this file to stage 4 merged on `main`. Stage 5 starts only on the owner's instruction, after rebasing PR #38 on `main`.
-Broken or unverified: S4-03 (the legacy opportunity view lacks some live regions) is left to stage 5. F-04 capture flips persist, with no code cause. F-06 still requires cleaning build directories. Human visual QA, live Cloudflare and OAuth, physical phones, Safari, Firefox and real D1 with real data remain unverified.
-Tests: fresh clone of ce90fa4 passed 155 Node, 5 Python, 11 remote, typecheck, clean build, 5 ui-check runs (all captures in `main` states), 30 equivalence dumps, and 60 scenarios with 60 of 60 equal to `main`. Test workflow run 49007010700 passed.
+Last good commit: `fc42af748a4b` (audited candidate; later commits on this branch are documentation)
+Done: Stage 4 merged at 6388ffc (PR #37). The executor's stage 5 units 0 to 12 are in `docs/migration/log/S5-R01.md`. The independent audit (round S5-R02) fixed S5-01 (handoff over-redaction), S5-02 (verifier gaps), S5-05 (runtime re-export guard) and F-07 (focus timing). Verdict READY WITH CONDITIONS in `docs/migration/audit/S5.md`.
+Next action: the owner decides S5-03 (measured timing costs on Applications, Integrations and the 4× feed) and S5-04 (separate server patch for drafts from an opportunity), then authorizes or withholds the merge of PR #40. Stage 6 starts only after a verified merge.
+Broken or unverified: S5-04 draft saves from an opportunity fail with 400 on main and on this branch until the server patch is applied. T-05: text and markup regressions are caught only by a two-tree run that CI does not perform. S4-03 stays as on main. F-04 capture flips persist. Human visual QA, live Cloudflare and OAuth, physical phones, Safari, Firefox, real data and real AI destinations remain unverified.
+Tests: fresh clone of fc42af7 passed 158 Node, 5 Python and 11 remote tests, typecheck, clean build, 30 equivalence dumps, 60 of 60 Applications and 18 of 18 Opportunities scenarios equal to main, and 3 ui-check runs that matched whole manifests. Test workflow run 49038666180 passed.

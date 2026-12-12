@@ -1,6 +1,8 @@
-import { useLayoutEffect } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { settle } from '../web/share/src/scripts/praxis-motion.js';
-import { mountOnce } from './lifetime';
+import { dateLabel } from '../web/share/src/scripts/praxis-refresh.js';
+import { requestPraxis } from '../web/praxis/http.js';
+import type { FeedStatus } from './opportunity-data';
 
 interface Props {
   section: HTMLElement;
@@ -8,27 +10,25 @@ interface Props {
   fail: (error: unknown) => void;
 }
 
-export function Integrations({ section, owner, fail }: Props) {
-  useLayoutEffect(() => mountOnce(section, async () => {
-    try {
-      // The unchanged helper appends siblings after the fixed React shortcuts.
-      const path = './integration.js';
-      const island: { integration(parent: HTMLElement): Promise<void> } = await import(path);
-      await island.integration(section);
-      if (owner) {
-        const actions = document.createElement('div');
-        actions.className = 'praxis-actions';
-        const link = document.createElement('a');
-        link.href = '/api/praxis/v1/diagnostics';
-        link.className = 'praxis-button';
-        link.textContent = 'Diagnóstico da Praxis';
-        actions.append(link);
-        section.append(actions);
-      }
-      settle(section);
-    } catch (error) { fail(error); }
-  }), [section, owner, fail]);
+const runLabels: Record<string, string> = {
+  running: 'Em andamento', complete: 'Concluída', partial: 'Parcial', failed: 'Falhou',
+};
+const date = (value?: string | null) => dateLabel(value) || 'Não informada';
 
+export function Integrations({ section, owner, fail }: Props) {
+  const [status, setStatus] = useState<FeedStatus>();
+  useLayoutEffect(() => {
+    let active = true;
+    void requestPraxis('/api/praxis-opportunities/v1/status').then((data: FeedStatus) => {
+      if (!data || !Array.isArray(data.items) || data.items.some(run => !run)) throw new TypeError('Invalid feed status');
+      if (active) setStatus(data);
+    }).catch(error => { if (active) fail(error); });
+    return () => { active = false; };
+  }, [fail]);
+  useLayoutEffect(() => { if (status) settle(section); }, [section, status]);
+
+  const last = status?.items[0];
+  const lastSuccess = status?.items.find(run => run.status === 'complete');
   return <>
     <h2 className="praxis-heading">Integrações</h2>
     <p>Área prevista para conectar assistentes e levar seus registros ao Obsidian.</p>
@@ -37,5 +37,20 @@ export function Integrations({ section, owner, fail }: Props) {
       <a href="?view=knowledge" className="praxis-button">Banco de respostas</a>
       <a href="?view=history" className="praxis-button">Histórico de candidaturas</a>
     </div>
+    <h2 className="praxis-heading">Praxis — GPT Curator</h2>
+    {status && <>
+      <p>{status.configured ? 'Integração configurada. A atividade é registrada abaixo.' : 'Integração aguardando configuração. Nenhuma sincronização é presumida.'}</p>
+      {last ? <>
+        <p>{'Última tentativa: ' + date(last.completed_at || last.started_at) + ' · Última sincronização bem-sucedida: ' + (lastSuccess ? date(lastSuccess.completed_at) : 'nenhuma')}</p>
+        <ol className="praxis-timeline">{status.items.map((run, index) => <li key={index}>{
+          date(run.completed_at || run.started_at) + ' · ' + (runLabels[run.status] || run.status) + ' · ' +
+          run.received + ' recebidas · ' + run.created + ' novas · ' + run.duplicates + ' duplicadas · ' +
+          run.rejected + ' rejeitadas · ' + run.errors + ' erros'
+        }</li>)}</ol>
+      </> : <p>Nenhuma sincronização registrada.</p>}
+      {owner && <div className="praxis-actions">
+        <a href="/api/praxis/v1/diagnostics" className="praxis-button">Diagnóstico da Praxis</a>
+      </div>}
+    </>}
   </>;
 }

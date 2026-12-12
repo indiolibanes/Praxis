@@ -182,7 +182,7 @@ Ten phases, in order, each one reviewed before the next begins. Next up: the **l
 
 ## Contributing
 
-The [React shell](docs/migration/design/S3-shell.md) hydrates the existing page and renders overview, history, knowledge, documents, integrations and [Applications](docs/migration/design/S4-applications.md). Navigation still loads a new document. See the [migration state](docs/migration/STATE.md) for the current handoff and run `npm run typecheck` alongside `npm test` before changing the interface.
+The [React shell](docs/migration/design/S3-shell.md) hydrates the existing page and renders overview, history, knowledge, documents, integrations, [Applications](docs/migration/design/S4-applications.md), and [Opportunities and assistant handoff](docs/migration/design/S5-opportunities.md). Navigation still loads a new document. See the [migration state](docs/migration/STATE.md) for the current handoff and run `npm run typecheck` alongside `npm test` before changing the interface.
 
 Forks are welcome under the AGPL, and so are issues describing a task you would like Praxis to take off your hands. Read [CONTRIBUTING.md](CONTRIBUTING.md) first; vulnerabilities go through [SECURITY.md](SECURITY.md), not a public issue. Everything on GitHub — code, comments, commits, pull requests, docs — is written in English.
 

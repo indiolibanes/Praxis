@@ -9,6 +9,7 @@ import type { ApplicationRecord, QuestionOption, Revision, WriteArguments } from
 interface Props {
   draft: boolean;
   record?: ApplicationRecord;
+  opportunity?: { id: string; revision: number; role: string };
   questions?: QuestionOption[];
   savedSkills?: string[];
   cancel: () => void;
@@ -59,7 +60,7 @@ export function draftSkills(record: ApplicationRecord) {
   return Array.isArray(stored) ? stored.map(value => value == null ? '' : String(value)) : [];
 }
 
-export function SubmissionForm({ draft, record, questions: startingQuestions = noQuestions, savedSkills = noSkills, cancel }: Props) {
+export function SubmissionForm({ draft, record, opportunity, questions: startingQuestions = noQuestions, savedSkills = noSkills, cancel }: Props) {
   const company = useRef<HTMLInputElement>(null);
   const role = useRef<HTMLInputElement>(null);
   const platform = useRef<HTMLInputElement>(null);
@@ -101,7 +102,7 @@ export function SubmissionForm({ draft, record, questions: startingQuestions = n
 
   async function save(control: HTMLButtonElement) {
     if (!draft && !confirmed.current?.checked) { setMessage('Confirme que a candidatura já foi enviada.'); return; }
-    const identity = record ? undefined : {
+    const identity = record || opportunity ? undefined : {
       company: company.current!, role: role.current!, platform: platform.current!, job_url: jobUrl.current!,
     };
     if (identity && (!identity.company.value.trim() || !identity.role.value.trim() || !identity.job_url.checkValidity())) {
@@ -120,6 +121,9 @@ export function SubmissionForm({ draft, record, questions: startingQuestions = n
       ...answerIdentity(questions.find(question => question.id === row.selected), row.question),
       content: row.content, state: draft ? 'draft' : row.exact ? 'submitted' : 'unverified',
     })) };
+    if (opportunity) Object.assign(values, {
+      opportunity_id: opportunity.id, opportunity_revision: opportunity.revision,
+    });
     if (identity && !existing.current.id) {
       for (const [name, input] of Object.entries(identity)) if (input.value.trim()) values[name] = input.value.trim();
     }
@@ -180,14 +184,14 @@ export function SubmissionForm({ draft, record, questions: startingQuestions = n
   }
 
   return <div className="praxis-form" data-praxis-submission="">
-    {!record && <>
+    {!record && !opportunity && <>
       <FormInput label="Empresa" type="text" maxLength={300} ref={company} disabled={identityLocked} />
       <FormInput label="Cargo" type="text" maxLength={300} ref={role} disabled={identityLocked} />
       <FormInput label="Plataforma (opcional)" type="text" maxLength={300} ref={platform} disabled={identityLocked} />
       <FormInput label="Link original da vaga (opcional)" type="url" maxLength={4096} ref={jobUrl} disabled={identityLocked} />
     </>}
     {!draft && <FormInput label="Data de envio (opcional)" type="date" ref={date} />}
-    {draft && <DraftSuggestion role={() => record?.role ?? role.current?.value ?? ''} intro={intro} skills={skills} />}
+    {draft && <DraftSuggestion role={() => opportunity?.role ?? record?.role ?? role.current?.value ?? ''} intro={intro} skills={skills} />}
     <FormText label="Apresentação profissional (opcional)" maxLength={20000} ref={intro} />
     <FormText label="Carta de apresentação (opcional)" maxLength={20000} ref={letter} />
     <FormInput label="Evidência do envio (opcional)" type="text" maxLength={1500} ref={evidence} />

@@ -61,3 +61,8 @@ test('CI verifies application scenarios after building and preserving the shell 
   const run = parse(workflow).jobs.test.steps.find(step => step.run?.includes('node scripts/ui-check.mjs')).run;
   assert.match(run, /node scripts\/ui-equivalence\.mjs dist\/equivalence --verify[\s\S]+node scripts\/ui-applications-check\.mjs --verify/);
 });
+
+test('CI verifies opportunity and local handoff behaviour after Applications', () => {
+  const run = parse(workflow).jobs.test.steps.find(step => step.run?.includes('node scripts/ui-check.mjs')).run;
+  assert.ok(run.includes('node scripts/ui-opportunities-check.mjs --verify'));
+});
