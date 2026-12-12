@@ -17,11 +17,18 @@ jobs:
       - name: Check out
         env:
           REF: ${{ github.head_ref || github.ref_name }}
-        run: git clone --depth 1 --branch "$REF" "https://github.com/${{ github.repository }}.git" . && git log -1 --format=%H
+          EXPECTED: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          git clone --depth 1 --branch "$REF" "https://github.com/${{ github.repository }}.git" .
+          ACTUAL="$(git rev-parse HEAD)"
+          echo "Testing $ACTUAL (commit of this event: $EXPECTED)"
+          # The clone follows the branch name. If the branch moved after this run started, the result would
+          # describe a commit other than the one this run belongs to, so refuse and ask for a re-run.
+          test "$ACTUAL" = "$EXPECTED" || { echo "The branch moved after this run started; re-run the workflow." >&2; exit 1; }
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
       - run: npm test
       - run: npm ci --no-audit --no-fund
         working-directory: mcp/remote
@@ -29,3 +36,15 @@ jobs:
         working-directory: mcp/remote
         env:
           PRAXIS_TEST_CHROMIUM: google-chrome
+      - name: Build and check the browser interface
+        run: |
+          npm install --no-save --no-audit --no-fund playwright-core@1.56.1
+          npm run build
+          PRAXIS_TEST_CHROMIUM="$(command -v google-chrome)" node scripts/ui-check.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-baseline
+          path: dist/ui-baseline/
+          if-no-files-found: error
+          retention-days: 90
