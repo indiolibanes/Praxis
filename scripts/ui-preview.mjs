@@ -26,10 +26,19 @@ await ingestOpportunities(db, OWNER_ACCOUNT, { schema_version: 1, run_id: 'previ
 
 const issuer = 'https://sample.cloudflareaccess.com';
 const audience = randomBytes(32).toString('hex');
+let resume;
 const env = {
   ACCESS_TEAM_DOMAIN: issuer, PRAXIS_SITE_ACCESS_AUD: audience, PRAXIS_SESSION_NOT_BEFORE: '1',
   PRAXIS_SITE_OWNER: owner, PRAXIS_PRODUCTION_BRANCH: 'fixture', CF_PAGES_BRANCH: 'fixture',
-  PRAXIS_ENABLED: 'true', PRAXIS_DB: db, PRAXIS_PERSONAL_RADAR: 'true', PRAXIS_RADAR_RESUMES: {},
+  PRAXIS_ENABLED: 'true', PRAXIS_DB: db, PRAXIS_PERSONAL_RADAR: 'true', PRAXIS_RADAR_RESUMES: {
+    async head() { return resume; },
+    async get() { return resume; },
+    async put(key, body, metadata) {
+      resume = { ...metadata, body, size: body.byteLength };
+      return resume;
+    },
+    async delete() { resume = undefined; },
+  },
   PRAXIS_APPLICATIONS_OWNER_WRITE: 'true', PRAXIS_OPPORTUNITIES_OWNER_WRITE: 'true',
   PRAXIS_WATCHDOG_ENABLED: 'true', PRAXIS_WEBMAIL_ENABLED: 'true',
   PRAXIS_WEBMAIL_KEY: randomBytes(32).toString('hex'), PRAXIS_MAIL_GATEWAY_TOKEN: randomBytes(32).toString('hex'),
@@ -73,7 +82,7 @@ const server = createServer(async (req, res) => {
       return res.writeHead(403).end();
     }
     const headers = new Headers({ 'Cf-Access-Jwt-Assertion': token() });
-    for (const name of ['content-type', 'sec-fetch-site', 'idempotency-key']) {
+    for (const name of ['content-type', 'sec-fetch-site', 'idempotency-key', 'x-praxis-filename']) {
       if (req.headers[name]) headers.set(name, req.headers[name]);
     }
     if (req.headers.origin) headers.set('Origin', canonical);
