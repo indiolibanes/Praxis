@@ -14,6 +14,9 @@ const adapters = {
     build.onResolve({ filter: /indeed\.svg\?inline$/ }, () => ({ path: resolve(site, 'indeed.svg') }));
   },
 };
+// The pure matcher returns integer percentages. Serve their widths in the stylesheet.
+const matchWidths = Array.from({ length: 101 }, (_, score) =>
+  `.praxis-match__fill[data-score="${score}"]{width:${score}%}`).join('\n');
 await mkdir(resolve(output, 'assets'), { recursive: true });
 await Promise.all([
   build({
@@ -84,7 +87,7 @@ await Promise.all([
   copyFile(resolve(site, '_routes.json'), resolve(output, '_routes.json')),
   copyFile(resolve(root, 'docs/assets/praxis-mark.svg'), resolve(output, 'assets/mark.svg')),
   build({
-    stdin: { contents: "@import './shell.css';\n@import '../share/src/styles/praxis-workspace.css';\n@import './resume.css';\n@import './mail.css';\n@import './watchdog.css';\n@import './career-menu.css';", loader: 'css', resolveDir: site },
+    stdin: { contents: "@import './shell.css';\n@import '../share/src/styles/praxis-workspace.css';\n@import './resume.css';\n@import './mail.css';\n@import './watchdog.css';\n@import './career-menu.css';" + matchWidths, loader: 'css', resolveDir: site },
     bundle: true,
     outfile: resolve(output, 'assets/praxis.css'),
   }),

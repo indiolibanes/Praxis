@@ -5,7 +5,7 @@ import { countUp, enter, settle } from '../web/share/src/scripts/praxis-motion.j
 import { captureView, describeRefresh, describeSync, idsOf, radarDay, radarTime } from '../web/share/src/scripts/praxis-refresh.js';
 import { failure } from './failure';
 import { availability, displayDate, filters, loadOpportunities, opportunityApi, opportunityUrl, salary, sourcePlatforms, states } from './opportunity-data';
-import type { Feed, FilterKey, Opportunity } from './opportunity-data';
+import type { Feed, FilterKey, Match, Opportunity } from './opportunity-data';
 
 const filterKeys = Object.keys(filters) as FilterKey[];
 const fold = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -13,7 +13,25 @@ const alpha = (a: string, b: string) => a.localeCompare(b, 'pt-BR');
 const optionLabel = (key: FilterKey, value: string) => (key === 'manual_state' ? states[value] : key === 'availability' ? availability[value] : value) ?? value;
 const resultsCount = (count: number) => count ? count + (count === 1 ? ' oportunidade encontrada.' : ' oportunidades encontradas.') : 'Nenhuma oportunidade encontrada.';
 
-function Card({ item }: { item: Opportunity }) {
+export function MatchSummary({ match }: { match: Match }) {
+  const notes = [
+    ...match.reasons.slice(0, 3).map(text => ({ text, gap: false })),
+    ...match.gaps.slice(0, 2).map(text => ({ text, gap: true })),
+  ];
+  return <div className={'praxis-match' + (match.fit ? '' : ' praxis-match--off')}>
+    <p className="praxis-match__head">
+      <span className="praxis-match__bar" aria-hidden="true">
+        <span className="praxis-match__fill" data-score={match.score} />
+      </span>
+      <span>{match.level + ' · ' + match.score + '%'}</span>
+    </p>
+    {notes.length > 0 && <ul className="praxis-match__notes" aria-label="Por que combina e o que falta">
+      {notes.map(({ text, gap }, index) => <li key={index} className={gap ? 'is-gap' : undefined}>{(gap ? 'Atenção: ' : '') + text}</li>)}
+    </ul>}
+  </div>;
+}
+
+function Card({ item, match }: { item: Opportunity; match: Match | undefined }) {
   const meta = [
     [item.work_mode, item.location, item.employment_type].filter(Boolean).join(' · '),
     item.salary_min == null && item.salary_max == null ? '' : salary(item),
@@ -30,6 +48,7 @@ function Card({ item }: { item: Opportunity }) {
       </span>
     </a>
     <div className="praxis-offer__extra">
+      {match && <MatchSummary match={match} />}
       {item.summary && <p className="praxis-opportunity-summary">{item.summary}</p>}
     </div>
   </article>;
@@ -191,7 +210,7 @@ function OpportunityList({ data, history, refresh, waiting, message, kept }: {
     {data.incompleteProfile ? <p className="control-hint">Preencha cargos, experiências ou competências no <a href="?view=resume">seu currículo</a> para a Praxis ordenar as vagas pelo que combina com você.</p>
       : matches.size > 0 && <p className="control-hint">Ordenadas pelo que combina com o seu currículo e as vagas que você busca. <a href="?view=resume&secao=preferencias">Ajustar preferências</a></p>}
     <p className="praxis-count" role="status">{resultsCount(shown.length)}</p>
-    <div ref={grid} className="praxis-list">{shown.map(item => <Card key={generation + item.id} item={item} />)}</div>
+    <div ref={grid} className="praxis-list">{shown.map(item => <Card key={generation + item.id} item={item} match={matches.get(item.id)} />)}</div>
   </>;
 }
 

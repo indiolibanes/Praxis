@@ -1,7 +1,7 @@
 import { requestPraxis } from '../web/praxis/http.js';
 import { dateLabel } from '../web/share/src/scripts/praxis-refresh.js';
 import { salaryRange } from '../web/share/src/scripts/praxis-format.js';
-import { canMatch } from '../web/share/src/scripts/praxis-match.js';
+import { canMatch, matchOpportunity } from '../web/share/src/scripts/praxis-match.js';
 import { experienceMonths } from '../shared/praxis-resume-assist.mjs';
 
 export const opportunityApi = '/api/praxis-opportunities/v1/';
@@ -113,6 +113,12 @@ export async function loadOpportunities(history: boolean, selected: string | nul
   }
   const detail: OpportunityDetailData | null = selected ? await requestPraxis(opportunityDetailPath(selected)) : null;
   const matches = new Map<string, Match>();
+  if (profile?.ready) {
+    for (const item of detail ? [detail.item] : items) {
+      const match = matchOpportunity(item, profile.resume, profile.details, profile.months);
+      if (match) matches.set(item.id, match);
+    }
+  }
   return { items, status, detail, matches, incompleteProfile: profile && !profile.ready, truncated: next !== null };
 }
 export type Feed = Awaited<ReturnType<typeof loadOpportunities>>;
