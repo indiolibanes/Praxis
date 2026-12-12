@@ -1,7 +1,7 @@
 import { decideOpportunity, findDuplicates, getApplication, listApplications, mergeApplications, writeApplication } from '../src/application-lifecycle.mjs';
 import { createKnowledge, knowledgeHistory, reviseKnowledge, searchKnowledge } from '../src/knowledge-service.mjs';
 import { applicationMarkdown } from '../src/markdown-export.mjs';
-import { blocked as blockedName, buildPackage, destinations, templates } from '../web/share/src/scripts/praxis-handoff-core.js';
+import { blocked as blockedName, buildPackage, destinations, templates } from '../shared/praxis-handoff-core.mjs';
 import { getCareerDetails } from '../src/personal-profile.mjs';
 import { getResume, searchProfile } from '../src/resume.mjs';
 

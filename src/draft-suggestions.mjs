@@ -1,7 +1,7 @@
 import { requireAccount } from './applications.mjs';
 import { getCareerDetails } from './personal-profile.mjs';
 import { getResume } from './resume.mjs';
-import { redact } from '../web/share/src/scripts/praxis-handoff-core.js';
+import { redact } from '../shared/praxis-handoff-core.mjs';
 
 const model = '@cf/meta/llama-3.1-8b-instruct';
 const contact = /\b(?:https?:\/\/|www\.|[^\s@]+@[^\s@]+\.[^\s@]+)|(?:\+?\d{1,3}[ .-]?)?(?:\(\d{2,3}\)|\d{2,3})[ .-]?\d{4,5}[ .-]?\d{4}\b/i;
