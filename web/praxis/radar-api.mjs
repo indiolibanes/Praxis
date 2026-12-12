@@ -1,7 +1,7 @@
 import { unzipSync } from 'fflate';
 import { feedBody, feedJson } from '../../src/feed-http.mjs';
 import { radarMatches, radarStatus } from '../../src/radar-catalog.mjs';
-import { readRadarProfile, saveRadarProfile } from '../../src/radar-profile.mjs';
+import { personalRadarEnabled, readRadarProfile, saveRadarProfile } from '../../src/radar-profile.mjs';
 
 const maxResumeBytes = 5 * 1024 * 1024;
 const resumeTypes = {
@@ -21,7 +21,11 @@ async function readResume(request) {
     const {value, done} = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > maxResumeBytes) { await reader.cancel(); throw new RangeError('Resume too large'); }
+    if (size > maxResumeBytes) {
+      // The Access verifier clones the request. Canceling one branch can wait on the other.
+      void reader.cancel().catch(() => {});
+      throw new RangeError('Resume too large');
+    }
     parts.push(value);
   }
   const bytes = new Uint8Array(size);
@@ -45,10 +49,6 @@ async function readResume(request) {
     if (!document) throw new TypeError('Invalid DOCX');
   }
   return {bytes, name, type:resumeTypes[extension]};
-}
-
-export function personalRadarEnabled(env, identity) {
-  return env.PRAXIS_PERSONAL_RADAR === 'true' && Boolean(env.PRAXIS_RADAR_RESUMES) && identity?.role === 'member';
 }
 
 export async function radarApi(request, env, identity, path, now = new Date()) {

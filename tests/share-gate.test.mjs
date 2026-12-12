@@ -13,11 +13,11 @@ const grant = {
   praxis: { 'owner@example.test': 'owner', 'reader@example.test': 'reader' },
   pi: { 'pi@example.test': 'reader' },
 };
-function fixture({ origin = prod, method = 'GET', token = true, claims = {}, bindings = {}, count = 1 } = {}) {
+function fixture({ origin = prod, path = '/api/praxis/v1/applications', method = 'GET', token = true, claims = {}, bindings = {}, count = 1 } = {}) {
   const headers = { Origin: origin };
   if (token) headers['Cf-Access-Jwt-Assertion'] = 'test';
   return {
-    request: new Request(origin + '/api/praxis/v1/applications', { method, headers }),
+    request: new Request(origin + path, { method, headers }),
     env: {
       SHARE_RUNTIME: 'production', CF_PAGES_BRANCH: 'share-vault', ACCESS_TEAM_DOMAIN: issuer,
       SHARE_ACCESS_AUD: aud, SHARE_SESSION_NOT_BEFORE: String(now - 60), SHARE_COLLECTION_ACCESS: JSON.stringify(grant),
@@ -43,6 +43,72 @@ function standalone({ db, path = '/api/praxis/v1/applications', method = 'GET', 
   return context;
 }
 const standaloneOptions = { ...praxis, standalone: true };
+
+async function expectDispatch(context, options, expected) {
+  let calls = 0;
+  context.next = () => { calls++; return Response.json({}); };
+  const response = await guardShare(context, verified, options);
+  assert.equal(response.status, expected, context.request.method + ' ' + context.request.url);
+  assert.equal(calls, expected === 200 ? 1 : 0);
+}
+
+test('the production guard allows only the exact standalone pilot member writes', async () => {
+  const db = d1();
+  try {
+    const email = 'member@example.test';
+    await inviteAccount(db, 'acct_owner', { email });
+    const bindings = { PRAXIS_PERSONAL_RADAR: 'true', PRAXIS_RADAR_RESUMES: {} };
+    const routes = [
+      ['PUT', '/api/praxis-radar/v1/profile'],
+      ['PUT', '/api/praxis-radar/v1/resume'],
+      ['DELETE', '/api/praxis-radar/v1/resume'],
+    ];
+    for (const [method, path] of routes) {
+      const request = { db, email, method, path, bindings };
+      await expectDispatch(standalone(request), standaloneOptions, 200);
+      await expectDispatch(standalone({ ...request, email: 'owner@example.test' }), standaloneOptions, 405);
+      for (const override of [
+        { PRAXIS_PERSONAL_RADAR: undefined },
+        { PRAXIS_PERSONAL_RADAR: 'false' },
+        { PRAXIS_RADAR_RESUMES: undefined },
+      ]) {
+        await expectDispatch(standalone({ ...request, bindings: { ...bindings, ...override } }), standaloneOptions, 405);
+      }
+      await expectDispatch(standalone({ ...request, path: path + '/' }), standaloneOptions, 405);
+      await expectDispatch(standalone({ ...request, path: path + '-other' }), standaloneOptions, 405);
+      await expectDispatch(fixture({ method, path, bindings }), praxis, 405);
+    }
+    for (const [method, path] of [
+      ['POST', '/api/praxis-radar/v1/profile'],
+      ['DELETE', '/api/praxis-radar/v1/profile'],
+      ['PATCH', '/api/praxis-radar/v1/resume'],
+    ]) {
+      await expectDispatch(standalone({ db, email, method, path, bindings }), standaloneOptions, 405);
+    }
+  } finally {
+    db.sql.close();
+  }
+});
+
+test('the structured resume write is restricted to the standalone self-service PUT', async () => {
+  const db = d1();
+  try {
+    const path = '/api/praxis/v1/me/resume';
+    const email = 'member@example.test';
+    await inviteAccount(db, 'acct_owner', { email });
+    for (const identity of ['owner@example.test', email]) {
+      const context = standalone({ db, email: identity, method: 'PUT', path });
+      await expectDispatch(context, standaloneOptions, 200);
+    }
+    await expectDispatch(fixture({ method: 'PUT', path }), praxis, 405);
+    const request = { db, email, path, method: 'PUT' };
+    for (const override of [{ method: 'DELETE' }, { path: path + '/markdown' }, { path: path + '/' }]) {
+      await expectDispatch(standalone({ ...request, ...override }), standaloneOptions, 405);
+    }
+  } finally {
+    db.sql.close();
+  }
+});
 
 test('webmail writes require an active standalone account, same origin and feature flag', async () => {
   const db = d1();

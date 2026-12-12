@@ -1,10 +1,11 @@
 import accessPlugin from '@cloudflare/pages-plugin-cloudflare-access';
 import { denied, guardShare } from '../../../src/share-gate.mjs';
 import { feedJson, feedHeaders } from '../../../src/feed-http.mjs';
+import { personalRadarEnabled } from '../../../src/radar-profile.mjs';
 import { onRequest as applications } from '../../share/functions/api/praxis/v1/[[path]].js';
 import { onRequest as opportunities } from '../../share/functions/api/praxis-opportunities/v1/[[path]].js';
 import { syncRecentBatches } from '../sync.mjs';
-import { personalRadarEnabled, radarApi } from '../radar-api.mjs';
+import { radarApi } from '../radar-api.mjs';
 import { mailApi } from '../mail-api.mjs';
 import { watchdogApi } from '../watchdog-api.mjs';
 import { workspaceMailApi } from '../mail-workspace-api.mjs';
