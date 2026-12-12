@@ -17,6 +17,29 @@ const adapters = {
 // The pure matcher returns integer percentages. Serve their widths in the stylesheet.
 const matchWidths = Array.from({ length: 101 }, (_, score) =>
   `.praxis-match__fill[data-score="${score}"]{width:${score}%}`).join('\n');
+const reactOptions = {
+  bundle: true,
+  format: 'esm',
+  target: 'es2022',
+  minify: true,
+  define: { 'process.env.NODE_ENV': '"production"' },
+  loader: { '.svg': 'dataurl' },
+  outdir: resolve(output, 'assets'),
+};
+const routeEntries = new Map([
+  ['./ApplicationRoutes', './applications.js'],
+  ['./Opportunities', './opportunities.js'],
+  ['./Handoff', './handoff.js'],
+]);
+const fixedReactImports = {
+  name: 'fixed-react-imports',
+  setup(build) {
+    build.onResolve({ filter: /^(react|react\/jsx-runtime|react-dom\/client)$/ }, () =>
+      ({ path: './standalone-runtime.js', external: true }));
+    build.onResolve({ filter: /^\.\/(ApplicationRoutes|Opportunities|Handoff)$/ }, ({ kind, path }) =>
+      kind === 'dynamic-import' ? { path: routeEntries.get(path), external: true } : null);
+  },
+};
 await mkdir(resolve(output, 'assets'), { recursive: true });
 await Promise.all([
   build({
@@ -56,18 +79,18 @@ await Promise.all([
   }),
   copyFile(resolve(site, 'watchdog-sw.js'), resolve(output, 'watchdog-sw.js')),
   build({
+    ...reactOptions,
+    entryPoints: { 'standalone-runtime': resolve(root, 'ui/browser-runtime.ts') },
+  }),
+  build({
+    ...reactOptions,
     entryPoints: {
       standalone: resolve(root, 'ui/Shell.tsx'),
       applications: resolve(root, 'ui/ApplicationRoutes.tsx'),
+      opportunities: resolve(root, 'ui/Opportunities.tsx'),
+      handoff: resolve(root, 'ui/Handoff.tsx'),
     },
-    bundle: true,
-    splitting: true,
-    chunkNames: 'standalone-runtime',
-    format: 'esm',
-    target: 'es2022',
-    minify: true,
-    define: { 'process.env.NODE_ENV': '"production"' },
-    outdir: resolve(output, 'assets'),
+    plugins: [fixedReactImports],
   }),
   copyFile(resolve(site, 'index.html'), resolve(output, 'index.html')),
   copyFile(resolve(site, 'index.html'), resolve(output, 'webmail.html')),

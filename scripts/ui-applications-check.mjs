@@ -15,6 +15,7 @@ const { values } = parseArgs({ options: {
   output: { type: 'string', default: 'dist/applications-scenarios' },
   verify: { type: 'boolean' },
   migrated: { type: 'boolean' },
+  'base-migrated': { type: 'boolean' },
   scenario: { type: 'string' },
 } });
 const scenarios = Object.entries(cases).filter(([name]) => !values.scenario || name === values.scenario);
@@ -174,7 +175,9 @@ async function record(browser, origin, name, scenario, migrated) {
     const unity = assets.filter(path => path === '/assets/praxis.js');
     const apps = assets.filter(path => path === '/assets/applications.js');
     if (name === 'opportunities') {
-      assert.equal(unity.length, 2, 'The list and detail each load one legacy entry');
+      const ported = assets.includes('/assets/opportunities.js');
+      assert.equal(unity.length, ported ? 0 : 2, 'The list and detail do not load the legacy entry after Stage 5');
+      assert.equal(assets.filter(path => path === '/assets/opportunities.js').length, ported ? 2 : 0);
       assert.equal(apps.length, 0);
     } else {
       const sessionCount = requests.filter(req => req.path === api + 'session').length;
@@ -209,7 +212,7 @@ async function collect(browser, checkout, label, migrated) {
 
 const browser = await chromium.launch({ executablePath: process.env.PRAXIS_TEST_CHROMIUM || 'google-chrome' });
 try {
-  const base = values.base ? await collect(browser, values.base, 'base', false) : null;
+  const base = values.base ? await collect(browser, values.base, 'base', Boolean(values['base-migrated'])) : null;
   const head = await collect(browser, values.head, 'head', Boolean(values.migrated));
   if (base) {
     const differences = Object.keys(base).filter(name => {

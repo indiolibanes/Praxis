@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
@@ -58,6 +58,13 @@ function stateOfDocument() {
   const root = document.querySelector('[data-praxis-results]');
   function markup(node) {
     const clone = node.cloneNode(true);
+    // The legacy inline width becomes a stylesheet rule in React. Compare the rendered geometry.
+    const fills = node.querySelectorAll('.praxis-match__fill');
+    clone.querySelectorAll('.praxis-match__fill').forEach((fill, index) => {
+      fill.removeAttribute('style');
+      fill.removeAttribute('data-score');
+      fill.dataset.renderedWidth = getComputedStyle(fills[index]).width;
+    });
     function sort(element) {
       const attributes = [...element.attributes].sort((a, b) => a.name.localeCompare(b.name, 'en'));
       for (const attr of attributes) element.removeAttribute(attr.name);
@@ -113,6 +120,15 @@ async function record(browser, origin, name, scenario, migrated) {
     await snapshot();
     assert.deepEqual(errors, []);
     if (migrated) {
+      assert.equal(await page.locator('.praxis-match__fill[style]').count(), 0);
+      if (name === 'handoff') {
+        const field = page.getByLabel('Arquivos (opcional)');
+        await field.setInputFiles({ name: 'password=SYNTHETIC_FILENAME.txt', mimeType: 'text/plain', buffer: Buffer.from('fixture') });
+        const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Baixar .md' }).click()]);
+        const text = await readFile(await download.path(), 'utf8');
+        assert.ok(text.includes('[REDACTED]'));
+        assert.ok(!text.includes('SYNTHETIC_FILENAME'));
+      }
       for (const path of ['praxis','integration']) assert.ok(!assets.includes('/assets/' + path + '.js'), path);
       const view = name === 'card-submission' ? 'opportunities' : new URL(page.url()).searchParams.get('view');
       assert.equal(assets.includes('/assets/applications.js'), name === 'card-submission');
