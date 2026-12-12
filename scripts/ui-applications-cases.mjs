@@ -508,3 +508,64 @@ for (const [name, data] of [
     assert.equal(await test.page.locator('[data-praxis-actions]').isVisible(), true);
   };
 }
+
+cases['detail-switch-draft-and-submission'] = async test => {
+  detailAnswer(test, { item: { ...record, professional_intro: 'Introdução guardada', cover_letter: 'Carta guardada' } });
+  await test.open(detailPath);
+  await test.button('Editar rascunho').click();
+  const add = test.button('Adicionar pergunta e resposta');
+  assert.equal(await add.evaluate(el => el === document.activeElement), true);
+  assert.equal(await test.field('Apresentação profissional (opcional)').inputValue(), 'Introdução guardada');
+  await test.field('Apresentação profissional (opcional)').fill('');
+  await test.field('Carta de apresentação (opcional)').fill('');
+  await test.field('Competências (uma por linha)').fill('');
+  test.respond('praxis_upsert_application', { status: 409, json: { error: 'revision_conflict' } });
+  await writeCase(test, 'upsert_application', 'Salvar rascunho',
+    'Não foi possível salvar o rascunho. Recarregue a página se o registro tiver mudado.');
+  const { key, ...payload } = test.post('upsert_application')[0];
+  assert.match(key, /^[0-9a-f-]{36}$/i);
+  assert.deepEqual(payload, { id: record.id, revision: 19, answers: [], professional_intro: null,
+    cover_letter: null, selected_skills: [] });
+  await test.button('Candidatura enviada').click();
+  assert.deepEqual(test.dialogs.at(-1), ['confirm', switchMessage, false]);
+  assert.equal(await test.button('Salvar rascunho').count(), 1);
+  test.confirm(true);
+  await test.button('Candidatura enviada').click();
+  assert.deepEqual(test.dialogs.at(-1), ['confirm', switchMessage, true]);
+  assert.equal(await test.button('Salvar rascunho').count(), 0);
+  assert.equal(await test.field('Data de envio (opcional)').evaluate(el => el === document.activeElement), true);
+  assert.equal(test.requests.filter(req => req.method === 'POST').length, 1);
+};
+
+cases['duplicates-out-of-order'] = async test => {
+  detailAnswer(test);
+  const first = test.hold();
+  let call = 0;
+  test.respond('praxis_find_duplicates', async () => {
+    const index = ++call;
+    if (index === 1) await first.promise;
+    return { json: { items: [{ ...record, id: 'duplicate-' + index, evidence: 'job_identity', reference_number: 50 + index }] } };
+  });
+  await test.open(detailPath);
+  await test.button('Mesclar duplicatas').click();
+  await test.waitText('Buscando possíveis duplicatas…');
+  await test.button('Mesclar duplicatas').click();
+  await test.button('Incorporar #52').waitFor();
+  assert.equal(await test.button('Incorporar #51').count(), 0);
+  first.resolve();
+  await test.button('Incorporar #51').waitFor();
+  assert.deepEqual(await test.page.getByRole('button', { name: /^Incorporar/ }).allTextContents(), ['Incorporar #52', 'Incorporar #51']);
+};
+
+cases['duplicates-failed-read'] = async test => {
+  detailAnswer(test);
+  await test.open(detailPath);
+  const button = test.button('Mesclar duplicatas');
+  test.respond('praxis_find_duplicates', { json: { items: null } });
+  await button.click();
+  await test.waitText('Não foi possível consultar duplicatas.');
+  test.respond('praxis_find_duplicates', { json: {} });
+  await button.click();
+  await test.waitText('Nenhuma possível duplicata encontrada.');
+  assert.equal(await button.isEnabled(), true);
+};

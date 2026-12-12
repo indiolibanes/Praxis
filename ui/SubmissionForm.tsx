@@ -56,7 +56,7 @@ const noSkills: string[] = [];
 
 export function draftSkills(record: ApplicationRecord) {
   const stored: unknown = JSON.parse(record.selected_skills_json || '[]');
-  return Array.isArray(stored) ? stored.map(String) : [];
+  return Array.isArray(stored) ? stored.map(value => value == null ? '' : String(value)) : [];
 }
 
 export function SubmissionForm({ draft, record, questions: startingQuestions = noQuestions, savedSkills = noSkills, cancel }: Props) {
