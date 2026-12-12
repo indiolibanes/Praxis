@@ -106,7 +106,7 @@ export async function guardShare(context, accessPlugin, { collection, api = fals
           const draftSuggestion = standalone && writer && request.method === 'POST'
             && pathname === '/api/praxis/v1/draft-suggestion' && env.PRAXIS_APPLICATIONS_OWNER_WRITE === 'true';
           const profileWrite = standalone && writer && request.method === 'PUT'
-            && (pathname === '/api/praxis/v1/me/profile' || pathname === '/api/praxis/v1/me/photo');
+            && ['/api/praxis/v1/me/profile', '/api/praxis/v1/me/photo', '/api/praxis/v1/me/resume'].includes(pathname);
           const ownerAccountsWrite = standalone && role === 'owner'
             && ((request.method === 'POST' && pathname === '/api/praxis/v1/accounts')
               || (request.method === 'PATCH' && /^\/api\/praxis\/v1\/accounts\/acct_[a-zA-Z0-9_-]{1,120}$/.test(pathname)));
