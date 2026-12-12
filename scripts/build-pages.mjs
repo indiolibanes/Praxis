@@ -6,6 +6,14 @@ const root = resolve(import.meta.dirname, '..');
 const site = resolve(root, 'web/praxis');
 const source = resolve(root, 'web/share/src');
 const output = resolve(site, 'dist');
+const adapters = {
+  name: 'standalone-praxis-adapters',
+  setup(build) {
+    build.onResolve({ filter: /^\.\/share-http\.js$/ }, () => ({ path: resolve(site, 'http.js') }));
+    build.onResolve({ filter: /^\.\/vault-collections\.js$/ }, () => ({ path: resolve(site, 'session.js') }));
+    build.onResolve({ filter: /indeed\.svg\?inline$/ }, () => ({ path: resolve(site, 'indeed.svg') }));
+  },
+};
 await mkdir(resolve(output, 'assets'), { recursive: true });
 await Promise.all([
   build({
@@ -13,14 +21,16 @@ await Promise.all([
     bundle: true,
     format: 'esm',
     outfile: resolve(output, 'assets/praxis.js'),
-    plugins: [{
-      name: 'standalone-praxis-adapters',
-      setup(build) {
-        build.onResolve({ filter: /^\.\/share-http\.js$/ }, () => ({ path: resolve(site, 'http.js') }));
-        build.onResolve({ filter: /^\.\/vault-collections\.js$/ }, () => ({ path: resolve(site, 'session.js') }));
-        build.onResolve({ filter: /indeed\.svg\?inline$/ }, () => ({ path: resolve(site, 'indeed.svg') }));
-      },
-    }],
+    plugins: [adapters],
+    loader: { '.svg': 'dataurl' },
+  }),
+  build({
+    stdin: { contents: "export { integration } from './praxis-opportunities.js';", resolveDir: resolve(source, 'scripts') },
+    bundle: true,
+    format: 'esm',
+    minify: true,
+    outfile: resolve(output, 'assets/integration.js'),
+    plugins: [adapters],
     loader: { '.svg': 'dataurl' },
   }),
   build({

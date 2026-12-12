@@ -1,3 +1,4 @@
+import { Integrations } from './Integrations';
 import { Documents } from './Documents';
 import { Knowledge } from './Knowledge';
 import { History } from './History';
@@ -66,7 +67,7 @@ const Navigation = memo(function Navigation() {
 
 const params = new URLSearchParams(location.search);
 const view = params.get('view') || 'overview';
-const migrated = location.pathname === '/' && ['overview', 'history', 'knowledge', 'documents'].includes(view);
+const migrated = location.pathname === '/' && ['overview', 'history', 'knowledge', 'documents', 'integrations'].includes(view);
 
 interface Session {
   roles: { praxis?: string };
@@ -128,6 +129,7 @@ function Shell({ host }: { host: HTMLElement }) {
         {!migrated && <LegacyMount host={host} />}
         {page && view === 'overview' && <Overview items={page.items} section={page.section} />}
         {page && view === 'history' && <History section={page.section} fail={fail} />}
+        {page && view === 'integrations' && <Integrations section={page.section} owner={page.session.roles.praxis === 'owner'} fail={fail} />}
         {page && view === 'documents' && <Documents section={page.section} />}
         {page && view === 'knowledge' && <Knowledge section={page.section} fail={fail} />}
       </section>
