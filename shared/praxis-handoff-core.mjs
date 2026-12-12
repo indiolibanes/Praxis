@@ -85,7 +85,7 @@ export function estimateTokens(text) {
   return Math.ceil(String(text).length / 4);
 }
 
-// files: [{ name, text }] already read and judged textual.
+/** @param {{request?: string, template?: string, files?: {name: string, text: string}[], skipped?: {name: string, reason: string}[]}} options */
 export function buildPackage({ request = '', template = 'free', files = [], skipped = [] }) {
   let redactions = 0;
   const parts = [];

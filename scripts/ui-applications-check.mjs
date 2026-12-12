@@ -167,8 +167,11 @@ async function record(browser, origin, name, scenario, migrated) {
     assert.deepEqual(errors, [], name + ' page errors');
     const unity = assets.filter(path => path === '/assets/praxis.js');
     const apps = assets.filter(path => path === '/assets/applications.js');
-    if (name === 'opportunities') {
-      assert.equal(unity.length, 2, 'The list and detail each load one legacy entry');
+    if (name === 'opportunities' || name === 'opportunity-refresh-preserves-filters') {
+      const visits = name === 'opportunities' ? 2 : 1;
+      const opportunities = assets.filter(path => path === '/assets/opportunities.js');
+      assert.equal(unity.length, migrated ? 0 : visits, 'Opportunity routes use the expected renderer');
+      assert.equal(opportunities.length, migrated ? visits : 0, 'Opportunity routes load their own entry');
       assert.equal(apps.length, 0);
     } else {
       const sessionCount = requests.filter(req => req.path === api + 'session').length;

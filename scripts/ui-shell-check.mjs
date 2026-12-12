@@ -39,13 +39,16 @@ export async function verifyRoute(page, name, controls, assets, requests, before
     assert.equal(await page.locator('[' + hook + ']').count(), 1, name + ' ' + hook);
   }
   const application = ['applications', 'application'].includes(name);
-  const migrated = application || ['overview', 'history', 'career', 'knowledge', 'documents', 'integrations'].includes(name);
+  const opportunity = ['opportunities', 'opportunity', 'handled'].includes(name);
+  const migrated = application || opportunity || ['overview', 'history', 'career', 'knowledge', 'documents', 'integrations', 'handoff'].includes(name);
   assert.deepEqual(assets.filter(path => path === 'GET /assets/applications.js'),
     application ? ['GET /assets/applications.js'] : [], name + ' application chunk');
+  assert.deepEqual(assets.filter(path => path === 'GET /assets/opportunities.js'),
+    opportunity ? ['GET /assets/opportunities.js'] : [], name + ' opportunity chunk');
   const entry = ['mail', 'webmail'].includes(name) ? 'mail' :
     name === 'subscriptions' || name.startsWith('watch-') ? 'watchdog' : name === 'radar' ? 'radar' : 'praxis';
   const modules = assets.filter(path => /^GET \/assets\/(praxis|watchdog|mail|radar|integration)\.js$/.test(path));
-  assert.deepEqual(modules, migrated ? (name === 'integrations' ? ['GET /assets/integration.js'] : []) :
+  assert.deepEqual(modules, migrated ? [] :
     ['GET /assets/' + entry + '.js'], name);
   assert.equal(requests.filter(path => path === 'GET /api/praxis/v1/session').length, 1, name);
   assert.deepEqual(controls.keys.map(([key, open, focus]) => [key, open, focus?.[0]]), [

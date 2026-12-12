@@ -373,6 +373,19 @@ cases.opportunities = async test => {
   assert.equal(await test.field('Confirmo que já enviei esta candidatura').count(), 0);
 };
 
+cases['opportunity-refresh-preserves-filters'] = async test => {
+  test.defaults();
+  await test.open('/?view=opportunities');
+  await test.waitText('4 oportunidades encontradas.');
+  await test.page.getByText('Busca e filtros', { exact: true }).click();
+  await test.field('Buscar').fill('Eletricista');
+  await test.waitText('1 oportunidade encontrada.');
+  await test.button('Recarregar vagas').click();
+  await test.page.locator('.praxis-feedback', { hasText: 'Nenhuma vaga nova desde o último carregamento.' }).waitFor();
+  assert.equal(await test.field('Buscar').inputValue(), 'Eletricista');
+  await test.waitText('1 oportunidade encontrada.');
+};
+
 cases['draft-suggestion-late-role'] = async test => {
   test.respond('draft-suggestion', { json: { enabled: true, ai: true } });
   const hold = test.hold();

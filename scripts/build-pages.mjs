@@ -25,15 +25,6 @@ await Promise.all([
     loader: { '.svg': 'dataurl' },
   }),
   build({
-    stdin: { contents: "export { integration } from './praxis-opportunities.js';", resolveDir: resolve(source, 'scripts') },
-    bundle: true,
-    format: 'esm',
-    minify: true,
-    outfile: resolve(output, 'assets/integration.js'),
-    plugins: [adapters],
-    loader: { '.svg': 'dataurl' },
-  }),
-  build({
     entryPoints: {radar: resolve(site, 'radar.js')},
     bundle: true,
     splitting: true,
@@ -65,10 +56,11 @@ await Promise.all([
     entryPoints: {
       standalone: resolve(root, 'ui/Shell.tsx'),
       applications: resolve(root, 'ui/ApplicationRoutes.tsx'),
+      opportunities: resolve(root, 'ui/Opportunities.tsx'),
     },
     bundle: true,
     splitting: true,
-    chunkNames: 'standalone-runtime',
+    chunkNames: 'react-chunk-[hash]',
     format: 'esm',
     target: 'es2022',
     minify: true,
@@ -81,6 +73,7 @@ await Promise.all([
   ...['gmail', 'icloud', 'outlook'].map(provider =>
     copyFile(resolve(site, 'mail-icons', provider + '.png'), resolve(output, 'assets', 'mail-' + provider + '.png'))),
   copyFile(resolve(site, '404.html'), resolve(output, '404.html')),
+  copyFile(resolve(site, 'indeed.svg'), resolve(output, 'assets/indeed.svg')),
   copyFile(resolve(site, '_routes.json'), resolve(output, '_routes.json')),
   copyFile(resolve(root, 'docs/assets/praxis-mark.svg'), resolve(output, 'assets/mark.svg')),
   build({

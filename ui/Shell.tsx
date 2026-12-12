@@ -1,3 +1,4 @@
+import { Handoff } from './Handoff';
 import { Integrations } from './Integrations';
 import { Documents } from './Documents';
 import { Knowledge } from './Knowledge';
@@ -70,7 +71,8 @@ const Navigation = memo(function Navigation() {
 const params = new URLSearchParams(location.search);
 const view = params.get('view') || 'overview';
 const selected = params.get('app');
-const migrated = location.pathname === '/' && ['overview', 'history', 'knowledge', 'documents', 'integrations', 'applications'].includes(view);
+const opportunity = params.get('opportunity');
+const migrated = location.pathname === '/' && ['overview', 'history', 'knowledge', 'documents', 'integrations', 'applications', 'opportunities', 'handoff'].includes(view);
 
 interface Session {
   roles: { praxis?: string };
@@ -85,9 +87,11 @@ function Shell({ host }: { host: HTMLElement }) {
     items: Application[];
     section: HTMLElement;
     applicationRoutes: typeof import('./ApplicationRoutes') | undefined;
+    opportunityRoutes: typeof import('./Opportunities') | undefined;
     detail: unknown;
   }>();
   const [error, setError] = useState('');
+  const [opportunitiesWritable, setOpportunitiesWritable] = useState(false);
   const fail = useCallback((reason: unknown) => {
     host.querySelector('[data-praxis-results]')?.classList.remove('praxis-enter');
     setError(failure(reason));
@@ -99,7 +103,7 @@ function Shell({ host }: { host: HTMLElement }) {
     enter(section);
     for (const anchor of host.querySelectorAll<HTMLAnchorElement>('[data-praxis-nav] a')) {
       const target = new URL(anchor.href).searchParams.get('view') || 'overview';
-      if (target === view) anchor.setAttribute('aria-current', selected ? 'location' : 'page');
+      if (target === view) anchor.setAttribute('aria-current', selected || opportunity ? 'location' : 'page');
       else if (view === 'history' && target === 'applications') anchor.setAttribute('aria-current', 'location');
       else continue;
       if (view !== 'overview') document.title = anchor.textContent.trim() + ' · Praxis';
@@ -110,9 +114,10 @@ function Shell({ host }: { host: HTMLElement }) {
       ? requestPraxis('/api/praxis/v1/applications/' + encodeURIComponent(selected)) : Promise.resolve(null);
     const sessionRequest = getVaultSession();
     const routeModule = isApplications ? import('./ApplicationRoutes') : Promise.resolve(undefined);
-    Promise.all([sessionRequest, data, detailRequest, routeModule]).then(([session, items, detail, applicationRoutes]) => {
+    const opportunityModule = view === 'opportunities' ? import('./Opportunities') : Promise.resolve(undefined);
+    Promise.all([sessionRequest, data, detailRequest, routeModule, opportunityModule]).then(([session, items, detail, applicationRoutes, opportunityRoutes]) => {
       if (!session.roles.praxis) throw { code: 'collection_denied' };
-      setPage({ session, items, section, applicationRoutes, detail });
+      setPage({ session, items, section, applicationRoutes, opportunityRoutes, detail });
     }).catch(fail);
   }, [host, fail]);
 
@@ -123,7 +128,7 @@ function Shell({ host }: { host: HTMLElement }) {
         {line(8)}<div>
           {line(10)}<p className="overline" lang="en">Personal Career Observatory</p>
           {line(10)}<h1>Praxis</h1>
-          {line(10)}<p data-praxis-mode="">{page && (page.session.readOnly ? 'Sessão autenticada · somente leitura' : 'Sessão autenticada · ambiente de teste')}</p>
+          {line(10)}<p data-praxis-mode="">{page && (opportunitiesWritable ? 'Sessão autenticada · edição de oportunidades habilitada' : page.session.readOnly ? 'Sessão autenticada · somente leitura' : 'Sessão autenticada · ambiente de teste')}</p>
           {line(8)}
         </div>
         {line(6)}
@@ -144,6 +149,9 @@ function Shell({ host }: { host: HTMLElement }) {
         {page && <Boundary fail={fail}>
           {page.applicationRoutes && <page.applicationRoutes.ApplicationRoutes selected={selected} items={page.items}
             detail={page.detail} section={page.section} fail={fail} />}
+          {page.opportunityRoutes && <page.opportunityRoutes.Opportunities selected={opportunity} history={params.get('history') === '1'}
+            section={page.section} fail={fail} onWritable={setOpportunitiesWritable} />}
+          {view === 'handoff' && <Handoff section={page.section} />}
           {view === 'overview' && <Overview items={page.items} section={page.section} />}
           {view === 'history' && <History section={page.section} fail={fail} />}
           {view === 'integrations' && <Integrations section={page.section} owner={page.session.roles.praxis === 'owner'} fail={fail} />}
