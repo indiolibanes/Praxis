@@ -1,4 +1,8 @@
-import { memo, useLayoutEffect, useRef } from 'react';
+import { getVaultSession } from '../web/praxis/session.js';
+import { messages } from '../web/praxis/http.js';
+import { enter } from '../web/share/src/scripts/praxis-motion.js';
+import { Overview, records, type Application } from './Overview';
+import { memo, useLayoutEffect, useRef, useState } from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { Install } from './Install';
 import { LegacyMount } from './LegacyMount';
@@ -57,7 +61,46 @@ const Navigation = memo(function Navigation() {
   </nav>;
 });
 
+const params = new URLSearchParams(location.search);
+const view = params.get('view') || 'overview';
+const migrated = location.pathname === '/' && ['overview'].includes(view);
+
+interface Session {
+  roles: { praxis?: string };
+  account?: { email?: string };
+  readOnly: boolean;
+}
+
+export function failure(error: unknown) {
+  const code = (error as { code?: string } | null)?.code;
+  return code && Object.hasOwn(messages, code) ? messages[code as keyof typeof messages] : messages.network;
+}
+
 function Shell({ host }: { host: HTMLElement }) {
+  const [page, setPage] = useState<{ session: Session; items: Application[]; section: HTMLElement }>();
+  const [error, setError] = useState('');
+  const email = page?.session.account?.email;
+  useLayoutEffect(() => {
+    if (!migrated) return;
+    const section = host.querySelector<HTMLElement>('[data-praxis-results]')!;
+    enter(section);
+    for (const anchor of host.querySelectorAll<HTMLAnchorElement>('[data-praxis-nav] a')) {
+      const target = new URL(anchor.href).searchParams.get('view') || 'overview';
+      if (target === view) anchor.setAttribute('aria-current', params.get('app') ? 'location' : 'page');
+      else if (view === 'history' && target === 'applications') anchor.setAttribute('aria-current', 'location');
+      else continue;
+      if (view !== 'overview') document.title = anchor.textContent.trim() + ' · Praxis';
+    }
+    const data = view === 'overview' ? records() : Promise.resolve([]);
+    Promise.all([getVaultSession(), data]).then(([session, items]) => {
+      if (!session.roles.praxis) throw { code: 'collection_denied' };
+      setPage({ session, items, section });
+    }).catch(reason => {
+      section.classList.remove('praxis-enter');
+      setError(failure(reason));
+    });
+  }, [host]);
+
   return <>
     {line(4)}<header className="praxis-hero">
       {line(6)}<div className="praxis-brand">
@@ -65,23 +108,26 @@ function Shell({ host }: { host: HTMLElement }) {
         {line(8)}<div>
           {line(10)}<p className="overline" lang="en">Personal Career Observatory</p>
           {line(10)}<h1>Praxis</h1>
-          {line(10)}<p data-praxis-mode="" />
+          {line(10)}<p data-praxis-mode="">{page && (page.session.readOnly ? 'Sessão autenticada · somente leitura' : 'Sessão autenticada · ambiente de teste')}</p>
           {line(8)}
         </div>
         {line(6)}
       </div>
-      {line(6)}<a className="praxis-account-pill" href="/?view=accounts" data-praxis-account="" hidden>
-        {line(8)}<span className="praxis-account-pill__initial" data-praxis-account-initial="" aria-hidden="true" />
-        {line(8)}<span data-praxis-account-label="">Conta</span>
+      {line(6)}<a className="praxis-account-pill" href="/?view=accounts" data-praxis-account="" hidden={!email} title={email || undefined}>
+        {line(8)}<span className="praxis-account-pill__initial" data-praxis-account-initial="" aria-hidden="true">{email?.slice(0, 1).toUpperCase()}</span>
+        {line(8)}<span data-praxis-account-label="">{email ? 'Minha conta' : 'Conta'}</span>
         {line(6)}
       </a>
       {line(4)}
     </header>
     {line(4)}<div className="praxis-body">
       {line(6)}<Navigation />
-      {line(6)}<p data-praxis-message="" role="status">Consultando a Praxis…</p>
-      {line(6)}<div data-praxis-actions="" hidden><a href="/cdn-cgi/access/logout">Renovar sessão</a> · <a href="">Tentar novamente</a></div>
-      {line(6)}<section data-praxis-results="" aria-label="Conteúdo da Praxis"><LegacyMount host={host} /></section>
+      {line(6)}<p data-praxis-message="" role="status">{error || (page ? '' : 'Consultando a Praxis…')}</p>
+      {line(6)}<div data-praxis-actions="" hidden={!error}><a href="/cdn-cgi/access/logout">Renovar sessão</a> · <a href="">Tentar novamente</a></div>
+      {line(6)}<section data-praxis-results="" aria-label="Conteúdo da Praxis">
+        {!migrated && <LegacyMount host={host} />}
+        {page && view === 'overview' && <Overview items={page.items} section={page.section} />}
+      </section>
       {line(6)}<Install />
       {line(6)}<noscript><p>Ative o JavaScript para consultar os registros.</p></noscript>
       {line(4)}
