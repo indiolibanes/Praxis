@@ -32,3 +32,32 @@ Keep the results node stable. enter and settle own the transient entrance class 
 ## Proof and costs
 
 Compare static HTML and first-paint geometry, normalized DOM, accessibility, requests, focus and keyboard behavior with the clean base using scripts/ui-equivalence.mjs. Keep raw dumps. Ignore no visual differences in the gate. Preserve exact PNG hashes, dimensions and sizes by capture. Log any new state and inspect it independently. The common entry should grow by the shell and view code, while migrated routes avoid downloading the entire career bundle. Keep Radar PDF lazy. Measure raw and gzip sizes plus cold-context content readiness and script time on applications and Watchdog at 1x and 4x CPU with 12 paired interleaved samples per cell. No production latency inference.
+
+## Verification
+
+With the common script blocked, then with API responses stalled after hydration, the overview retained the original header and matched main's bounding rectangles for the workspace, header, navigation and status, results and install regions at widths 390 and 1200. The three HTML entry points use the same unchanged source file. Settled captures and interaction checks are recorded in the round log.
+
+After a clean build, with the same Playwright and Chrome setup as the Test workflow, run `node scripts/ui-equivalence.mjs dist/equivalence --verify` into a fresh directory. Without `--verify` it can also record the old build. Compare each route to the base recorded with the same script. The only markup differences are the ordering of maxlength and type on search, and value and name on the hidden view input. React initializes these input properties in its own order. Asset lists lose praxis.js on the migrated routes and gain integration.js on integrations alone. The non-asset requests, accessibility snapshots, tab order and keyboard interactions must agree.
+
+## Stage 3 measurements
+
+Production build, bytes from the browser suite. Only the common entry and the new integration entry differ. Radar and PDF remain lazy.
+
+File | Main raw | Stage 3 raw | Main gzip | Stage 3 gzip
+---|---:|---:|---:|---:
+standalone.js | 225279 | 243366 | 70007 | 75664
+praxis.js | 174203 | 174203 | 48764 | 48764
+integration.js | absent | 2145 | absent | 1142
+
+The common entry adds 5657 gzip bytes on legacy routes. Avoiding praxis.js saves a net 43107 gzip bytes on overview, history, knowledge and documents, or 41965 on integrations after its island. These are sums of per-file gzip sizes.
+
+Local Chromium, uncompressed loopback preview, fresh contexts, 1200 × 900, reduced motion. Twelve interleaved pairs per route and CPU setting with alternating order, 144 loads total. Medians in milliseconds from main 3da3abc to stage 3. Content is the first nonempty results text observed by MutationObserver. Script time is CDP ScriptDuration at network idle. FCP is first contentful paint. These are local observations, not production latency estimates.
+
+Route | CPU | Content main → stage 3 | Script main → stage 3 | FCP main → stage 3
+---|---:|---:|---:|---:
+Applications | 1× | 61.1 → 64.4 | 19.4 → 23.4 | 34.0 → 40.0
+Watchdog | 1× | 53.2 → 58.3 | 19.0 → 22.7 | 40.0 → 40.0
+Overview | 1× | 60.2 → 49.7 | 18.7 → 16.5 | 40.0 → 32.0
+Applications | 4× | 175.3 → 202.6 | 79.9 → 104.9 | 76.0 → 82.0
+Watchdog | 4× | 164.6 → 186.1 | 83.8 → 103.0 | 78.0 → 76.0
+Overview | 4× | 177.0 → 161.4 | 81.4 → 71.9 | 80.0 → 80.0
