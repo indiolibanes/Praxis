@@ -1,9 +1,9 @@
 # Migration state
 
 Stage: 1 — `chore/ui-safety-net`
-Status: fixing
-Last good commit: a75bdb9a5139ef4106dbe1067cd36680a7b57bcf13ac25a970bda773d6e04c86 (F-10; F-11 and F-12 follow and are verified by the log of this round).
-Done: de2c87c12 Local Pages preview with signed fixtures and migrated SQLite. / 01018c1e8 Added the missing resume bucket after member profile returned 400. / 28afa8426 Playwright navigation, screenshots, CSP, console, HTTP and bundle checks. / 111ea4672 CI runs the browser suite and archives screenshots and size report.
-Next action: Audit round S1-R02: rerun the 20 mutations against the final suite, finish `docs/migration/audit/S1.md` (sections I, VIII, X, XII to XV and XVII to XXII, corrected tallies), wait for the CI of the final head, issue the verdict. F-01 to F-12 are fixed. PE-01 (Radar writes denied by the guard) needs an owner decision.
-Broken or unverified: Full visual review, live Cloudflare, connected mail, OAuth and physical phones.
-Tests: npm test passed (138 Node, 5 Python), npm run build passed, mcp/remote passed 11/11 with Chromium. Playwright passed 64 screenshots and CSP/console checks at 390 and 1200 px. Workflow YAML parsed. GitHub Actions run 48919238807 passed, including Chrome and ui-baseline upload.
+Status: ready for audit
+Last good commit: dd205bf59ec6e722654a8cfc6c5624073d7e58a86a870c8cba0de27cbf8a4301 (feature head; pull_request run 48930962825 passed; later commits change documents only).
+Done: stage 1 implementation (Astra, S1-R01) and independent audit with fixes F-01 to F-12 (Claude, S1-R02, commits d0741fd to dd205bf).
+Next action: The owner decides whether to merge PR #32 (verdict READY WITH CONDITIONS in `docs/migration/audit/S1.md`). Nothing else on this branch; stage 2 does not start before the merge. Before stage 8 the owner decides PE-01 (Radar writes denied by the guard).
+Broken or unverified: PE-01 (existing; Radar writes return 405 read_only through the production guard), Webmail connected states, write flows, contrast and keyboard checks, live Cloudflare, OAuth clients, physical phones, Safari and Firefox; the CI artifact was not downloaded (checked by metadata).
+Tests: npm test 143 Node and 5 Python pass; npm run build passes; scripts/ui-check.mjs exit 0 with 70 captures, 32 of 32 mutations detected; CI run 48930962825 on dd205bf passed all steps.
