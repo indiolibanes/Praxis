@@ -34,6 +34,8 @@ export const cases = {
   async feed({ page: p, origin, snapshot, requests }) {
     await visit(p, origin + view);
     assert.deepEqual(requests.slice(1, 5).map(r => r[1]), [list, O + 'status', '/api/praxis/v1/me/resume', '/api/praxis/v1/me/profile']);
+    // The handled-view toggle keeps its legacy target (audit finding S5-02).
+    assert.equal(await p.getByRole('link', { name: 'Mostrar oportunidades tratadas', exact: true }).getAttribute('href'), '?view=opportunities&history=1');
     await p.getByText('Busca e filtros').click();
     await p.getByRole('button', { name: /Plataforma Beta/ }).click();
     await p.getByLabel('Buscar').fill('ÁURORA');
@@ -48,6 +50,17 @@ export const cases = {
     assert.equal(await p.getByLabel('Ordenar por').inputValue(), 'company');
     assert.equal(await p.locator('.opportunity-platform[aria-pressed=true]').innerText().then(s => s.includes('Beta')), true);
     await snapshot();
+    // A reload returns focus to its button only when focus stayed there or fell to the body. Focus moved elsewhere
+    // while the reload was pending is not taken back (audit finding S5-02).
+    assert.equal(await p.evaluate(() => document.activeElement?.textContent), 'Recarregar vagas');
+    let release;
+    const held = new Promise(resolve => { release = resolve; });
+    await p.route('**/v1/opportunities', async route => { await held; await route.fallback(); }, { times: 1 });
+    await click(p, 'Recarregar vagas');
+    await p.getByLabel('Buscar').focus();
+    release();
+    await p.waitForFunction(() => !document.querySelector('[data-praxis-results] .praxis-actions button')?.disabled);
+    assert.equal(await p.evaluate(() => document.activeElement === document.body), true);
     await click(p, 'Limpar filtros');
     await see(p, '2 oportunidades encontradas.');
   },
@@ -75,6 +88,10 @@ export const cases = {
     await see(p, 'Nenhuma vaga nova');
     assert.equal(await sort.evaluate(node => node.selectedIndex), -1);
     assert.equal(await category.evaluate(node => node.selectedIndex), -1);
+    // The unavailable category stops filtering and the unavailable sort falls back to discovery order (audit S5-02).
+    const items = await p.evaluate(async () => (await (await fetch('/api/praxis-opportunities/v1/opportunities')).json()).items);
+    const expected = [...items].sort((a, b) => b.discovered_at.localeCompare(a.discovered_at)).map(item => item.role);
+    assert.deepEqual(await p.locator('.opportunity-card .praxis-row__title').allTextContents(), expected);
   },
   async handled({ page: p, origin, requests }) {
     const started = Promise.withResolvers();
@@ -207,6 +224,8 @@ export const cases = {
     await state(p).selectOption('selected');
     await reload(p, () => save(p));
     assert.deepEqual(writes(requests).map(w => w.decision), ['restore','select']);
+    // Detail decisions carry the notes field in the legacy construction order (audit finding S5-02).
+    for (const write of writes(requests)) assert.deepEqual(Object.keys(write), ['key','revision','confirmed','decision','personal_notes']);
   },
   async 'disabled-lifecycle'({ page: p, origin, requests }) {
     await p.route('**/lifecycle', r => r.fulfill({ json: { enabled: false } }));
@@ -327,6 +346,11 @@ export const cases = {
     await p.getByLabel('O que você precisa').fill('Synthetic request');
     await send();
     await see(p, 'Não foi possível copiar');
+    assert.equal(await p.evaluate(() => window.calls.splice(0).length), 2);
+    // A copied package with a blocked pop-up tells the person to open the destination (audit finding S5-02).
+    await p.evaluate(() => { window.rejectCopy = false; });
+    await send();
+    await see(p, 'Pacote copiado: cole no Gemini. Abra o Gemini manualmente.');
     assert.equal(await p.evaluate(() => window.calls.splice(0).length), 2);
     await p.getByLabel('Arquivos (opcional)').setInputFiles(['a','b'].map(name => file(name, 'a'.repeat(MAX_FILE_BYTES))));
     await see(p, 'Grande demais');

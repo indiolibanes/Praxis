@@ -114,6 +114,8 @@ async function record(browser, origin, name, scenario, migrated) {
     const state = await page.evaluate(stateOfDocument);
     const missing = await page.locator('.praxis-feedback:not([role=status]),.praxis-count:not([role=status])').allTextContents();
     for (const line of missing) assert.equal(line, 'O descarte é uma decisão pessoal, não uma rejeição pelo empregador.');
+    // The static discard note keeps the legacy markup exactly: no live region is added (S4-03, audit finding S5-02).
+    assert.equal(await page.locator('.praxis-feedback[role=status]', { hasText: 'O descarte é uma decisão pessoal' }).count(), 0);
     checkpoints.push([locationOf(page.url()), state]);
   };
   try {
