@@ -18,6 +18,7 @@
     "esbuild": "^0.28.2",
     "fflate": "^0.8.4",
     "pdfjs-dist": "^5.7.284",
+    "typescript": "5.9.3",
     "yaml": "^2.8.3"
   },
   "dependencies": {
@@ -27,6 +28,8 @@
     "ipaddr.js": "2.5.0",
     "mailparser": "3.15.4",
     "nodemailer": "10.6.6",
-    "parse5": "8.1.1"
+    "parse5": "8.1.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   }
 }
