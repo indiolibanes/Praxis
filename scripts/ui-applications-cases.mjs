@@ -484,3 +484,27 @@ cases['suggestion-disabled'] = async test => {
   assert.equal(await test.button('Sugerir com dados salvos').count(), 0);
   assert.equal(await test.button('Salvar rascunho').isEnabled(), true);
 };
+
+cases['detail-default-history'] = async test => {
+  detailAnswer(test, { merged_records: undefined, events: [], item: { ...record, selected_skills_json: null, requested_salary: null } });
+  await test.open(detailPath);
+  await test.waitText('Nenhum evento registrado.');
+  assert.equal(await test.page.getByText('Competências', { exact: true }).count(), 0);
+  assert.equal(await test.page.getByText('Pretensão informada', { exact: true }).count(), 0);
+};
+
+for (const [name, data] of [
+  ['null-question-entry', { questions: [null] }],
+  ['null-version-entry', { questions: [{ ...question, versions: [version, null] }] }],
+  ['null-event-entry', { events: [null] }],
+  ['null-merged-entry', { merged_records: [null] }],
+  ['null-detail-item', { item: null }],
+]) {
+  cases[name] = async test => {
+    detailAnswer(test, data);
+    await test.open(detailPath);
+    await test.waitText(readError);
+    assert.equal(await test.page.locator('.praxis-back').count(), 1);
+    assert.equal(await test.page.locator('[data-praxis-actions]').isVisible(), true);
+  };
+}

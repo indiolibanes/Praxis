@@ -9,6 +9,7 @@ Unit 2 recorded the applications contract and design in `docs/migration/design/S
 Unit 3 added the 43-scenario browser verifier and the two-checkout comparison. All scenarios agree with live main on the legacy routes.
 Unit 4 added the list, filters and list actions in `ui/Applications.tsx`.
 Unit 5 added the submission form and draft suggestions. Its complete manifest matches pinned runs 10 and 12.
-Next action: Unit 6, implement the detail view. Keep the unit 4 visual divergence open.
+Unit 6 added detail rendering, versions and history. Its complete manifest matches pinned runs 10 and 12.
+Next action: Unit 7, implement the detail editor and duplicate merge controls.
 Broken or unverified: unit 4 visual gate pending on a novel mobile Competências state (69 of 70 captures established, no whole-manifest match). F-04 capture variants, F-06 non-cleaning build, T-01 comparison present and awaiting the migrated implementation, T-02 lifecycle coverage in CI uses mocks. Human visual QA, live Cloudflare and OAuth, physical phones, Safari, Firefox and real D1 with real data unverified.
 Tests: Live main preflight passed (154 Node, 5 Python, 11 remote, typecheck, clean build, 70 captures, 30 equivalence dumps with stage 3 checks). The pinned merge preflight passed (149 Node, 5 Python, 11 remote, typecheck, clean build, 70 captures, 30 equivalence dumps with stage 3 checks).
