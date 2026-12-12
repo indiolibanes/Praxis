@@ -4,7 +4,7 @@ export function FormInput({ label, ref, ...props }: InputHTMLAttributes<HTMLInpu
   label: string;
   ref: Ref<HTMLInputElement>;
 }) {
-  return <label>{label}<input ref={ref} {...props} /></label>;
+  return <label>{label}<input ref={ref} defaultValue={props.type === 'checkbox' ? '' : undefined} {...props} /></label>;
 }
 
 export function FormText({ label, ref, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement> & {

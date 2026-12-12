@@ -3,6 +3,7 @@ import { Documents } from './Documents';
 import { Knowledge } from './Knowledge';
 import { History } from './History';
 import { getVaultSession } from '../web/praxis/session.js';
+import { requestPraxis } from '../web/praxis/http.js';
 import { failure } from "./failure";
 import { enter } from '../web/share/src/scripts/praxis-motion.js';
 import { Overview, records, type Application } from './Overview';
@@ -68,7 +69,8 @@ const Navigation = memo(function Navigation() {
 
 const params = new URLSearchParams(location.search);
 const view = params.get('view') || 'overview';
-const migrated = location.pathname === '/' && ['overview', 'history', 'knowledge', 'documents', 'integrations'].includes(view);
+const selected = params.get('app');
+const migrated = location.pathname === '/' && ['overview', 'history', 'knowledge', 'documents', 'integrations', 'applications'].includes(view);
 
 interface Session {
   roles: { praxis?: string };
@@ -78,7 +80,13 @@ interface Session {
 
 
 function Shell({ host }: { host: HTMLElement }) {
-  const [page, setPage] = useState<{ session: Session; items: Application[]; section: HTMLElement }>();
+  const [page, setPage] = useState<{
+    session: Session;
+    items: Application[];
+    section: HTMLElement;
+    applicationRoutes: typeof import('./ApplicationRoutes') | undefined;
+    detail: unknown;
+  }>();
   const [error, setError] = useState('');
   const fail = useCallback((reason: unknown) => {
     host.querySelector('[data-praxis-results]')?.classList.remove('praxis-enter');
@@ -91,15 +99,20 @@ function Shell({ host }: { host: HTMLElement }) {
     enter(section);
     for (const anchor of host.querySelectorAll<HTMLAnchorElement>('[data-praxis-nav] a')) {
       const target = new URL(anchor.href).searchParams.get('view') || 'overview';
-      if (target === view) anchor.setAttribute('aria-current', params.get('app') ? 'location' : 'page');
+      if (target === view) anchor.setAttribute('aria-current', selected ? 'location' : 'page');
       else if (view === 'history' && target === 'applications') anchor.setAttribute('aria-current', 'location');
       else continue;
       if (view !== 'overview') document.title = anchor.textContent.trim() + ' · Praxis';
     }
-    const data = view === 'overview' ? records() : Promise.resolve([]);
-    Promise.all([getVaultSession(), data]).then(([session, items]) => {
+    const isApplications = view === 'applications';
+    const data = view === 'overview' || (isApplications && !selected) ? records() : Promise.resolve([]);
+    const detailRequest = isApplications && selected
+      ? requestPraxis('/api/praxis/v1/applications/' + encodeURIComponent(selected)) : Promise.resolve(null);
+    const sessionRequest = getVaultSession();
+    const routeModule = isApplications ? import('./ApplicationRoutes') : Promise.resolve(undefined);
+    Promise.all([sessionRequest, data, detailRequest, routeModule]).then(([session, items, detail, applicationRoutes]) => {
       if (!session.roles.praxis) throw { code: 'collection_denied' };
-      setPage({ session, items, section });
+      setPage({ session, items, section, applicationRoutes, detail });
     }).catch(fail);
   }, [host, fail]);
 
@@ -129,6 +142,8 @@ function Shell({ host }: { host: HTMLElement }) {
       {line(6)}<section data-praxis-results="" aria-label="Conteúdo da Praxis">
         {!migrated && <LegacyMount host={host} />}
         {page && <Boundary fail={fail}>
+          {page.applicationRoutes && <page.applicationRoutes.ApplicationRoutes selected={selected} items={page.items}
+            detail={page.detail} section={page.section} fail={fail} />}
           {view === 'overview' && <Overview items={page.items} section={page.section} />}
           {view === 'history' && <History section={page.section} fail={fail} />}
           {view === 'integrations' && <Integrations section={page.section} owner={page.session.roles.praxis === 'owner'} fail={fail} />}

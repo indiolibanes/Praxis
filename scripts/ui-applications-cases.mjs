@@ -195,10 +195,16 @@ export const cases = {
     await test.button('Registrar candidatura enviada').click();
     assert.deepEqual(test.dialogs.at(-1), ['confirm', switchMessage, true]);
     assert.equal(await test.field('Empresa').inputValue(), '');
+    await test.button('Criar rascunho').click();
+    await identity(test);
+    await test.field('Competências (uma por linha)').fill('  Análise  \n\n Controle ');
+    await writeCase(test, 'upsert_application', 'Salvar rascunho', draftError);
+    assert.notEqual(test.post('upsert_application')[3].key, requests[2].key, 'A reopened form owns a fresh key');
   },
   async 'submission-validation-and-collision'(test) {
     await openNew(test, false);
     const submit = test.button('Registrar envio');
+    assert.equal(await test.field('Confirmo que já enviei esta candidatura').inputValue(), '');
     await submit.click();
     await test.waitText('Confirme que a candidatura já foi enviada.');
     assert.deepEqual(test.post('confirm_application'), []);
@@ -568,4 +574,20 @@ cases['duplicates-failed-read'] = async test => {
   await button.click();
   await test.waitText('Nenhuma possível duplicata encontrada.');
   assert.equal(await button.isEnabled(), true);
+};
+
+cases['entrance-motion'] = async test => {
+  listAnswer(test);
+  const gate = test.hold();
+  test.respond('lifecycle', async () => {
+    await gate.promise;
+    return { json: { enabled: true } };
+  });
+  await test.open();
+  await test.page.getByRole('heading', { name: 'Candidaturas', exact: true }).waitFor();
+  assert.equal(await test.page.locator('[data-praxis-results]').evaluate(node => node.classList.contains('praxis-enter')), true);
+  assert.equal(await test.page.locator('[href="/?view=applications"]').getAttribute('aria-current'), 'page');
+  gate.resolve();
+  await test.waitText('1 candidatura encontrada.');
+  await test.page.waitForFunction(() => !document.querySelector('[data-praxis-results]').classList.contains('praxis-enter'));
 };
