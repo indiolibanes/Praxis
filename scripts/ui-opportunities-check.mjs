@@ -111,6 +111,9 @@ async function record(browser, origin, name, scenario, migrated) {
     ? route.fallback() : route.abort());
   const snapshot = async () => {
     await page.waitForLoadState('networkidle');
+    // Chrome moves focus off a control that became disabled at its next rendering update. Wait two frames so the
+    // recorded focus never depends on whether that update has run yet (audit finding F-07).
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     const state = await page.evaluate(stateOfDocument);
     const missing = await page.locator('.praxis-feedback:not([role=status]),.praxis-count:not([role=status])').allTextContents();
     for (const line of missing) assert.equal(line, 'O descarte é uma decisão pessoal, não uma rejeição pelo empregador.');
