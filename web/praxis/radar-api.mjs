@@ -21,7 +21,11 @@ async function readResume(request) {
     const {value, done} = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > maxResumeBytes) { await reader.cancel(); throw new RangeError('Resume too large'); }
+    if (size > maxResumeBytes) {
+      // The Access verifier clones the request. Canceling one branch can wait on the other.
+      void reader.cancel().catch(() => {});
+      throw new RangeError('Resume too large');
+    }
     parts.push(value);
   }
   const bytes = new Uint8Array(size);
