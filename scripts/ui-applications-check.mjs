@@ -145,6 +145,12 @@ async function record(browser, origin, name, scenario, migrated) {
   });
 
   async function snapshot(label) {
+    // On Applications routes every count and feedback line is a polite live region, as in the legacy view (audit S4-02).
+    // The legacy opportunity view, migrated in stage 5, is outside this check.
+    const silent = await page.evaluate(() => new URLSearchParams(location.search).get('view') !== 'applications' ? [] : [
+      ...document.querySelectorAll('[data-praxis-results] .praxis-count, [data-praxis-results] .praxis-feedback')]
+      .filter(element => element.getAttribute('role') !== 'status').map(element => element.className));
+    assert.deepEqual(silent, [], label + ' live regions');
     const state = await page.evaluate(stateOfDocument);
     checkpoints[label] = { path: locationOf(page.url()), ...state };
   }

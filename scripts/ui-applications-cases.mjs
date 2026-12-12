@@ -409,6 +409,17 @@ cases['draft-suggestion-late-role'] = async test => {
   await suggest.click();
   await test.waitText('Não foi possível buscar uma sugestão. Você pode preencher o rascunho manualmente.');
   assert.equal(await suggest.isEnabled(), true);
+  // A role changed after the answer but before applying it discards the preview and fills nothing (audit S4-02).
+  test.respond('POST draft-suggestion', { json: { method: 'profile',
+    suggestion: { introduction: 'Apresentação sintética', skills: ['Elétrica'] } } });
+  await skills.fill('');
+  await suggest.click();
+  await test.waitText('Sugestão com os dados do seu perfil. Revise para esta vaga.');
+  await test.field('Cargo').fill('Terceiro cargo');
+  await test.button('Preencher campos vazios').click();
+  await test.waitText('O cargo mudou. Peça uma sugestão para o cargo atual.');
+  assert.equal(await skills.inputValue(), '');
+  assert.equal(await test.button('Preencher campos vazios').count(), 0);
 };
 
 cases['submission-answer-limit'] = async test => {
