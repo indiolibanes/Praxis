@@ -43,6 +43,7 @@ jobs:
           npm run build
           PRAXIS_TEST_CHROMIUM="$(command -v google-chrome)" node scripts/ui-check.mjs
           PRAXIS_TEST_CHROMIUM="$(command -v google-chrome)" node scripts/ui-equivalence.mjs dist/equivalence --verify
+          PRAXIS_TEST_CHROMIUM="$(command -v google-chrome)" node scripts/ui-applications-check.mjs --verify
       - uses: actions/upload-artifact@v4
         if: always()
         with:
