@@ -17,6 +17,11 @@ const adapters = {
 // The pure matcher returns integer percentages. Serve their widths in the stylesheet.
 const matchWidths = Array.from({ length: 101 }, (_, score) =>
   `.praxis-match__fill[data-score="${score}"]{width:${score}%}`).join('\n');
+// Competence-map weights: an area's weight is the sum of its skill levels (1 to 4), at most 50 skills × 4 = 200.
+// Served as rules so the React résumé writes a data attribute instead of a style attribute.
+export const areaWeightLimit = 200;
+const areaWeights = Array.from({ length: areaWeightLimit }, (_, index) =>
+  `.praxis-area-bar__part[data-weight="${index + 1}"]{flex-grow:${index + 1}}`).join('\n');
 const reactOptions = {
   bundle: true,
   format: 'esm',
@@ -105,7 +110,7 @@ await Promise.all([
   copyFile(resolve(site, '_routes.json'), resolve(output, '_routes.json')),
   copyFile(resolve(root, 'docs/assets/praxis-mark.svg'), resolve(output, 'assets/mark.svg')),
   build({
-    stdin: { contents: "@import './shell.css';\n@import '../share/src/styles/praxis-workspace.css';\n@import './resume.css';\n@import './mail.css';\n@import './watchdog.css';\n@import './career-menu.css';" + matchWidths, loader: 'css', resolveDir: site },
+    stdin: { contents: "@import './shell.css';\n@import '../share/src/styles/praxis-workspace.css';\n@import './resume.css';\n@import './mail.css';\n@import './watchdog.css';\n@import './career-menu.css';" + matchWidths + '\n' + areaWeights, loader: 'css', resolveDir: site },
     bundle: true,
     outfile: resolve(output, 'assets/praxis.css'),
   }),

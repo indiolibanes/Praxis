@@ -305,8 +305,9 @@ function Overview({ ctx }: { ctx: Context }) {
         <h3 className="praxis-subheading">Mapa de competências</h3>
         {!areas.length ? <p className="control-hint">Cadastre competências para ver em que áreas você é mais forte.</p> : <>
           <div className="praxis-area-bar" role="img" aria-label={areas.map(area => area.label + ' ' + Math.round(area.share * 100) + '%').join(', ')}>
-            {/* The weight is set through the CSSOM, as in legacy; no inline style is written into the markup. */}
-            {areas.map((area, index) => <span key={area.area} className={'praxis-area-bar__part praxis-area-' + (index % 6)} style={{ flexGrow: String(area.weight) }} />)}
+            {/* Weights come from generated rules in praxis.css (1 to 200, the most a valid résumé can reach); no style attribute. */}
+            {areas.map((area, index) => <span key={area.area} className={'praxis-area-bar__part praxis-area-' + (index % 6)}
+              data-weight={Math.min(200, Math.max(1, Math.round(area.weight)))} />)}
           </div>
           <ul className="praxis-area-legend">{areas.map((area, index) =>
             <li key={area.area}><span className={'praxis-area-dot praxis-area-' + (index % 6)} />{area.label + ' · ' + Math.round(area.share * 100) + '%'}</li>)}</ul>
