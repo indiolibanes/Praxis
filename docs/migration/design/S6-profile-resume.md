@@ -75,3 +75,7 @@ T-05 uses reviewed base observations in CI. Run the profile verifier against bui
 14. faults — 401, 403, 405, 409, 413, 429, 500, 503, abort, invalid JSON, delayed and reversed responses.
 15. pending — edits during save and personal data across switches.
 16. local — print and Gemini gesture with external calls stubbed.
+
+## Reference maintenance
+
+Build a clean, reviewed legacy checkout at e3202eb. Set PRAXIS_TEST_CHROMIUM to an absolute Chrome path. Run `node scripts/ui-profile-check.mjs --reference --base /path/to/built-main`. Review the full base observations in dist/profile-scenarios and the diff of tests/profile-observations.json before committing. Each checkpoint retains separate SHA-256 fingerprints for visible text and the whole normalized DOM observation, requests, dialog text and scenario-specific data. Discard random identity values by first use, attribute order and duplicate input value attributes, keeping actual live values. The generated image is validated locally and replaced by a marker after comparing retries. The download fingerprint is computed over raw bytes. Run `node scripts/ui-profile-check.mjs --verify` for the committed reference, or `node scripts/ui-profile-check.mjs --base /path/to/built-main --head .` to record both sides. Add --migrated after activation. Never refresh from the candidate to resolve a difference.
