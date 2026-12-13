@@ -37,6 +37,7 @@ const routeEntries = new Map([
   ['./Handoff', './handoff.js'],
   ['./Accounts', './accounts.js'],
   ['./Resume', './resume.js'],
+  ['./radar-extract', './radar-extract.js'],
   ['./Radar', './personal-radar.js'],
 ]);
 const fixedReactImports = {
@@ -44,7 +45,7 @@ const fixedReactImports = {
   setup(build) {
     build.onResolve({ filter: /^(react|react\/jsx-runtime|react-dom\/client)$/ }, () =>
       ({ path: './standalone-runtime.js', external: true }));
-    build.onResolve({ filter: /^\.\/(ApplicationRoutes|Opportunities|Handoff|Accounts|Resume|Radar)$/ }, ({ kind, path }) =>
+    build.onResolve({ filter: /^\.\/(ApplicationRoutes|Opportunities|Handoff|Accounts|Resume|Radar|radar-extract)$/ }, ({ kind, path }) =>
       kind === 'dynamic-import' ? { path: routeEntries.get(path), external: true } : null);
   },
 };
@@ -59,7 +60,10 @@ await Promise.all([
     loader: { '.svg': 'dataurl' },
   }),
   build({
-    entryPoints: {radar: resolve(site, 'radar.js')},
+    entryPoints: {
+      radar: resolve(site, 'radar.js'),
+      'radar-extract': resolve(root, 'ui/radar-extract.ts'),
+    },
     bundle: true,
     splitting: true,
     format: 'esm',

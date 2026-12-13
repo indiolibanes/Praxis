@@ -122,11 +122,24 @@ function ResumeFile({ initial, skills, report }: {
   const [uploading, setUploading] = useState(false);
   const [removing, setRemoving] = useState(false);
 
+  const generation = useRef(0);
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [used, setUsed] = useState(false);
+
+  function apply() {
+    const input = skills.current!;
+    input.value = [...new Set([...split(input.value), ...suggestions])].slice(0, 20).join(', ');
+    setUsed(true);
+    report('Revise as competências abaixo e salve a busca.');
+  }
+
   async function remove() {
     setRemoving(true);
     try {
       await requestPraxis(api + 'resume', { method: 'DELETE' });
       picker.current!.value = '';
+      generation.current++;
+      setSuggestions([]);
       setStored(null);
       report('Currículo removido.');
     } catch (error) { report(explain(error)); }
@@ -145,8 +158,22 @@ function ResumeFile({ initial, skills, report }: {
       const { resume } = await requestPraxis(api + 'resume', {
         method: 'PUT', body: file, headers: { 'Content-Type': type, 'X-Praxis-Filename': encodeURIComponent(file.name) },
       });
+      const current = ++generation.current;
+      setSuggestions([]);
+      setUsed(false);
       setStored(resume);
       report('Currículo salvo. Você pode informar as competências abaixo.');
+      try {
+        const { resumeSkills } = await import('./radar-extract');
+        const found = await resumeSkills(file);
+        // A successful removal retires the file even if the worker finishes later.
+        if (current === generation.current && found.length) {
+          setSuggestions(found);
+          report('Currículo salvo. Confira as sugestões extraídas.');
+        }
+      } catch {
+        // The file is already stored. Manual entry remains available.
+      }
     } catch (error) { report(explain(error)); }
     finally { setUploading(false); }
   }
@@ -159,6 +186,9 @@ function ResumeFile({ initial, skills, report }: {
         <a href={api + 'resume'} rel="noreferrer">Baixar {stored.name}</a>{' '}
         <button type="button" className="praxis-button" disabled={removing} onClick={remove}>Remover currículo</button>
       </>}
+      {suggestions.length > 0 && <p>Encontramos no currículo: {suggestions.join(', ')}.{' '}
+        <button className="praxis-button" type="button" onClick={apply} disabled={used}>Usar sugestões</button>
+      </p>}
     </div>
     <button type="button" className="praxis-button" disabled={uploading} onClick={upload}>Salvar currículo</button>
   </section>;
