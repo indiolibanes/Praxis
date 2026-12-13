@@ -118,10 +118,32 @@ export const cases = {
     assert.equal(payloads.length,2);
     assert.equal(payloads[0],payloads[1]);
     assert.ok(payloads[0].startsWith('/9j/') && payloads[0].length <= 28000);
-    for (const r of writes(requests)) r[2] = 'generated JPEG';
+    // Compare the generated JPEG by digest instead of a marker, so an encoding change is visible (audit S6-R02).
+    for (const r of writes(requests)) r[2] = 'sha256:' + createHash('sha256').update(JSON.parse(r[2]).photo).digest('hex');
     await click(p,'Remover foto');
     await wait(p,'Foto removida.');
     await capture('removed');
+  },
+  // Audit S6-R02: a 2xx answer that is not JSON, a held save and a retry. Captures stop before the documented
+  // deviation: legacy stores the empty answer as the profile and loses its revision; React keeps the stored one.
+  async profilefaults({page:p, goto, capture, routes, requests}) {
+    await goto(accounts);
+    await p.locator('.praxis-profile form:not([hidden])').waitFor();
+    await fill(p,name,'Fault sample');
+    await p.route('**/me/profile', r => r.request().method() === 'PUT' ? r.fulfill({status:200, contentType:'application/json', body:'['}) : r.continue(), {times:1});
+    await click(p,'Salvar perfil');
+    await wait(p,'Não foi possível salvar seu perfil. Tente novamente.');
+    assert.equal(await p.getByLabel(name).inputValue(),'Fault sample');
+    await capture('invalid-2xx');
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    await p.route('**/me/profile', async r => { if (r.request().method() === 'PUT') await gate; await r.continue(); }, {times:1});
+    await click(p,'Salvar perfil');
+    assert.equal(await p.getByLabel(name).isDisabled(), true);
+    const sent = JSON.parse(writes(requests).at(-1)[2]);
+    if (routes.includes('accounts')) assert.equal(typeof sent.revision, 'number'); else assert.equal(sent.revision, undefined);
+    release();
+    await p.locator('.praxis-profile button[type=submit]:enabled').waitFor();
   },
   async sections({page:p,goto,capture}) {
     await goto('resume&secao=unknown&keep=1');

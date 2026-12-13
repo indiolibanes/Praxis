@@ -354,17 +354,58 @@
         [
           "PUT",
           "/api/praxis/v1/me/photo",
-          "generated JPEG"
+          "sha256:c6058e64698e396ae4d6f50c263b98535bb83a896a8d18f5d127966d2d17bc7e"
         ],
         [
           "PUT",
           "/api/praxis/v1/me/photo",
-          "generated JPEG"
+          "sha256:c6058e64698e396ae4d6f50c263b98535bb83a896a8d18f5d127966d2d17bc7e"
         ],
         [
           "PUT",
           "/api/praxis/v1/me/photo",
           "{\"photo\":null}"
+        ]
+      ]
+    }
+  ],
+  "profilefaults": [
+    {
+      "key": "invalid-2xx",
+      "text": "7597d6fd21b080129eb0d624c8a597ac65766a7a33c6b2de3376ace022421f30",
+      "dom": "cad1c766eee058f3faf87ac93c9a9af8ca186843db78e89815af256dee092f81",
+      "extra": null,
+      "dialogs": [],
+      "requests": [
+        [
+          "GET",
+          "/api/praxis/v1/session",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/photo",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/profile",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/accounts",
+          null
+        ],
+        [
+          "PUT",
+          "/api/praxis/v1/me/profile",
+          "{\"revision\":0,\"details\":{\"name\":\"Fault sample\",\"preferred_name\":\"\",\"contact_email\":\"\",\"phone\":\"\",\"city\":\"\",\"region\":\"\",\"country\":\"\",\"profession\":\"\",\"experience_years\":null,\"management_years\":null,\"introduction\":\"\",\"education\":\"\",\"skills\":[],\"languages\":\"\",\"linkedin_url\":\"\",\"portfolio_url\":\"\"}}"
         ]
       ]
     }

@@ -185,3 +185,44 @@ test('the rate limit still blocks a would-be Radar write before the handler read
   assert.equal(request.bodyUsed, false);
   assert.deepEqual(persisted(), { searches: [], resumes: [] });
 });
+
+// Audit S6-R02: profile and photo writes through the real guard on one shared database. Each account writes only its
+// own rows, a forged account selector changes nothing elsewhere, and a paused member is refused without side effects.
+test('standalone middleware keeps each account’s personal profile and photo isolated on one database', async (t) => {
+  const { a, b, call, expect } = await fixture(t);
+  const db = (await import('./sqlite-d1.mjs')).d1;
+  const rows = async email => ({
+    profile: await (await expect(email, '/api/praxis/v1/me/profile')).json(),
+    photo: (await (await expect(email, '/api/praxis/v1/me/photo')).json()).photo ?? null,
+  });
+  const jpeg = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDAoMDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==';
+  for (const [email, name] of [[owner, 'Owner sample'], [memberA, 'Member A sample'], [memberB, 'Member B sample']]) {
+    const { revision } = await (await expect(email, '/api/praxis/v1/me/profile')).json();
+    const saved = await (await expect(email, '/api/praxis/v1/me/profile', json({ revision, details: { name } }))).json();
+    assert.equal(saved.details.name, name);
+  }
+  await expect(memberA, '/api/praxis/v1/me/photo', json({ photo: jpeg }));
+  const before = { owner: await rows(owner), b: await rows(memberB) };
+  assert.equal(before.b.photo, null);
+  const own = await rows(memberA);
+  assert.equal(own.photo, jpeg);
+  // A forged selector, in the query or the body, never reaches another account's rows.
+  const forged = [
+    [memberA, '/api/praxis/v1/me/profile?account_id=' + b.id, json({ revision: own.profile.revision, details: { name: 'Forged' } })],
+    [memberA, '/api/praxis/v1/me/profile', json({ revision: own.profile.revision, details: { name: 'Forged' }, account_id: b.id })],
+    [memberA, '/api/praxis/v1/me/photo?account_id=' + b.id, json({ photo: null })],
+  ];
+  for (const [email, path, options] of forged) await call(email, path, options);
+  assert.deepEqual({ owner: await rows(owner), b: await rows(memberB) }, before);
+  // A member cannot manage accounts, and a paused member cannot write.
+  const { response: invite } = await call(memberA, '/api/praxis/v1/accounts', { ...json({ email: 'x@example.test' }), method: 'POST' });
+  assert.ok(invite.status >= 400);
+  await expect(owner, '/api/praxis/v1/accounts/' + a.id, { ...json({ status: 'disabled' }), method: 'PATCH' });
+  const paused = await rows(owner);
+  for (const [path, body] of [['/api/praxis/v1/me/profile', { revision: 99, details: { name: 'Paused' } }], ['/api/praxis/v1/me/photo', { photo: null }]]) {
+    const { response } = await call(memberA, path, json(body));
+    assert.equal(response.status, 403, path);
+  }
+  assert.deepEqual(await rows(owner), paused);
+  assert.deepEqual(await rows(memberB), before.b);
+});
