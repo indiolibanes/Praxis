@@ -296,7 +296,7 @@ export const cases = {
     await p.locator('#praxis-tab-preferencias[aria-selected=true]').waitFor();
     await capture('match',results);
   },
-  async faults({page:p, goto, capture}) {
+  async faults({page:p, goto, capture, routes}) {
     await goto(resume);
     await fill(p,headline,'Keep');
     for (const status of [401,403,405,409,413,429,500,503,'invalid','abort']) {
@@ -314,6 +314,18 @@ export const cases = {
     await tab(p,'dados'); await tab(p,'resumo');
     await p.waitForTimeout(500);
     await capture('late');
+    // Audit S6-R02, migrated only: a 2xx save answer that is not JSON keeps the edits and the revision, so the
+    // next save succeeds. Legacy took the revision from the empty answer and lost it.
+    if (!routes.includes('resume')) return;
+    await fill(p,headline,'After invalid answer');
+    for (const body of ['[', '{}']) {
+      await p.route('**/me/resume', r => r.request().method() === 'PUT' ? r.fulfill({status:200, contentType:'application/json', body}) : r.continue(), {times:1});
+      await click(p,'Salvar currículo');
+      await p.locator('.praxis-savebar button:enabled').waitFor();
+      assert.equal(await p.locator('.praxis-savebar [role=status]').innerText(),'Não foi possível salvar. Suas alterações continuam na tela.');
+      assert.equal(await p.getByLabel(headline).inputValue(),'After invalid answer');
+    }
+    await save(p);
   },
   async pending({page:p, goto, capture, migrated}) {
     await goto(resume);
