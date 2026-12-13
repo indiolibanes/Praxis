@@ -165,6 +165,136 @@ export const cases = {
     release();
     await p.locator('.praxis-profile button[type=submit]:enabled').waitFor();
   },
+  // Independent review of bd8ec9d (R03-A): a confirmed reload never discards typing, in Accounts and in Dados pessoais.
+  // The panel is read-only from the confirmation until the read settles; a declined, failed or malformed reload keeps
+  // the inputs, sends nothing and leaves the reload available. React only.
+  async reload({page:p, goto, origin, browser, routes, requests, confirm}) {
+    if (!routes.includes('accounts')) return;
+    const gets = () => requests.filter(([method, url]) => method === 'GET' && url.endsWith('/me/profile')).length;
+    const puts = () => requests.filter(([method, url]) => method === 'PUT' && url.endsWith('/me/profile')).length;
+    const stored = async () => (await (await p.request.get(origin + '/api/praxis/v1/me/profile')).json()).details.name;
+    const reload = p.getByRole('button', {name:'Carregar perfil salvo', exact:true});
+    const status = p.locator('.praxis-profile > .praxis-feedback');
+    for (const view of ['accounts', ...(routes.includes('resume') ? ['resume&secao=dados'] : [])]) {
+      const concurrent = 'Concurrent ' + view;
+      await goto(view);
+      await p.locator('.praxis-profile form:not([hidden])').waitFor();
+      await fill(p,name,'Local ' + view);
+      const other = await browser.newPage();
+      try {
+        await other.goto(origin + '/?view=accounts');
+        await other.locator('.praxis-profile form:not([hidden])').waitFor();
+        await fill(other,name,concurrent);
+        await click(other,'Salvar perfil');
+        await wait(other,'Perfil salvo.');
+      } finally { await other.close(); }
+      await click(p,'Salvar perfil');
+      await p.getByText(/outra sessão/).waitFor();
+      // Declined: nothing is read or written.
+      confirm(false);
+      let before = gets();
+      await reload.click();
+      await p.waitForTimeout(200);
+      assert.equal(gets(), before, 'declined reload reads nothing');
+      assert.equal(await p.getByLabel(name).inputValue(), 'Local ' + view);
+      confirm(true);
+      // Failed and malformed reads keep the inputs and the retry, and write nothing.
+      for (const fault of ['status', 'private', 'availability']) {
+        await p.route('**/me/profile', async r => {
+          if (r.request().method() !== 'GET') return r.continue();
+          if (fault === 'status') return r.fulfill({status:500, json:{error:'service_unavailable'}});
+          const response = await r.fetch(), data = await response.json();
+          if (fault === 'private') delete data.private_details; else data.private_available = 'true';
+          await r.fulfill({response, json:data});
+        }, {times:1});
+        before = puts();
+        await reload.click();
+        await wait(p,'Não foi possível carregar os dados do seu perfil.');
+        assert.equal(await p.getByLabel(name).inputValue(), 'Local ' + view, fault);
+        assert.equal(await p.getByLabel(name).isEditable(), true, fault);
+        assert.equal(await reload.isVisible(), true, fault);
+        assert.equal(puts(), before, fault + ': no write');
+        assert.equal(await stored(), concurrent);
+      }
+      // Delayed success: read-only while the confirmed read is in flight, then the stored values.
+      let release, notify;
+      const gate = new Promise(resolve => { release = resolve; }), started = new Promise(resolve => { notify = resolve; });
+      await p.route('**/me/profile', async r => {
+        if (r.request().method() !== 'GET') return r.continue();
+        const response = await r.fetch(); notify(); await gate; await r.fulfill({response});
+      }, {times:1});
+      before = gets();
+      await reload.click();
+      await started;
+      assert.equal(await p.getByLabel(name).isEditable(), false, 'name locked during the confirmed reload');
+      assert.equal(await p.getByRole('button', {name:'Salvar perfil', exact:true}).isDisabled(), true, 'save locked');
+      assert.equal(await reload.isDisabled(), true, 'reload locked');
+      await reload.click({force:true}).catch(() => {});
+      await p.getByLabel(name).fill('Typed after confirmation', {force:true, timeout:1000}).catch(() => {});
+      release();
+      await p.locator('.praxis-profile button[type=submit]:enabled').waitFor();
+      assert.equal(gets(), before + 1, 'one read for one confirmation');
+      assert.equal(await p.getByLabel(name).inputValue(), concurrent);
+      assert.equal(await status.innerText(), '');
+      assert.equal(await reload.isHidden(), true);
+      // Typing after the reload is saved on the stored revision.
+      await fill(p,name,'After reload ' + view);
+      await click(p,'Salvar perfil');
+      await wait(p,'Perfil salvo.');
+      assert.equal(await stored(), 'After reload ' + view);
+    }
+  },
+  // Independent review of bd8ec9d (R03-B): a GET that breaks the real contract never becomes editable data, so a later
+  // save cannot erase the encrypted private fields. Fault injection answers from the real reply; the control does not.
+  async privateread({page:p, goto, origin, routes, requests}) {
+    if (!routes.includes('accounts')) return;
+    const street = 'Rua e número';
+    const read = async () => (await (await p.request.get(origin + '/api/praxis/v1/me/profile')).json());
+    const puts = () => requests.filter(([method, url]) => method === 'PUT' && url.endsWith('/me/profile')).length;
+    const open = async () => {
+      await p.locator('.praxis-profile form:not([hidden])').waitFor();
+      if (!await p.locator('.praxis-profile details').evaluate(node => node.open)) await p.locator('.praxis-profile summary').click();
+    };
+    await goto(accounts);
+    await open();
+    await fill(p,street,'Synthetic street');
+    await click(p,'Salvar perfil');
+    await wait(p,'Perfil salvo.');
+    assert.equal((await read()).private_details.street, 'Synthetic street');
+    const faults = {
+      missing: data => { delete data.private_details; }, nullish: data => { data.private_details = null; },
+      text: data => { data.private_details = 'x'; }, array: data => { data.private_details = []; },
+      nested: data => { data.private_details = { street: 42 }; }, unknown: data => { data.private_details = { ...data.private_details, other: 'x' }; },
+      flag: data => { data.private_available = 'true'; }, absent: data => { delete data.private_available; },
+      hidden: data => { data.private_available = false; }, details: data => { data.details = null; }, extra: data => { data.extra = true; },
+    };
+    for (const view of ['accounts', ...(routes.includes('resume') ? ['resume&secao=dados'] : [])]) {
+      for (const [fault, change] of Object.entries(faults)) {
+        await p.route('**/me/profile', async r => {
+          if (r.request().method() !== 'GET') return r.continue();
+          const response = await r.fetch(), data = await response.json();
+          change(data);
+          await r.fulfill({response, json:data});
+        }, {times:1});
+        const before = puts();
+        await goto(view);
+        await wait(p,'Não foi possível carregar os dados do seu perfil.');
+        assert.equal(await p.locator('.praxis-profile form').isHidden(), true, fault + ': nothing editable');
+        assert.equal(puts(), before, fault + ': no write');
+        assert.equal((await read()).private_details.street, 'Synthetic street', fault);
+        await click(p,'Tentar carregar perfil');
+        await open();
+        assert.equal(await p.getByLabel(street).inputValue(), 'Synthetic street', fault + ': retry');
+      }
+      // Control: an unmodified read, a public edit and an explicit save keep the street.
+      await fill(p,name,'Public edit ' + view);
+      await click(p,'Salvar perfil');
+      await wait(p,'Perfil salvo.');
+      const saved = await read();
+      assert.equal(saved.details.name, 'Public edit ' + view);
+      assert.equal(saved.private_details.street, 'Synthetic street');
+    }
+  },
   // Independent review of 1a632b9 (P1): unsaved profile edits survive held, failed and retired reads, repeated
   // switches and an older save that completes after a newer edit. React only; legacy rebuilt the profile and lost them.
   async noloss({page:p, goto, origin, browser, routes, requests}) {
