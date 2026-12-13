@@ -73,12 +73,16 @@ const selected = params.get('app');
 // Self-service writes follow the role, not the global readOnly flag: an owner or member edits their own profile,
 // photo and résumé; a reader or an unknown role gets no write control (owner decision, stage 6).
 const writer = (session: { roles: { praxis?: string } }) => session.roles.praxis === 'owner' || session.roles.praxis === 'member';
-const migrated = location.pathname === '/' && ['overview', 'history', 'knowledge', 'documents', 'integrations', 'applications', 'opportunities', 'handoff', 'accounts', 'resume'].includes(view);
+const migrated = location.pathname === '/' && ['overview', 'history', 'knowledge', 'documents', 'integrations', 'applications', 'opportunities', 'handoff', 'accounts', 'resume', 'radar'].includes(view);
+
+const radar = migrated && view === 'radar';
+type RadarModule = typeof import('./Radar');
 
 interface Session {
   roles: { praxis?: string };
   account?: { email?: string };
   readOnly: boolean;
+  personalRadar?: boolean;
 }
 
 
@@ -92,6 +96,7 @@ function Shell({ host }: { host: HTMLElement }) {
     handoff: typeof import('./Handoff') | undefined;
     accounts: typeof import('./Accounts') | undefined;
     resume: typeof import('./Resume') | undefined;
+    radarPage?: { module: RadarModule; data: Awaited<ReturnType<RadarModule['loadRadar']>> };
     detail: unknown;
   }>();
   const [writable, setWritable] = useState(false);
@@ -100,17 +105,22 @@ function Shell({ host }: { host: HTMLElement }) {
     host.querySelector('[data-praxis-results]')?.classList.remove('praxis-enter');
     setError(failure(reason));
   }, [host]);
-  const email = page?.session.account?.email;
+  // The legacy Radar document leaves both the account pill and mode empty.
+  const email = radar ? undefined : page?.session.account?.email;
+  const denied = radar && page && !page.radarPage;
+  const notice = denied ? 'O Radar Pessoal está disponível para contas convidadas no piloto.' : '';
   useLayoutEffect(() => {
     if (!migrated) return;
     const section = host.querySelector<HTMLElement>('[data-praxis-results]')!;
-    enter(section);
-    for (const anchor of host.querySelectorAll<HTMLAnchorElement>('[data-praxis-nav] a')) {
-      const target = new URL(anchor.href).searchParams.get('view') || 'overview';
-      if (target === view) anchor.setAttribute('aria-current', selected ? 'location' : 'page');
-      else if (view === 'history' && target === 'applications') anchor.setAttribute('aria-current', 'location');
-      else continue;
-      if (view !== 'overview') document.title = anchor.textContent.trim() + ' · Praxis';
+    if (!radar) {
+      enter(section);
+      for (const anchor of host.querySelectorAll<HTMLAnchorElement>('[data-praxis-nav] a')) {
+        const target = new URL(anchor.href).searchParams.get('view') || 'overview';
+        if (target === view) anchor.setAttribute('aria-current', selected ? 'location' : 'page');
+        else if (view === 'history' && target === 'applications') anchor.setAttribute('aria-current', 'location');
+        else continue;
+        if (view !== 'overview') document.title = anchor.textContent.trim() + ' · Praxis';
+      }
     }
     const isApplications = view === 'applications';
     const data = view === 'overview' || (isApplications && !selected) ? records() : Promise.resolve([]);
@@ -122,11 +132,20 @@ function Shell({ host }: { host: HTMLElement }) {
     const handoffModule = view === 'handoff' ? import('./Handoff') : Promise.resolve(undefined);
     const accountsModule = view === 'accounts' ? import('./Accounts') : Promise.resolve(undefined);
     const resumeModule = view === 'resume' ? import('./Resume') : Promise.resolve(undefined);
-    Promise.all([sessionRequest, data, detailRequest, routeModule, opportunitiesModule, handoffModule, accountsModule, resumeModule]).then(
-      ([session, items, detail, applicationRoutes, opportunities, handoff, accounts, resume]) => {
-      if (!session.roles.praxis) throw { code: 'collection_denied' };
-      setPage({ session, items, section, applicationRoutes, opportunities, handoff, accounts, resume, detail });
-    }).catch(fail);
+    const radarModule = radar ? import('./Radar') : Promise.resolve(undefined);
+    Promise.all([sessionRequest, data, detailRequest, routeModule, opportunitiesModule, handoffModule, accountsModule, resumeModule, radarModule]).then(
+      async ([session, items, detail, applicationRoutes, opportunities, handoff, accounts, resume, module]) => {
+        if (!session.roles.praxis) throw { code: 'collection_denied' };
+        const base = { session, items, section, applicationRoutes, opportunities, handoff, accounts, resume, detail };
+        if (module && session.personalRadar === true && session.roles.praxis === 'member') {
+          document.title = 'Radar Pessoal · Praxis';
+          host.querySelector('[data-praxis-radar]')!.setAttribute('aria-current', 'page');
+          try {
+            const data = await module.loadRadar();
+            setPage({ ...base, radarPage: { module, data } });
+          } catch (error) { setError(module.explain(error)); }
+        } else setPage(base);
+      }).catch(fail);
   }, [host, fail]);
 
   return <>
@@ -136,7 +155,7 @@ function Shell({ host }: { host: HTMLElement }) {
         {line(8)}<div>
           {line(10)}<p className="overline" lang="en">Personal Career Observatory</p>
           {line(10)}<h1>Praxis</h1>
-          {line(10)}<p data-praxis-mode="">{page && (writable ? 'Sessão autenticada · edição de oportunidades habilitada' : page.session.readOnly ? 'Sessão autenticada · somente leitura' : 'Sessão autenticada · ambiente de teste')}</p>
+          {line(10)}<p data-praxis-mode="">{page && !radar && (writable ? 'Sessão autenticada · edição de oportunidades habilitada' : page.session.readOnly ? 'Sessão autenticada · somente leitura' : 'Sessão autenticada · ambiente de teste')}</p>
           {line(8)}
         </div>
         {line(6)}
@@ -151,11 +170,13 @@ function Shell({ host }: { host: HTMLElement }) {
     </header>
     {line(4)}<div className="praxis-body">
       {line(6)}<Navigation />
-      {line(6)}<p data-praxis-message="" role="status">{error || (page ? '' : 'Consultando a Praxis…')}</p>
-      {line(6)}<div data-praxis-actions="" hidden={!error}><a href="/cdn-cgi/access/logout">Renovar sessão</a> · <a href="">Tentar novamente</a></div>
-      {line(6)}<section data-praxis-results="" aria-label="Conteúdo da Praxis">
+      {line(6)}<p data-praxis-message="" role="status">{error || notice || (page ? '' : 'Consultando a Praxis…')}</p>
+      {line(6)}<div data-praxis-actions="" hidden={radar || !error}><a href="/cdn-cgi/access/logout">Renovar sessão</a> · <a href="">Tentar novamente</a></div>
+      {line(6)}<section data-praxis-results="" className={page?.radarPage ? 'praxis-radar' : undefined} aria-label="Conteúdo da Praxis">
         {!migrated && <LegacyMount host={host} />}
         {page && <Boundary fail={fail}>
+          {denied && <a href="/" rel="noreferrer">Voltar para a Praxis</a>}
+          {page.radarPage && <page.radarPage.module.Radar data={page.radarPage.data} email={page.session.account!.email!} />}
           {page.applicationRoutes && <page.applicationRoutes.ApplicationRoutes selected={selected} items={page.items}
             detail={page.detail} section={page.section} fail={fail} />}
           {page.opportunities && <page.opportunities.Opportunities selected={params.get('opportunity')}

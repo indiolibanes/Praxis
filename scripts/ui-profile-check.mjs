@@ -11,6 +11,7 @@ import { cases } from './ui-profile-cases.mjs';
 
 const { values } = parseArgs({ options: {
   base: { type: 'string' },
+  'base-migrated': { type: 'boolean' },
   head: { type: 'string', default: '.' },
   output: { type: 'string', default: 'dist/profile-scenarios' },
   verify: { type: 'boolean' },
@@ -127,7 +128,7 @@ try {
     assert.ok(!values.scenario && !values.migrated && values.base);
     await writeFile(fixture, JSON.stringify(await collect(values.base, 'base', false), null, 2) + '\n');
   } else {
-    const expected = values.base ? await collect(values.base, 'base', false) : JSON.parse(await readFile(fixture));
+    const expected = values.base ? await collect(values.base, 'base', Boolean(values['base-migrated'])) : JSON.parse(await readFile(fixture));
     const actual = await collect(values.head, 'head', values.migrated);
     // A full run must cover every reviewed scenario, so a dropped case cannot pass silently (audit S6-R02).
     if (!values.scenario) assert.deepEqual(Object.keys(cases).sort(), Object.keys(expected).sort(), 'Scenario set differs from the reviewed observations');

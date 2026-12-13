@@ -121,7 +121,7 @@ for (const name of builtAssets) {
   sizes[name] = { bytes: file.length, gzip: gzipSync(file).length };
 }
 // A build that silently loses an entry point must fail here, not in production.
-for (const name of ['praxis.js', 'praxis.css', 'standalone.js', 'mail.js', 'watchdog.js', 'radar.js', 'radar-pdf.mjs']) {
+for (const name of ['praxis.js', 'praxis.css', 'standalone.js', 'mail.js', 'watchdog.js', 'radar.js', 'personal-radar.js', 'radar-extract.js', 'radar-pdf.mjs']) {
   assert.ok(sizes[name]?.bytes > 0, 'Missing or empty bundle: ' + name);
 }
 assert.ok(Object.keys(sizes).some(name => /^radar-[A-Z0-9]+\.js$/.test(name)), 'Missing hashed radar chunk');
@@ -536,9 +536,15 @@ try {
   // Every expected capture exists, and nothing else is in the output directory.
   const shots = [390, 1200].flatMap(width => expected.map(label => width + '-' + label + '.png'));
   const wanted = [...shots, 'bundles.json', 'manifest.json'].sort();
-  for (const file of ['radar-pdf.mjs', 'radar-[hash].js']) {
-    assert.ok(bundles.filter(bundle => bundle.file === file).every(bundle => bundle.requestedBy.includes('member')), file + ' was never loaded by the Radar upload');
+  // Only the rollback entry's private extractor is allowed to remain idle.
+  const legacy = await readFile('web/praxis/dist/assets/radar.js', 'utf8');
+  const rollback = legacy.match(/import\("\.\/(radar-[A-Z0-9]+\.js)"\)/)?.[1];
+  assert.ok(rollback && sizes[rollback], 'Missing legacy Radar extractor');
+  for (const file of Object.keys(sizes).filter(name => /^radar-.*\.m?js$/.test(name))) {
+    assert.deepEqual([...(requestedBy.get(file) ?? [])], file === rollback ? [] : ['member'], file);
   }
+  assert.ok(!requestedBy.has('radar.js'), 'Legacy Radar loaded');
+  assert.deepEqual([...requestedBy.get('personal-radar.js')], ['member']);
   // The manifest records where and how this evidence was produced, and a fingerprint of every capture.
   const lock = JSON.parse(await readFile('node_modules/playwright-core/package.json', 'utf8'));
   const captures = {};

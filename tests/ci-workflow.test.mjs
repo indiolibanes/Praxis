@@ -78,3 +78,8 @@ test('CI runs every profile scenario against the migrated Accounts route', () =>
   assert.match(line, /--verify --migrated --routes (accounts|accounts,resume)(\s|$)/);
   assert.doesNotMatch(line, /--scenario/);
 });
+
+test('CI verifies all migrated Radar scenarios after the profile suite', () => {
+  const run = parse(workflow).jobs.test.steps.find(step => step.run?.includes('node scripts/ui-check.mjs')).run;
+  assert.match(run.trim(), /ui-profile-check\.mjs --verify --migrated --routes accounts,resume\s+PRAXIS_TEST_CHROMIUM=.* node scripts\/ui-radar-check\.mjs --verify --migrated$/);
+});

@@ -74,13 +74,13 @@ function Jobs({ data }: { data: Results }) {
   return <>
     <h3>Oportunidades</h3>
     <p>{summary}</p>
-    {total > items.length && <p>Mostrando as primeiras {items.length}. Ajuste os filtros para restringir a busca.</p>}
+    {total > items.length && <p>{'Mostrando as primeiras ' + items.length + '. Ajuste os filtros para restringir a busca.'}</p>}
     <details>
       <summary>Fontes e última consulta</summary>
       <ul>
-        {data.sources.map((source, i) => <li key={i}>{source.label} · {sourceStates[source.state]} · {date(source.checked_at)}</li>)}
+        {data.sources.map((source, i) => <li key={i}>{source.label + ' · ' + sourceStates[source.state] + ' · ' + date(source.checked_at)}</li>)}
         {!data.careersConfigured && <li>Páginas de carreira · Coleta aguardando configuração</li>}
-        {data.marketplacePending.map(name => <li key={name}>{name} · Integração pendente</li>)}
+        {data.marketplacePending.map(name => <li key={name}>{name + ' · Integração pendente'}</li>)}
       </ul>
       <a href="https://br.indeed.com/jobs?q=eletricista+eletrot%C3%A9cnica" rel="noreferrer">Buscar no Indeed</a>
       {' · '}<a href="https://www.infojobs.com.br/vagas-de-emprego-eletricista.aspx" rel="noreferrer">Buscar no InfoJobs</a>
@@ -93,10 +93,10 @@ function Jobs({ data }: { data: Results }) {
       <p>{item.description}</p>
       {item.compensation && <p>{item.compensation}</p>}
       {item.eligibility && <p>{item.eligibility}</p>}
-      {item.ends_on ? <p>Prazo: {day(item.ends_on)}</p> : item.ends_at && <p>Prazo: {date(item.ends_at)}</p>}
-      <p>Correspondência: {[item.reason, ...item.skills].join(' · ')}</p>
-      {item.published_at && <p>Publicada em {item.published_at.length === 10 ? day(item.published_at) : date(item.published_at)}</p>}
-      <p>Conferida em {date(item.verified_at)}</p>
+      {item.ends_on ? <p>{'Prazo: ' + day(item.ends_on)}</p> : item.ends_at && <p>{'Prazo: ' + date(item.ends_at)}</p>}
+      <p>{'Correspondência: ' + [item.reason, ...item.skills].join(' · ')}</p>
+      {item.published_at && <p>{'Publicada em ' + (item.published_at.length === 10 ? day(item.published_at) : date(item.published_at))}</p>}
+      <p>{'Conferida em ' + date(item.verified_at)}</p>
       <a href={item.url} rel="noreferrer">Abrir anúncio original</a>
     </article>)}
   </>;
@@ -108,7 +108,7 @@ function Choices({ group, title, options, selected }: { group: Ref<HTMLFieldSetE
   return <fieldset ref={group}>
     <legend>{title}</legend>
     {Object.entries(options).map(([value, label]) =>
-      <label key={value}><input type="checkbox" value={value} defaultChecked={selected.includes(value)} /> {label}</label>)}
+      <label key={value}><input type="checkbox" value={value} defaultChecked={selected.includes(value)} />{' ' + label}</label>)}
   </fieldset>;
 }
 
@@ -183,10 +183,10 @@ function ResumeFile({ initial, skills, report }: {
     <label className="radar-input">PDF ou DOCX, até 5 MB<input type="file" accept=".pdf,.docx" ref={picker} disabled={uploading} /></label>
     <div>
       {stored && <>
-        <a href={api + 'resume'} rel="noreferrer">Baixar {stored.name}</a>{' '}
+        <a href={api + 'resume'} rel="noreferrer">{'Baixar ' + stored.name}</a>{' '}
         <button type="button" className="praxis-button" disabled={removing} onClick={remove}>Remover currículo</button>
       </>}
-      {suggestions.length > 0 && <p>Encontramos no currículo: {suggestions.join(', ')}.{' '}
+      {suggestions.length > 0 && <p>{'Encontramos no currículo: ' + suggestions.join(', ') + '. '}
         <button className="praxis-button" type="button" onClick={apply} disabled={used}>Usar sugestões</button>
       </p>}
     </div>
@@ -250,7 +250,7 @@ export function Radar({ data, email }: { data: Results; email: string }) {
       <label className="radar-input">Cidades, se quiser limitar a busca<input type="text" ref={cities} defaultValue={profile.cities.join(', ')} maxLength={1620} /></label>
       <Choices group={types} title="Tipo de trabalho" options={contracts} selected={profile.contracts} />
       <label className="radar-input">Competências para priorizar, separadas por vírgula<input type="text" ref={skills} defaultValue={profile.skills.join(', ')} maxLength={1620} /></label>
-      <label className="radar-input">Receber resumo diário em {email}<input type="checkbox" ref={notify} value="" defaultChecked={profile.email} /></label>
+      <label className="radar-input">{'Receber resumo diário em ' + email}<input type="checkbox" ref={notify} value="" defaultChecked={profile.email} /></label>
       <label className="radar-input">Hora do resumo<input type="number" ref={hour} defaultValue={profile.hour} min={7} max={22} required /></label>
       <label className="radar-input">Fuso horário<select ref={timezone} defaultValue={profile.timezone}>
         <option value="America/Campo_Grande">Mato Grosso do Sul</option>

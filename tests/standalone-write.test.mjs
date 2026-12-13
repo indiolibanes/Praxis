@@ -65,7 +65,7 @@ async function fixture(t) {
       resumes: db.sql.prepare('SELECT * FROM praxis_resumes ORDER BY account_id').all(),
     };
   }
-  return { a, b, bucket, call, expect, persisted };
+  return { a, b, db, bucket, call, expect, persisted };
 }
 
 test('standalone middleware persists each invited member’s Radar data and each account’s own structured resume', async (t) => {
@@ -237,4 +237,95 @@ test('standalone middleware keeps each account’s personal profile, photo and r
   // PE-01 through the guard: the paused member's own stored résumé is read back unchanged, not only the others'.
   assert.deepEqual(persisted().resumes, stored);
   assert.deepEqual(await rows(memberB), before.b);
+});
+
+test('Radar preserves existing applications and other members across upload, replacement and deletion', async t => {
+  const { a, b, db, bucket, expect, persisted } = await fixture(t);
+  const { createApplication } = await import('../src/applications.mjs');
+  for (const account of [OWNER_ACCOUNT, a.id, b.id]) {
+    await createApplication(db, account, 'synthetic', 'existing-record-' + account, {
+      role: 'Synthetic role', company: 'Example', status: 'submitted', job_url: 'https://example.test/job',
+    });
+  }
+  const applications = () => ['applications', 'application_events', 'companies'].map(table =>
+    db.sql.prepare('SELECT * FROM ' + table + ' ORDER BY id').all());
+  const original = applications();
+  assert.equal(original[0].length, 3);
+  assert.equal(original[1].length, 3);
+  const object = id => bucket.get('personal-radar/' + id + '/resume');
+  const read = async id => structuredClone({
+    file: await object(id), search: persisted().searches.find(row => row.account_id === id),
+  });
+  for (const [user, id, other] of [[memberA, a.id, b.id], [memberB, b.id, a.id]]) {
+    const untouched = await read(other);
+    const check = async () => {
+      assert.deepEqual(await read(other), untouched);
+      assert.deepEqual(applications(), original);
+    };
+    await expect(user, profile, json({ ...pilotProfile, revision: 0 }));
+    await check();
+    for (const revision of [1, 2]) {
+      const bytes = strToU8('%PDF-1.7\\nSynthetic ' + id + ' ' + revision);
+      await expect(user, file + '?account_id=' + other, upload(bytes));
+      assert.deepEqual((await object(id)).body, bytes);
+      assert.deepEqual(new Uint8Array(await (await expect(user, file)).arrayBuffer()), bytes);
+      await check();
+      await expect(user, profile, json({ ...pilotProfile, hour: 10 + revision, revision }));
+      assert.equal((await read(id)).search.revision, revision + 1);
+      await check();
+    }
+  }
+  const invalid = [
+    upload(pdf, 'test%0A.pdf'), upload(pdf, 'test%2Ffile.pdf'), upload(pdf, 'test%5Cfile.pdf'),
+    upload(pdf, 'x'.repeat(137) + '.pdf'), upload(pdf, 'x.pdf', 'text/plain'),
+    upload(new Uint8Array(5 * 1024 * 1024 + 1)),
+  ];
+  const both = async () => [await read(a.id), await read(b.id), applications()];
+  const intact = await both();
+  for (const options of invalid) {
+    await expect(memberA, file, options, options.body.length > 5 * 1024 * 1024 ? 413 : 400);
+    assert.deepEqual(await both(), intact);
+  }
+  for (const [email, bindings, status] of [
+    [owner, {}, 405], ['unknown@example.test', {}, 403],
+    [memberA, { PRAXIS_PERSONAL_RADAR: 'false' }, 405],
+    [memberA, { PRAXIS_RADAR_RESUMES: undefined }, 405],
+  ]) {
+    for (const [path, options] of [[file, upload(pdf)], [file, { method: 'DELETE' }],
+      [profile, json({ ...pilotProfile, revision: 3 })]]) {
+      await expect(email, path, { ...options, bindings }, status);
+      assert.deepEqual(await both(), intact);
+    }
+  }
+  for (const [user, id, other] of [[memberB, b.id, a.id], [memberA, a.id, b.id]]) {
+    const untouched = await read(other);
+    await expect(user, file + '?account_id=' + other, { method: 'DELETE' });
+    assert.equal(await object(id), undefined);
+    assert.deepEqual(await read(other), untouched);
+    assert.deepEqual(applications(), original);
+  }
+});
+
+test('Radar rejects non-pilot role values before any storage write', async t => {
+  const { db, call, bucket, persisted, a } = await fixture(t);
+  const prepare = db.prepare.bind(db);
+  // Standalone schema permits only owner and member. Supply other roles at
+  // the identity lookup boundary, retaining the real middleware and storage.
+  let role;
+  t.mock.method(db, 'prepare', sql => {
+    if (sql !== 'SELECT * FROM praxis_accounts WHERE email=?') return prepare(sql);
+    return { bind: () => ({ first: async () => ({ ...a, role, status: 'active' }) }) };
+  });
+  const key = 'personal-radar/' + a.id + '/resume';
+  await bucket.put(key, pdf, { customMetadata: { name: 'prior.pdf' } });
+  const before = persisted();
+  for (role of ['reader', 'editor', 'unrecognized']) {
+    for (const [path, options] of [[file, upload(docx)], [file, { method: 'DELETE' }],
+      [profile, json({ ...pilotProfile, revision: 0 })]]) {
+      const { response } = await call(memberA, path, options);
+      assert.equal(response.status, 405);
+      assert.deepEqual((await bucket.get(key)).body, pdf);
+      assert.deepEqual(persisted(), before);
+    }
+  }
 });
