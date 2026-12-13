@@ -182,7 +182,9 @@ Ten phases, in order, each one reviewed before the next begins. Next up: the **l
 
 ## Contributing
 
-The [React shell](docs/migration/design/S3-shell.md) hydrates the existing page and renders overview, history, knowledge, documents, integrations, [Applications](docs/migration/design/S4-applications.md), [Opportunities and assistant handoff](docs/migration/design/S5-opportunities.md), and [Accounts, personal profile and structured résumé](docs/migration/design/S6-profile-resume.md). Navigation still loads a new document. See the [migration state](docs/migration/STATE.md) for the current handoff and run `npm run typecheck` alongside `npm test` before changing the interface.
+The [React shell](docs/migration/design/S3-shell.md) hydrates the existing page and renders overview, history, knowledge, documents, integrations, [Applications](docs/migration/design/S4-applications.md), [Opportunities and assistant handoff](docs/migration/design/S5-opportunities.md), [Accounts, personal profile and structured résumé](docs/migration/design/S6-profile-resume.md), and [Personal Radar](docs/migration/design/S7-radar.md). Navigation still loads a new document. See the [migration state](docs/migration/STATE.md) for the current handoff and run `npm run typecheck` alongside `npm test` before changing the interface.
+
+After a clean build, run `node scripts/ui-radar-check.mjs --verify --migrated` with Playwright Core 1.56.1 and an absolute Chromium path in `PRAXIS_TEST_CHROMIUM`. The verifier uses generated files and the local preview. A successful upload stores the file before local suggestions are extracted. DOCX does not load PDF.js. A file that cannot be read locally stays available for download or removal.
 
 Forks are welcome under the AGPL, and so are issues describing a task you would like Praxis to take off your hands. Read [CONTRIBUTING.md](CONTRIBUTING.md) first; vulnerabilities go through [SECURITY.md](SECURITY.md), not a public issue. Everything on GitHub — code, comments, commits, pull requests, docs — is written in English.
 

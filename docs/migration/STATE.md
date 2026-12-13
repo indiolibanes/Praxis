@@ -1,9 +1,15 @@
 # Migration state
 
-Stage: 6 — `feat/react-profile-resume`
-Status: corrected after the second independent review (round S6-R04); ready for independent verification (not merged)
-Last good commit: the PR head recorded in docs/migration/audit/S6.md (all gates passed)
-Done: Stage 5 merged at e3202eb (PR #40), verdict READY WITH CONDITIONS. Git supersedes the pending decision in the previous state. Unit 0 records the role-based write decision in docs/migration/log/S6-R01.md. Unit 1 established 86 states in docs/migration/log/S6-visual.md. Unit 2 documented contracts in design/S6-profile-resume.md. Unit 3 covers nested runtime imports. Unit 4 added reviewed browser observations. Round S6-R02 (Claude) recovered Accounts and implemented profile, photo, résumé, wiring and CI activation; see docs/migration/audit/S6.md. Round S6-R03 corrected the three P1 findings and the style condition of the independent review of 1a632b9; round S6-R04 corrected R03-A and R03-B from the review of bd8ec9d.
-Next action: an independent reviewer verifies the S6-R04 head (audit sections X and XV, including one open Watchdog visual observation); the owner decides the merge. Stage 7 must not start before that merge.
-Broken or unverified: S5-04 remains separate. Human visual QA, private CPF and address storage, production services, OAuth, physical phones, Safari, Firefox and screen readers unverified.
-Tests: R04 head passed 164 Node, 5 Python, 11 remote, typecheck, clean build, 70 captures, route dumps, 60 Applications, 18 Opportunities and 23 profile scenarios, two-tree comparisons with built main for all three families, and 38 of 41 mutants (three equivalent).
+Stage: 7 — `feat/react-radar`
+
+Status: ready for audit (S7-R02)
+
+Last good commit: dcd3fd1 (R02 implementation, followed by verifier diagnostics and documentation)
+
+Done: React Radar, lazy extraction, isolation checks, CI, mutation, visual and performance campaigns. The owner merged Stage 6 via #41 at `c3b428b2b1f4de6c91cd57ce7e16989063fc0f4c68e3ae56c1d8f1bf1d845600`. [PR Test](https://github.com/indiolibanes/Praxis/actions/runs/49110182252) and [main Test](https://github.com/indiolibanes/Praxis/actions/runs/49113325522) succeeded. The owner accepted “Currículo salvo. As alterações feitas durante o salvamento ainda não foram salvas.”, denial outside owner/member, 4× script costs (+44 ms résumé, +68 ms Accounts) and the one 390-watch-refunds observation for #41 only. No exemption applies to Stage 7.
+
+Next action: independent review of [PR #42](https://github.com/indiolibanes/Praxis/pull/42), then owner decision. No merge or Stage 8 work.
+
+Broken or unverified: Independent audit pending. S5-04 remains separate. Human QA, real services, OAuth, physical phones, Safari, Firefox and assistive technology unverified.
+
+Tests: 168 Node, 5 Python, 11 MCP, 30 route dumps, 159 scenarios, 40 detected mutations. See [round log](log/S7-R02.md) and [executor review](audit/S7.md).
