@@ -1,3 +1,4 @@
+import { useRef, useState, type FormEvent, type Ref } from 'react';
 import { messages, requestPraxis } from '../web/praxis/http.js';
 
 const api = '/api/praxis-radar/v1/';
@@ -101,8 +102,10 @@ function Jobs({ data }: { data: Results }) {
   </>;
 }
 
-function Choices({ title, options, selected }: { title: string; options: Record<string, string>; selected: string[] }) {
-  return <fieldset>
+const split = (text: string) => text.split(',').map(value => value.trim()).filter(Boolean);
+
+function Choices({ group, title, options, selected }: { group: Ref<HTMLFieldSetElement>; title: string; options: Record<string, string>; selected: string[] }) {
+  return <fieldset ref={group}>
     <legend>{title}</legend>
     {Object.entries(options).map(([value, label]) =>
       <label key={value}><input type="checkbox" value={value} defaultChecked={selected.includes(value)} /> {label}</label>)}
@@ -111,6 +114,49 @@ function Choices({ title, options, selected }: { title: string; options: Record<
 
 export function Radar({ data, email }: { data: Results; email: string }) {
   const { profile } = data;
+  const [feedback, setFeedback] = useState('');
+  const [jobs, setJobs] = useState(data);
+  const [hints, setHints] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const revision = useRef(profile.revision);
+  const roles = useRef<HTMLInputElement>(null);
+  const places = useRef<HTMLFieldSetElement>(null);
+  const cities = useRef<HTMLInputElement>(null);
+  const types = useRef<HTMLFieldSetElement>(null);
+  const skills = useRef<HTMLInputElement>(null);
+  const notify = useRef<HTMLInputElement>(null);
+  const hour = useRef<HTMLInputElement>(null);
+  const timezone = useRef<HTMLSelectElement>(null);
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (saving) return;
+    const checked = (group: HTMLFieldSetElement) =>
+      Array.from(group.querySelectorAll<HTMLInputElement>('input:checked'), input => input.value);
+    const values = {
+      roles: split(roles.current!.value), states: checked(places.current!), cities: split(cities.current!.value),
+      contracts: checked(types.current!), skills: split(skills.current!.value), email: notify.current!.checked,
+      hour: Number(hour.current!.value), timezone: timezone.current!.value, revision: revision.current,
+    };
+    if (!values.roles.length || !values.states.length || !values.contracts.length) {
+      setFeedback('Informe um cargo, um estado e um tipo de trabalho.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const { profile: saved } = await requestPraxis(api + 'profile', {
+        method: 'PUT', body: JSON.stringify(values), headers: { 'Content-Type': 'application/json' },
+      });
+      if (saved?.revision !== values.revision + 1 || typeof saved.email !== 'boolean') throw new Error();
+      revision.current = saved.revision;
+      setFeedback(saved.email ? 'Busca salva. Resumo diário ativado.' : 'Busca salva. Resumo diário pausado.');
+      try {
+        setJobs(await loadRadar());
+        setHints(0);
+      } catch { setHints(n => n + 1); }
+    } catch (error) { setFeedback(explain(error)); }
+    finally { setSaving(false); }
+  }
   return <>
     <h2 className="praxis-heading">Radar Pessoal</h2>
     <section>
@@ -118,21 +164,25 @@ export function Radar({ data, email }: { data: Results; email: string }) {
       <label className="radar-input">PDF ou DOCX, até 5 MB<input type="file" accept=".pdf,.docx" /></label>
       <div>{data.resume && <a href={api + 'resume'} rel="noreferrer">Baixar {data.resume.name}</a>}</div>
     </section>
-    <p role="status" />
-    <form onSubmit={event => event.preventDefault()}>
+    <p role="status">{feedback}</p>
+    <form onSubmit={save}>
       <h3>Minha busca</h3>
-      <label className="radar-input">Cargos, separados por vírgula<input type="text" defaultValue={profile.roles.join(', ')} required maxLength={810} /></label>
-      <Choices title="Onde buscar" options={states} selected={profile.states} />
-      <label className="radar-input">Cidades, se quiser limitar a busca<input type="text" defaultValue={profile.cities.join(', ')} maxLength={1620} /></label>
-      <Choices title="Tipo de trabalho" options={contracts} selected={profile.contracts} />
-      <label className="radar-input">Competências para priorizar, separadas por vírgula<input type="text" defaultValue={profile.skills.join(', ')} maxLength={1620} /></label>
-      <label className="radar-input">Receber resumo diário em {email}<input type="checkbox" value="" defaultChecked={profile.email} /></label>
-      <label className="radar-input">Hora do resumo<input type="number" defaultValue={profile.hour} min={7} max={22} required /></label>
-      <label className="radar-input">Fuso horário<select defaultValue={profile.timezone}>
+      <label className="radar-input">Cargos, separados por vírgula<input type="text" ref={roles} defaultValue={profile.roles.join(', ')} required maxLength={810} /></label>
+      <Choices group={places} title="Onde buscar" options={states} selected={profile.states} />
+      <label className="radar-input">Cidades, se quiser limitar a busca<input type="text" ref={cities} defaultValue={profile.cities.join(', ')} maxLength={1620} /></label>
+      <Choices group={types} title="Tipo de trabalho" options={contracts} selected={profile.contracts} />
+      <label className="radar-input">Competências para priorizar, separadas por vírgula<input type="text" ref={skills} defaultValue={profile.skills.join(', ')} maxLength={1620} /></label>
+      <label className="radar-input">Receber resumo diário em {email}<input type="checkbox" ref={notify} value="" defaultChecked={profile.email} /></label>
+      <label className="radar-input">Hora do resumo<input type="number" ref={hour} defaultValue={profile.hour} min={7} max={22} required /></label>
+      <label className="radar-input">Fuso horário<select ref={timezone} defaultValue={profile.timezone}>
         <option value="America/Campo_Grande">Mato Grosso do Sul</option>
         <option value="America/Sao_Paulo">São Paulo</option>
       </select></label>
+      <button className="praxis-button" type="submit" disabled={saving}>Salvar busca e alertas</button>
     </form>
-    <section><Jobs data={data} /></section>
+    <section>
+      <Jobs key={jobs.profile.revision} data={jobs} />
+      {Array.from({ length: hints }, (_, i) => <p key={i}>Recarregue a página para ver os resultados com os novos filtros.</p>)}
+    </section>
   </>;
 }
