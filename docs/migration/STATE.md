@@ -1,15 +1,15 @@
 # Migration state
 
-Stage: 7 — `feat/react-radar`
+Stage: 8 — `feat/react-watchdog`
 
-Status: ready for audit (S7-R02)
+Status: in progress (S8-R01)
 
-Last good commit: dcd3fd1 (R02 implementation, followed by verifier diagnostics and documentation)
+Last good commit: 714b60b028468f12d62cd95cab15f3e0fe63f90deb0141920351dc34b9b95429
 
-Done: React Radar, lazy extraction, isolation checks, CI, mutation, visual and performance campaigns. The owner merged Stage 6 via #41 at `c3b428b2b1f4de6c91cd57ce7e16989063fc0f4c68e3ae56c1d8f1bf1d845600`. [PR Test](https://github.com/indiolibanes/Praxis/actions/runs/49110182252) and [main Test](https://github.com/indiolibanes/Praxis/actions/runs/49113325522) succeeded. The owner accepted “Currículo salvo. As alterações feitas durante o salvamento ainda não foram salvas.”, denial outside owner/member, 4× script costs (+44 ms résumé, +68 ms Accounts) and the one 390-watch-refunds observation for #41 only. No exemption applies to Stage 7.
+Done: Stage 7 merged as [PR #42](https://github.com/indiolibanes/Praxis/pull/42) at 714b60b. Independent review READY. [PR Test](https://github.com/indiolibanes/Praxis/actions/runs/49152003304) and [main Test](https://github.com/indiolibanes/Praxis/actions/runs/49163831204) passed.
 
-Next action: independent review of [PR #42](https://github.com/indiolibanes/Praxis/pull/42), then owner decision. No merge or Stage 8 work.
+Next action: record the baseline and design in docs/migration/design/S8-watchdog.md.
 
-Broken or unverified: Independent audit pending. S5-04 remains separate. Human QA, real services, OAuth, physical phones, Safari, Firefox and assistive technology unverified.
+Open owner decision: S7 L-1. A failed removal during extraction can lose its failure message when extraction finishes. Legacy behaves the same. Outside Stage 8.
 
-Tests: 168 Node, 5 Python, 11 MCP, 30 route dumps, 159 scenarios, 40 detected mutations. See [round log](log/S7-R02.md) and [executor review](audit/S7.md).
+Tests: see [S8-R01](log/S8-R01.md). Local synthetic fixtures only. Live services, physical devices and assistive technology unverified.
