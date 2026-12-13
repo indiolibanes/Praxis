@@ -43,28 +43,47 @@ export function canonicalDetails(input: Record_) {
 
 export function canonicalPrivate(input: Record_) {
   const result: Record_ = {};
-  for (const name of ['cpf', 'street', 'complement', 'district', 'postal_code']) { const value = trimmed(input[name]); if (value) result[name] = value; }
+  for (const name of privateFields) { const value = trimmed(input[name]); if (value) result[name] = value; }
   if (typeof result.cpf === 'string') result.cpf = result.cpf.replace(/[.-]/g, '');
   return result;
 }
 
-/** A GET me/profile reply: shape only, since nothing was sent. */
-export function profileRead(reply: unknown): reply is { revision: number; details: Record_; private_available: boolean; private_details?: Record_ | null } {
-  if (!isRecord(reply) || !onlyKeys(reply, ['revision', 'details', 'private_available', 'private_details'], ['revision', 'details'])) return false;
+const privateFields = ['cpf', 'street', 'complement', 'district', 'postal_code'];
+const detailTypes: Record<string, (value: unknown) => boolean> = {
+  ...Object.fromEntries([...textFields, 'contact_email', 'linkedin_url', 'portfolio_url'].map(name => [name, (value: unknown) => typeof value === 'string'])),
+  experience_years: value => typeof value === 'number' && Number.isFinite(value),
+  management_years: value => typeof value === 'number' && Number.isFinite(value),
+  skills: value => Array.isArray(value) && value.every(item => typeof item === 'string'),
+};
+const validDetails = (value: unknown): value is Record_ =>
+  isRecord(value) && Object.entries(value).every(([key, item]) => detailTypes[key]?.(item) ?? false);
+const validPrivate = (value: unknown): value is Record_ =>
+  isRecord(value) && Object.entries(value).every(([key, item]) => privateFields.includes(key) && typeof item === 'string');
+
+/**
+ * A GET me/profile reply, held to the real contract (getPersonalProfile): all four keys, a boolean availability flag,
+ * known detail fields with their types, and a private group that is always an object of known string fields, empty
+ * when storage is unavailable. A read that breaks it is never rendered as editable data, because the next save would
+ * replace the encrypted group with whatever the inputs hold.
+ */
+export function profileRead(reply: unknown): reply is { revision: number; details: Record_; private_available: boolean; private_details: Record_ } {
+  if (!isRecord(reply) || !onlyKeys(reply, ['revision', 'details', 'private_available', 'private_details'],
+    ['revision', 'details', 'private_available', 'private_details'])) return false;
   const { revision, details, private_available: available, private_details: sensitive } = reply;
-  return Number.isSafeInteger(revision) && (revision as number) >= 0 && isRecord(details)
-    && (available === undefined || typeof available === 'boolean')
-    && (sensitive === undefined || sensitive === null || isRecord(sensitive))
-    && Object.values(details).every(value => ['string', 'number'].includes(typeof value)
-      || (Array.isArray(value) && value.every(item => typeof item === 'string')));
+  return Number.isSafeInteger(revision) && (revision as number) >= 0 && typeof available === 'boolean'
+    && validDetails(details) && validPrivate(sensitive) && (available || Object.keys(sensitive).length === 0);
 }
 
-/** A PUT me/profile reply for exactly this payload. */
+/**
+ * A PUT me/profile reply for exactly this payload (savePersonalProfile). The private group is present only when it
+ * was submitted; its omission is legitimate otherwise.
+ */
 export function profileSaved(reply: unknown, payload: { revision: number; details: Record_; private_details?: Record_ }) {
-  if (!profileRead(reply) || typeof reply.private_available !== 'boolean') return false;
-  if (reply.revision !== payload.revision + 1 || !same(reply.details, canonicalDetails(payload.details))) return false;
+  if (!isRecord(reply) || !onlyKeys(reply, ['revision', 'details', 'private_available', 'private_details'], ['revision', 'details', 'private_available'])) return false;
+  if (typeof reply.private_available !== 'boolean' || reply.revision !== payload.revision + 1) return false;
+  if (!validDetails(reply.details) || !same(reply.details, canonicalDetails(payload.details))) return false;
   return payload.private_details
-    ? same(reply.private_details, canonicalPrivate(payload.private_details))
+    ? validPrivate(reply.private_details) && same(reply.private_details, canonicalPrivate(payload.private_details))
     : !Object.hasOwn(reply, 'private_details');
 }
 

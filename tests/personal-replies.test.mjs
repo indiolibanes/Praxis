@@ -76,7 +76,22 @@ test('a real profile save reply is accepted, with and without private fields, an
     }
     revision = reply.revision;
   }
-  assert.equal(replies.profileRead(JSON.parse(JSON.stringify(await getPersonalProfile(db, OWNER_ACCOUNT, secret)))), true);
+  // GET contract (review of bd8ec9d, R03-B): the real reply passes with and without a key; broken private groups fail.
+  const loaded = JSON.parse(JSON.stringify(await getPersonalProfile(db, OWNER_ACCOUNT, secret)));
+  assert.equal(replies.profileRead(loaded), true);
+  assert.equal(loaded.private_details.street, 'Rua Sintética 1');
+  assert.equal(replies.profileRead(JSON.parse(JSON.stringify(await getPersonalProfile(db, OWNER_ACCOUNT, undefined)))), true);
+  const broken = [
+    data => { delete data.private_details; }, data => { data.private_details = null; }, data => { data.private_details = []; },
+    data => { data.private_details = { street: 42 }; }, data => { data.private_details.other = 'x'; }, data => { delete data.private_available; },
+    data => { data.private_available = 'true'; }, data => { data.private_available = false; }, data => { data.details = null; },
+    data => { data.details.name = 7; }, data => { data.details.unknown = 'x'; }, data => { data.extra = true; }, data => { data.revision = -1; },
+  ];
+  for (const change of broken) {
+    const data = structuredClone(loaded);
+    change(data);
+    assert.equal(replies.profileRead(data), false, change.toString());
+  }
   assert.equal(replies.photoRead({ photo: null }), true);
   for (const bad of [{}, { photo: 42 }, { photo: '' }, [], null]) assert.equal(replies.photoRead(bad), false);
   assert.equal(replies.photoSaved({ photo: 'AAAA' }, 'AAAA'), true);
