@@ -84,7 +84,7 @@ export const cases = {
     assert.deepEqual(status,[405,400,400]);
     await capture('permissions', status);
   },
-  async denial({page:p, goto, capture, requests}) {
+  async denial({page:p, goto, capture, requests, routes}) {
     await p.route('**/session', r => r.fulfill({json:{roles:{},readOnly:true}}));
     for (const view of [accounts,resume]) {
       await goto(view);
@@ -92,6 +92,26 @@ export const cases = {
       assert.equal(await p.locator('[data-praxis-results] button').count(),0);
       await capture(view);
     }
+
+    // Owner decision (stage 6): a reader, or any role other than owner and member, gets no write control in React.
+    // Legacy showed them and let the server refuse, so this runs only on migrated routes and records no capture.
+    for (const role of ['reader', 'editor', 'unknown']) {
+      if (!routes.length) break;
+      await p.unroute('**/session');
+      await p.route('**/session', r => r.fulfill({json:{roles:{praxis:role},readOnly:true,account:{email:'reader@example.test'}}}));
+      for (const view of [accounts,resume]) {
+        if (!routes.includes(view.split('&')[0])) continue;
+        requests.splice(0);
+        await p.goto(p.url().split('?')[0] + '?view=' + view);
+        await p.getByRole('heading', {level:2}).first().waitFor();
+        await p.waitForLoadState('networkidle');
+        const results = p.locator('[data-praxis-results]');
+        assert.equal(await results.locator('button, input, select, textarea, form').count(), 0, role + ' ' + view);
+        assert.equal(writes(requests).length, 0);
+        assert.ok(!requests.some(([, path]) => /\/me\/(resume|profile|photo)/.test(path)), role + ' ' + view + ' personal reads');
+      }
+    }
+    requests.splice(0);
   },
   profile: context => conflict(context,true),
   conflict: context => conflict(context,false),
@@ -313,6 +333,8 @@ export const cases = {
     await tab(p,'dados');
     await fill(p,name,'Unsaved');
     await tab(p,'resumo'); await tab(p,'dados');
+    // waitForLoadState returns at once when the page was already idle, so wait for the rebuilt form itself.
+    await p.locator('.praxis-profile form:not([hidden])').waitFor();
     await p.waitForLoadState('networkidle');
     if (migrated) assert.equal(await p.getByLabel(name).inputValue(),'Unsaved');
     await fill(p,name,'Unsaved');

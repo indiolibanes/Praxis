@@ -16,6 +16,8 @@ const { values } = parseArgs({ options: {
   verify: { type: 'boolean' },
   migrated: { type: 'boolean' },
   'base-migrated': { type: 'boolean' },
+  // A base built after Stage 5 serves Opportunities from its own chunk (audit S6-R02).
+  'base-opportunities': { type: 'boolean' },
   scenario: { type: 'string' },
 } });
 const scenarios = Object.entries(cases).filter(([name]) => !values.scenario || name === values.scenario);
@@ -211,7 +213,7 @@ async function collect(browser, checkout, label, migrated, opportunityEntry) {
 
 const browser = await chromium.launch({ executablePath: process.env.PRAXIS_TEST_CHROMIUM || 'google-chrome' });
 try {
-  const base = values.base ? await collect(browser, values.base, 'base', Boolean(values['base-migrated']), false) : null;
+  const base = values.base ? await collect(browser, values.base, 'base', Boolean(values['base-migrated']), Boolean(values['base-opportunities'])) : null;
   const head = await collect(browser, values.head, 'head', Boolean(values.migrated), true);
   if (base) {
     const differences = Object.keys(base).filter(name => {
