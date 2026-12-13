@@ -128,10 +128,12 @@ for (const [id, name, make, code, message, suggested] of uploads) {
       const start = trace.length;
       const modules = assets.length;
       const file = make?.();
-      const response = code && page.waitForResponse(r => r.url() === origin + api + 'resume');
-      await upload(name, file);
+      const [response] = await Promise.all([
+        code && page.waitForResponse(r => r.url() === origin + api + 'resume'),
+        upload(name, file),
+      ]);
       if (code) {
-        assert.equal((await response).status(), code);
+        assert.equal(response.status(), code);
         assert.deepEqual(trace[start], ['PUT', api + 'resume', 'application/json',
           /\.pdf$/i.test(name) ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
           encodeURIComponent(name), digest(file)]);
