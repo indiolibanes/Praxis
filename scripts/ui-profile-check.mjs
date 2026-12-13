@@ -127,6 +127,8 @@ try {
   } else {
     const expected = values.base ? await collect(values.base, 'base', false) : JSON.parse(await readFile(fixture));
     const actual = await collect(values.head, 'head', values.migrated);
+    // A full run must cover every reviewed scenario, so a dropped case cannot pass silently (audit S6-R02).
+    if (!values.scenario) assert.deepEqual(Object.keys(cases).sort(), Object.keys(expected).sort(), 'Scenario set differs from the reviewed observations');
     for (const [name] of scenarios) assert.deepEqual(actual[name], expected[name], name);
     console.log(scenarios.length, 'profile scenarios passed');
   }
