@@ -121,9 +121,17 @@ function PhotoEditor() {
   </div>;
 }
 
-// The profile keeps its own revision and stays mounted while the résumé switches sections, so edits that were not
-// saved survive a panel change and a late read never overwrites them (stage 6 no-loss criterion).
-export function PersonalProfile() {
+/** Unsaved profile edits kept by the résumé while its dados panel is closed (stage 6 no-loss criterion). */
+export interface ProfileKeep { dirty: boolean; stored?: StoredProfile; normal?: Record<string, string>; sensitive?: Record<string, string> }
+const raw = (controls: Controls) => Object.fromEntries([...controls].map(([name, input]) => [name, input.value]));
+const restore = (controls: Controls, values: Record<string, string> = {}) => {
+  for (const [name, input] of controls) if (Object.hasOwn(values, name)) input.value = values[name]!;
+};
+
+// The profile keeps its own revision. Inside the résumé it is rebuilt on each visit to dados, as in legacy, but
+// the reads that legacy repeats never replace edits that were not saved: they come back with their old revision,
+// so saving them still meets a conflict instead of overwriting a newer stored profile.
+export function PersonalProfile({ keep }: { keep?: ProfileKeep }) {
   const normal = useRef<Controls>(new Map()).current;
   const sensitive = useRef<Controls>(new Map()).current;
   const stored = useRef<StoredProfile>(undefined);
@@ -144,9 +152,17 @@ export function PersonalProfile() {
       ? 'O CPF e o endereço completo são guardados com criptografia e ficam fora das sugestões de candidatura.'
       : 'O armazenamento de CPF e endereço completo ainda está indisponível nesta instalação.');
   }
-  async function load() {
+  async function load(discard = false) {
     try {
-      render(await personal<StoredProfile>('me/profile'));
+      const fresh = await personal<StoredProfile>('me/profile');
+      if (keep?.dirty && keep.stored && !discard) {
+        render(keep.stored);
+        restore(normal, keep.normal);
+        restore(sensitive, keep.sensitive);
+      } else {
+        if (keep) keep.dirty = false;
+        render(fresh);
+      }
       shown.current = true;
       setLoaded(true);
       setReload(false);
@@ -156,7 +172,12 @@ export function PersonalProfile() {
       if (!shown.current) setRetries(list => [...list, (list.at(-1) ?? -1) + 1]);
     }
   }
-  useLayoutEffect(() => { void load(); }, []);
+  useLayoutEffect(() => {
+    void load();
+    return () => {
+      if (keep?.dirty) Object.assign(keep, { stored: stored.current, normal: raw(normal), sensitive: raw(sensitive) });
+    };
+  }, []);
   async function submit() {
     const profile = stored.current!;
     const payload: Values = { revision: profile.revision, details: { ...readValues(normal, identityFields), ...readValues(normal, careerFields) } };
@@ -165,6 +186,7 @@ export function PersonalProfile() {
     setStatus('Salvando perfil…');
     try {
       render(await personal<StoredProfile>('me/profile', 'PUT', payload));
+      if (keep) keep.dirty = false;
       setReload(false);
       setStatus('Perfil salvo.');
     } catch (error) {
@@ -176,7 +198,7 @@ export function PersonalProfile() {
     <h3 className="praxis-subheading">Meu perfil</h3>
     <p className="control-hint">Os campos são opcionais e ficam na sua conta. Você pode reaproveitar os dados profissionais ao preparar uma candidatura.</p>
     <PhotoEditor />
-    <form className="praxis-form" hidden={!loaded} onSubmit={event => { event.preventDefault(); void submit(); }}>
+    <form className="praxis-form" hidden={!loaded} onInput={() => { if (keep) keep.dirty = true; }} onSubmit={event => { event.preventDefault(); void submit(); }}>
       <Group title="Identificação e contato" definitions={identityFields} controls={normal} disabled={busy} />
       <Group title="Histórico profissional" definitions={careerFields} controls={normal} disabled={busy} />
       <details>
@@ -187,7 +209,7 @@ export function PersonalProfile() {
       <div className="praxis-actions">
         <button type="submit" className="praxis-button praxis-button--primary" disabled={busy}>Salvar perfil</button>
         <button type="button" className="praxis-button" hidden={!reload} disabled={busy}
-          onClick={() => { if (confirm('Carregar a versão salva e descartar as alterações ainda não salvas?')) void load(); }}>Carregar perfil salvo</button>
+          onClick={() => { if (confirm('Carregar a versão salva e descartar as alterações ainda não salvas?')) void load(true); }}>Carregar perfil salvo</button>
       </div>
     </form>
     <p className="praxis-feedback" role="status">{status}</p>
