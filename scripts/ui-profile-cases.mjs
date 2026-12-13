@@ -234,6 +234,36 @@ export const cases = {
     assert.equal(saved.details.name,'Second edit');
     assert.equal(saved.private_details.street,'Rua Sintética 1');
     assert.equal(saved.revision,2);
+    // A read held past its panel's life must not mark a newer panel's edits as saved when it finally answers.
+    await tab(p,'resumo');
+    const late = held();
+    await p.route('**/me/profile', async r => { if (r.request().method() !== 'GET') return r.continue(); late.notify(); await late.gate; await r.continue(); }, {times:1});
+    await tab(p,'dados'); await late.started;
+    await tab(p,'resumo'); await open();
+    await fill(p,name,'Fourth edit');
+    late.release();
+    await p.waitForTimeout(300);
+    await tab(p,'resumo'); await open();
+    assert.equal(await p.getByLabel(name).inputValue(),'Fourth edit','retired read after newer edits');
+    // An older save answering while no profile panel is open keeps the newer snapshot.
+    const away = held();
+    await p.route('**/me/profile', async r => {
+      if (r.request().method() !== 'PUT') return r.continue();
+      const response = await r.fetch();
+      away.notify(); await away.gate; await r.fulfill({response});
+    }, {times:1});
+    await click(p,'Salvar perfil'); await away.started;
+    await tab(p,'resumo'); await open();
+    await fill(p,name,'Fifth edit');
+    await tab(p,'resumo');
+    away.release();
+    await p.waitForTimeout(300);
+    await open();
+    assert.equal(await p.getByLabel(name).inputValue(),'Fifth edit','older save answered while away');
+    assert.equal((await stored()).details.name,'Fourth edit');
+    await click(p,'Salvar perfil');
+    await wait(p,'Perfil salvo.');
+    assert.equal((await stored()).details.name,'Fifth edit');
     // A competing session still meets a conflict.
     const other = await browser.newPage();
     try {
