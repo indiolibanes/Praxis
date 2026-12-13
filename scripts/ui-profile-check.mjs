@@ -16,6 +16,8 @@ const { values } = parseArgs({ options: {
   verify: { type: 'boolean' },
   reference: { type: "boolean" },
   migrated: { type: 'boolean' },
+  // Routes that --migrated treats as React-owned; résumé joins accounts when its unit lands.
+  routes: { type: 'string', default: 'accounts,resume' },
   scenario: { type: 'string' },
 } });
 const scenarios = Object.entries(cases).filter(([name]) => !values.scenario || name === values.scenario);
@@ -69,8 +71,9 @@ async function record(origin, scenario, migrated) {
     const route = view.split('&')[0];
     if (['accounts','resume'].includes(route)) {
       const loaded = assets.slice(start);
-      assert.equal(loaded.filter(p => p === '/assets/praxis.js').length, migrated ? 0 : 1);
-      if (migrated && scenario !== cases.denial) assert.equal(loaded.filter(p => p === '/assets/' + route + '.js').length, 1);
+      const react = migrated && values.routes.split(',').includes(route);
+      assert.equal(loaded.filter(p => p === '/assets/praxis.js').length, react ? 0 : 1);
+      if (react && scenario !== cases.denial) assert.equal(loaded.filter(p => p === '/assets/' + route + '.js').length, 1);
     }
   };
   const capture = async (key, extra = null) => {
@@ -93,7 +96,7 @@ async function record(origin, scenario, migrated) {
     observations.push({ key, checkpoint, extra, dialogs: dialogs.splice(0), requests: requests.splice(0) });
   };
   try {
-    await scenario({ page, goto, capture, origin, browser, migrated, requests, dialogs, confirm: value => { accept = value; } });
+    await scenario({ page, goto, capture, origin, browser, migrated: migrated && values.routes.split(',').includes('resume'), routes: migrated ? values.routes.split(',') : [], requests, dialogs, confirm: value => { accept = value; } });
     assert.deepEqual(errors, []);
     const ids = new Map();
     return JSON.parse(JSON.stringify(observations).replace(/(?:exp|chips|edu|course)-[a-z0-9]{8}\b|acct_[a-z0-9_-]{10,}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}/gi, id => {
