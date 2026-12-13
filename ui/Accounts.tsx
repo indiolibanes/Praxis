@@ -45,7 +45,7 @@ function Row({ account, refresh, highlight }: { account: Account; refresh: () =>
   </li>;
 }
 
-type Props = { section: HTMLElement; fail: (reason: unknown) => void };
+type Props = { section: HTMLElement; writer?: boolean; fail: (reason: unknown) => void };
 function Invitations({ section, fail }: Pick<Props, 'section' | 'fail'>) {
   const email = useRef<HTMLInputElement>(null);
   const name = useRef<HTMLInputElement>(null);
@@ -89,17 +89,18 @@ function Invitations({ section, fail }: Pick<Props, 'section' | 'fail'>) {
 }
 
 // As in the legacy view, the account record decides who manages invitations; the session only gates the route.
-export function Accounts({ section, fail }: Props) {
+export function Accounts({ section, writer = false, fail }: Props) {
   const [me, setMe] = useState<Account>();
   useLayoutEffect(() => {
     document.title = 'Minha conta · Praxis';
     void personal<{account: Account}>('me').then(({ account }) => {
       if (!account?.email) throw new Error('Missing account');
       setMe(account);
-      if (account.role !== 'owner') settle(section);
+      if (!(writer && account.role === 'owner')) settle(section);
     }).catch(fail);
-  }, [section, fail]);
-  const manage = me?.role === 'owner';
+  }, [section, writer, fail]);
+  // The stored account decides who manages invitations; a session role without self-service writes never does.
+  const manage = writer && me?.role === 'owner';
   return <>
     <h2 className="praxis-heading">Minha conta</h2>
     {me && <>
@@ -109,7 +110,7 @@ export function Accounts({ section, fail }: Props) {
         <p className="control-hint">O Cloudflare Access pode usar um código por e-mail. Se você usa um provedor com senha, altere-a no próprio provedor.</p>
         {manage && <a className="praxis-back" href="#praxis-invitations">Gerenciar convites</a>}
       </section>
-      <PersonalProfile />
+      {writer && <PersonalProfile />}
       {manage ? <Invitations section={section} fail={fail} /> :
         <p>Candidaturas, respostas, oportunidades e pacotes do “Abrir com o Gemini” são só seus. A pessoa responsável pela instalação gerencia os convites, mas não vê o seu conteúdo pela interface.</p>}
     </>}

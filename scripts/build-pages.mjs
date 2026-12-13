@@ -31,13 +31,14 @@ const routeEntries = new Map([
   ['./Opportunities', './opportunities.js'],
   ['./Handoff', './handoff.js'],
   ['./Accounts', './accounts.js'],
+  ['./Resume', './resume.js'],
 ]);
 const fixedReactImports = {
   name: 'fixed-react-imports',
   setup(build) {
     build.onResolve({ filter: /^(react|react\/jsx-runtime|react-dom\/client)$/ }, () =>
       ({ path: './standalone-runtime.js', external: true }));
-    build.onResolve({ filter: /^\.\/(ApplicationRoutes|Opportunities|Handoff|Accounts)$/ }, ({ kind, path }) =>
+    build.onResolve({ filter: /^\.\/(ApplicationRoutes|Opportunities|Handoff|Accounts|Resume)$/ }, ({ kind, path }) =>
       kind === 'dynamic-import' ? { path: routeEntries.get(path), external: true } : null);
   },
 };
@@ -91,6 +92,7 @@ await Promise.all([
       opportunities: resolve(root, 'ui/Opportunities.tsx'),
       handoff: resolve(root, 'ui/Handoff.tsx'),
       accounts: resolve(root, 'ui/Accounts.tsx'),
+      resume: resolve(root, 'ui/Resume.tsx'),
     },
     plugins: [fixedReactImports],
   }),
