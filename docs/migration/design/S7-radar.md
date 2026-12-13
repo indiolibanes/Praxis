@@ -145,3 +145,7 @@ The following verbatim source literals are the copy inventory, including fragmen
 - `Energia solar`
 - `Automação industrial`
 - `Montagem de painéis`
+
+## R02 — mutually exclusive file writes (owner approved)
+
+During PUT resume or DELETE resume disable the file input and both write controls. After PUT resolves the extractor still owns the picker and upload button, but removal becomes available immediately. During a simultaneous extraction and deletion, finishing either operation does not release controls still owned by the other. A failed write leaves the previous file and permits a new explicit attempt. No additional API calls, changed headers, storage policy or lock across documents. Search submission is independent.

@@ -1742,6 +1742,102 @@
       ]
     ]
   },
+  "pending-put": {
+    "states": [
+      "66d802477f2c1ce3a6cbeea7504addb1a0a55e972f415bf4467cf7dfcf332e9c",
+      "e43309d2db4c3c045b0391f66c8ebcde2d0e904989c2fc7ad95e113b04998427"
+    ],
+    "trace": [
+      [
+        "GET",
+        "/api/praxis/v1/session",
+        "application/json",
+        "",
+        "",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      [
+        "GET",
+        "/api/praxis-radar/v1/profile",
+        "application/json",
+        "",
+        "",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      [
+        "PUT",
+        "/api/praxis-radar/v1/resume",
+        "application/json",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "prior.docx",
+        "c9f32e018d6f59031f66e3e9c25bd5ff0e64d0a92ba3b44dbf0cfc63393f0280"
+      ],
+      [
+        "PUT",
+        "/api/praxis-radar/v1/resume",
+        "application/json",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "next.docx",
+        "104ff629a37c8496ebae8ccc2a0dc88db85fef49efc3bdbfd045284d741abcd9"
+      ],
+      [
+        "PUT",
+        "/api/praxis-radar/v1/resume",
+        "application/json",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "next.docx",
+        "104ff629a37c8496ebae8ccc2a0dc88db85fef49efc3bdbfd045284d741abcd9"
+      ]
+    ]
+  },
+  "pending-delete": {
+    "states": [
+      "66d802477f2c1ce3a6cbeea7504addb1a0a55e972f415bf4467cf7dfcf332e9c",
+      "bc55e9b984092ea359516b1a07c0c0c2d8c55ea183c8484c566ac17f3b46c736"
+    ],
+    "trace": [
+      [
+        "GET",
+        "/api/praxis/v1/session",
+        "application/json",
+        "",
+        "",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      [
+        "GET",
+        "/api/praxis-radar/v1/profile",
+        "application/json",
+        "",
+        "",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      [
+        "PUT",
+        "/api/praxis-radar/v1/resume",
+        "application/json",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "prior.docx",
+        "c9f32e018d6f59031f66e3e9c25bd5ff0e64d0a92ba3b44dbf0cfc63393f0280"
+      ],
+      [
+        "DELETE",
+        "/api/praxis-radar/v1/resume",
+        "application/json",
+        "",
+        "",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      [
+        "DELETE",
+        "/api/praxis-radar/v1/resume",
+        "application/json",
+        "",
+        "",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ]
+    ]
+  },
   "retired": {
     "states": [],
     "trace": [

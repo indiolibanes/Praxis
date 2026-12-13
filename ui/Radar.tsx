@@ -119,9 +119,12 @@ function ResumeFile({ initial, skills, report }: {
 }) {
   const picker = useRef<HTMLInputElement>(null);
   const [stored, setStored] = useState(initial);
-  const [uploading, setUploading] = useState(false);
+  const [phase, setPhase] = useState<'idle' | 'uploading' | 'extracting'>('idle');
   const [removing, setRemoving] = useState(false);
 
+  // A local extraction can overlap deletion, but two writes must never overlap.
+  const writing = removing || phase === 'uploading';
+  const uploadDisabled = writing || phase === 'extracting';
   const generation = useRef(0);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [used, setUsed] = useState(false);
@@ -153,11 +156,12 @@ function ResumeFile({ initial, skills, report }: {
     const extension = /\.(pdf|docx)$/i.exec(file.name)?.[1]?.toLowerCase();
     if (!extension) return report('Selecione um arquivo PDF ou DOCX.');
     const type = extension === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-    setUploading(true);
+    setPhase('uploading');
     try {
       const { resume } = await requestPraxis(api + 'resume', {
         method: 'PUT', body: file, headers: { 'Content-Type': type, 'X-Praxis-Filename': encodeURIComponent(file.name) },
       });
+      setPhase('extracting');
       const current = ++generation.current;
       setSuggestions([]);
       setUsed(false);
@@ -175,22 +179,22 @@ function ResumeFile({ initial, skills, report }: {
         // The file is already stored. Manual entry remains available.
       }
     } catch (error) { report(explain(error)); }
-    finally { setUploading(false); }
+    finally { setPhase('idle'); }
   }
 
   return <section>
     <h3>Currículo</h3>
-    <label className="radar-input">PDF ou DOCX, até 5 MB<input type="file" accept=".pdf,.docx" ref={picker} disabled={uploading} /></label>
+    <label className="radar-input">PDF ou DOCX, até 5 MB<input type="file" accept=".pdf,.docx" ref={picker} disabled={uploadDisabled} /></label>
     <div>
       {stored && <>
         <a href={api + 'resume'} rel="noreferrer">{'Baixar ' + stored.name}</a>{' '}
-        <button type="button" className="praxis-button" disabled={removing} onClick={remove}>Remover currículo</button>
+        <button type="button" className="praxis-button" disabled={writing} onClick={remove}>Remover currículo</button>
       </>}
       {suggestions.length > 0 && <p>{'Encontramos no currículo: ' + suggestions.join(', ') + '. '}
         <button className="praxis-button" type="button" onClick={apply} disabled={used}>Usar sugestões</button>
       </p>}
     </div>
-    <button type="button" className="praxis-button" disabled={uploading} onClick={upload}>Salvar currículo</button>
+    <button type="button" className="praxis-button" disabled={uploadDisabled} onClick={upload}>Salvar currículo</button>
   </section>;
 }
 

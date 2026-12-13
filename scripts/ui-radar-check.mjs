@@ -241,6 +241,60 @@ scenarios.set('remove', async ({ page, load, upload, stored, button, status, cap
   await capture();
 });
 
+// Hold the actual response after the handler commits. A second file write
+// must be impossible until the first result is visible (owner decision R02).
+for (const method of ['PUT', 'DELETE']) {
+  scenarios.set('pending-' + method.toLowerCase(), async ctx => {
+    const { page, load, field, upload, ready, button, stored, trace, capture, migrated } = ctx;
+    await load();
+    const prior = word('NR-10');
+    const next = word('SEP');
+    await upload('prior.docx', prior);
+    await field.setInputFiles({ name: 'next.docx', mimeType: 'application/octet-stream', buffer: next });
+    const save = button('Salvar currículo');
+    const remove = button('Remover currículo');
+    const replacing = method === 'PUT';
+    for (const fail of [true, false]) {
+      const started = Promise.withResolvers();
+      const release = Promise.withResolvers();
+      const count = trace.length;
+      await page.route('**/v1/resume', async route => {
+        const response = fail ? undefined : await route.fetch();
+        started.resolve(response?.status());
+        await release.promise;
+        if (fail) await route.fulfill({ status: 503, json: { error: 'service_unavailable' } });
+        else await route.fulfill({ response });
+      }, { times: 1 });
+      const done = page.waitForResponse(r => r.url().endsWith('/v1/resume') && r.request().method() === method);
+      try {
+        await (replacing ? save : remove).click();
+        const code = await Promise.race([started.promise, done.then(() => assert.fail('Unexpected early response'))]);
+        assert.equal(code, fail ? undefined : 200);
+        assert.equal(await save.isDisabled(), replacing || migrated, 'upload during ' + method);
+        assert.equal(await remove.isDisabled(), !replacing || migrated, 'remove during ' + method);
+        assert.equal(await field.isDisabled(), replacing || migrated, 'picker during ' + method);
+        if (migrated) {
+          await (replacing ? remove : save).evaluate(node => node.click());
+          assert.ok(await button('Salvar busca e alertas').isEnabled());
+        }
+        assert.equal(await stored(), fail ? digest(prior) : replacing ? digest(next) : null);
+        assert.equal(trace.length, count + 1);
+      } finally {
+        release.resolve();
+        await done;
+      }
+      if (fail) await page.getByText('O serviço está temporariamente indisponível.').waitFor();
+      else await page.getByText(replacing ? 'Baixar next.docx' : 'Currículo removido.').waitFor();
+      await ready();
+      assert.ok(await save.isEnabled());
+      if (fail || replacing) assert.ok(await remove.isEnabled());
+      assert.equal(trace.length, count + 1);
+      assert.equal(await stored(), fail ? digest(prior) : replacing ? digest(next) : null);
+      await capture();
+    }
+  });
+}
+
 scenarios.set('retired', async ({ page, load, field, button, stored, ready, migrated, trace }) => {
   await load();
   const hold = Promise.withResolvers();
