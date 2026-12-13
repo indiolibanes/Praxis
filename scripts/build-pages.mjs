@@ -37,13 +37,14 @@ const routeEntries = new Map([
   ['./Handoff', './handoff.js'],
   ['./Accounts', './accounts.js'],
   ['./Resume', './resume.js'],
+  ['./Radar', './personal-radar.js'],
 ]);
 const fixedReactImports = {
   name: 'fixed-react-imports',
   setup(build) {
     build.onResolve({ filter: /^(react|react\/jsx-runtime|react-dom\/client)$/ }, () =>
       ({ path: './standalone-runtime.js', external: true }));
-    build.onResolve({ filter: /^\.\/(ApplicationRoutes|Opportunities|Handoff|Accounts|Resume)$/ }, ({ kind, path }) =>
+    build.onResolve({ filter: /^\.\/(ApplicationRoutes|Opportunities|Handoff|Accounts|Resume|Radar)$/ }, ({ kind, path }) =>
       kind === 'dynamic-import' ? { path: routeEntries.get(path), external: true } : null);
   },
 };
@@ -98,6 +99,7 @@ await Promise.all([
       handoff: resolve(root, 'ui/Handoff.tsx'),
       accounts: resolve(root, 'ui/Accounts.tsx'),
       resume: resolve(root, 'ui/Resume.tsx'),
+      'personal-radar': resolve(root, 'ui/Radar.tsx'),
     },
     plugins: [fixedReactImports],
   }),
