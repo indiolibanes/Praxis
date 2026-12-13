@@ -10,7 +10,8 @@ import {
 } from '../shared/praxis-resume-assist.mjs';
 import { settle } from '../web/share/src/scripts/praxis-motion.js';
 import { message, personal } from './personal-api';
-import { PersonalProfile, type ProfileKeep } from './Profile';
+import { PersonalProfile, profileKeep, type ProfileKeep } from './Profile';
+import { resumeRead, resumeSaved } from './personal-replies';
 
 interface Experience { id: string; title: string; organization: string; location: string; work_mode: string | null; kind: string;
   start: string | null; end: string | null; current: boolean; description: string; skills: string[] }
@@ -672,7 +673,7 @@ function Editor({ start }: { start: Loaded }) {
         if (leaving === 'dados' && key !== 'dados') void refreshProfile();
       },
       current: () => current.current,
-      profile: { dirty: false },
+      profile: profileKeep(),
     };
   }
   const { draft } = ctx.current;
@@ -719,8 +720,11 @@ function Editor({ start }: { start: Loaded }) {
     setSaving(true);
     setStatus('Salvando…');
     try {
-      const saved = await personal<Saved>('me/resume', 'PUT', { revision: revision.current, resume: payload }, true);
-      if (!Number.isSafeInteger(saved.revision) || !saved.resume || typeof saved.resume !== 'object') throw { code: 'operation_failed' };
+      const base = revision.current;
+      const saved = await personal<Saved>('me/resume', 'PUT', { revision: base, resume: payload }, true);
+      // Only the next revision with the canonical form of exactly this payload confirms the save. Anything else keeps
+      // the edits, the revision, the dirty guard and the retry; nothing is sent again without a click.
+      if (!resumeSaved(saved, base, payload as unknown as Record<string, unknown>)) throw { code: 'operation_failed' };
       revision.current = saved.revision;
       if (generation.current === snapshot) {
         Object.assign(draft, clone(saved.resume));
@@ -817,7 +821,7 @@ export function Resume({ section, writer }: Props) {
           personal<{ details?: Details }>('me/profile').then(profile => { details = profile.details ?? {}; }).catch(() => {}),
           personal<{ photo?: string | null }>('me/photo').then(photo => { hasPhoto = Boolean(photo.photo); }).catch(() => {}),
         ]);
-        if (!Number.isSafeInteger(loaded.revision) || !loaded.resume || typeof loaded.resume !== 'object') throw { code: 'operation_failed' };
+        if (!resumeRead(loaded)) throw { code: 'operation_failed' };
       } catch (error) {
         setState({ error: message(error, failures, 'Não foi possível carregar o currículo. Recarregue a página para tentar de novo.') });
         settle(section);

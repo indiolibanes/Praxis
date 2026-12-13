@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { message, personal } from './personal-api';
 import { encodePhoto } from './photo';
+import { photoRead, photoSaved, profileRead, profileSaved } from './personal-replies';
 
 type Definition = [name: string, label: string, type: string, max?: number, autocomplete?: string];
 const identityFields: Definition[] = [
@@ -73,19 +74,22 @@ function readValues(controls: Controls, order: Definition[]) {
 
 function PhotoEditor() {
   const picker = useRef<HTMLInputElement>(null);
+  const live = useRef(true);
   const [photo, setPhoto] = useState<string | null>();
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [chosen, setChosen] = useState(false);
   const [status, setStatus] = useState('');
   useLayoutEffect(() => {
-    let live = true;
-    void personal<{ photo?: string | null }>('me/photo').then(data => {
-      if (!live) return;
+    live.current = true;
+    void personal<unknown>('me/photo').then(data => {
+      if (!live.current) return;
+      // A malformed answer is a failed read: the picker stays closed.
+      if (!photoRead(data)) throw new Error('Invalid photo');
       setPhoto(data.photo);
       setReady(true);
-    }).catch(() => { if (live) setStatus('Não foi possível consultar a foto. Recarregue a página para tentar novamente.'); });
-    return () => { live = false; };
+    }).catch(() => { if (live.current) setStatus('Não foi possível consultar a foto. Recarregue a página para tentar novamente.'); });
+    return () => { live.current = false; };
   }, []);
   async function update(file: File | null) {
     setBusy(true);
@@ -93,17 +97,22 @@ function PhotoEditor() {
     try {
       let value: string | null = null;
       if (file) {
-        try { value = await encodePhoto(file); } catch { setStatus('Escolha uma foto JPEG, PNG ou WebP válida de até 8 MB.'); return; }
+        try { value = await encodePhoto(file); } catch { if (live.current) setStatus('Escolha uma foto JPEG, PNG ou WebP válida de até 8 MB.'); return; }
       }
-      const saved = (await personal<{ photo?: string | null }>('me/photo', 'PUT', { photo: value })).photo;
-      setPhoto(saved);
+      const reply = await personal<unknown>('me/photo', 'PUT', { photo: value });
+      // Only the server's echo of the photo just sent, or null after a removal, confirms the write.
+      if (!photoSaved(reply, value)) throw new Error('Unconfirmed photo');
+      if (!live.current) return;
+      setPhoto(value);
       picker.current!.value = '';
-      setStatus(saved ? 'Foto salva.' : 'Foto removida.');
+      setStatus(value ? 'Foto salva.' : 'Foto removida.');
     } catch {
-      setStatus('Não foi possível alterar a foto. Tente novamente.');
+      if (live.current) setStatus('Não foi possível alterar a foto. Tente novamente.');
     } finally {
-      setBusy(false);
-      setChosen(Boolean(picker.current?.files?.length));
+      if (live.current) {
+        setBusy(false);
+        setChosen(Boolean(picker.current?.files?.length));
+      }
     }
   }
   return <div className="praxis-profile-photo">
@@ -121,20 +130,36 @@ function PhotoEditor() {
   </div>;
 }
 
-/** Unsaved profile edits kept by the résumé while its dados panel is closed (stage 6 no-loss criterion). */
-export interface ProfileKeep { dirty: boolean; stored?: StoredProfile; normal?: Record<string, string>; sensitive?: Record<string, string> }
+/**
+ * Profile state that outlives one rendering of the editor. The résumé rebuilds the editor on each visit to dados, so
+ * the unsaved values, the stored record they are based on and the edit generations live here. `generation` counts
+ * edits; `saved` is the generation the stored record matches. Edits are unsaved while the two differ.
+ */
+export interface ProfileKeep {
+  generation: number;
+  saved: number;
+  stored?: StoredProfile;
+  normal?: Record<string, string>;
+  sensitive?: Record<string, string>;
+}
+export const profileKeep = (): ProfileKeep => ({ generation: 0, saved: 0 });
+const unsaved = (keep: ProfileKeep) => keep.generation !== keep.saved;
 const raw = (controls: Controls) => Object.fromEntries([...controls].map(([name, input]) => [name, input.value]));
 const restore = (controls: Controls, values: Record<string, string> = {}) => {
   for (const [name, input] of controls) if (Object.hasOwn(values, name)) input.value = values[name]!;
 };
 
-// The profile keeps its own revision. Inside the résumé it is rebuilt on each visit to dados, as in legacy, but
-// the reads that legacy repeats never replace edits that were not saved: they come back with their old revision,
-// so saving them still meets a conflict instead of overwriting a newer stored profile.
-export function PersonalProfile({ keep }: { keep?: ProfileKeep }) {
+// Each rendering owns the snapshot only once it has shown values. A rendering that retires before its read answers
+// never writes the snapshot, and its late read is ignored. A save that answers after newer edits advances the stored
+// revision to the one it produced (its own write, so nothing external is skipped) and leaves the newer edits unsaved;
+// a competing session still meets the server's revision check.
+export function PersonalProfile({ keep: shared }: { keep?: ProfileKeep }) {
+  const own = useRef<ProfileKeep>(null);
+  const keep = shared ?? (own.current ??= profileKeep());
   const normal = useRef<Controls>(new Map()).current;
   const sensitive = useRef<Controls>(new Map()).current;
-  const stored = useRef<StoredProfile>(undefined);
+  const live = useRef(true);
+  const owned = useRef(false);
   const shown = useRef(false);
   const [loaded, setLoaded] = useState(false);
   const [available, setAvailable] = useState(false);
@@ -144,7 +169,6 @@ export function PersonalProfile({ keep }: { keep?: ProfileKeep }) {
   const [retries, setRetries] = useState<number[]>([]);
   const [hint, setHint] = useState('');
   function render(profile: StoredProfile) {
-    stored.current = profile;
     applyValues(normal, profile.details);
     applyValues(sensitive, profile.private_details ?? {});
     setAvailable(Boolean(profile.private_available));
@@ -154,51 +178,68 @@ export function PersonalProfile({ keep }: { keep?: ProfileKeep }) {
   }
   async function load(discard = false) {
     try {
-      const fresh = await personal<StoredProfile>('me/profile');
-      if (keep?.dirty && keep.stored && !discard) {
+      const fresh = await personal<unknown>('me/profile');
+      if (!live.current) return;
+      if (!profileRead(fresh)) throw new Error('Invalid profile');
+      if (!discard && unsaved(keep) && keep.stored && keep.normal) {
         render(keep.stored);
         restore(normal, keep.normal);
         restore(sensitive, keep.sensitive);
       } else {
-        if (keep) keep.dirty = false;
-        render(fresh);
+        Object.assign(keep, { stored: fresh, saved: keep.generation, normal: undefined, sensitive: undefined });
+        render(fresh as StoredProfile);
       }
+      owned.current = true;
       shown.current = true;
       setLoaded(true);
       setReload(false);
       setStatus('');
     } catch {
+      if (!live.current) return;
       setStatus('Não foi possível carregar os dados do seu perfil.');
       if (!shown.current) setRetries(list => [...list, (list.at(-1) ?? -1) + 1]);
     }
   }
   useLayoutEffect(() => {
+    live.current = true;
     void load();
     return () => {
-      if (keep?.dirty) Object.assign(keep, { stored: stored.current, normal: raw(normal), sensitive: raw(sensitive) });
+      live.current = false;
+      if (!owned.current) return;
+      if (unsaved(keep)) Object.assign(keep, { normal: raw(normal), sensitive: raw(sensitive) });
+      else Object.assign(keep, { normal: undefined, sensitive: undefined });
     };
   }, []);
   async function submit() {
-    const profile = stored.current!;
-    const payload: Values = { revision: profile.revision, details: { ...readValues(normal, identityFields), ...readValues(normal, careerFields) } };
-    if (profile.private_available) payload.private_details = readValues(sensitive, privateFields);
+    const base = keep.stored!;
+    const generation = keep.generation;
+    const payload: { revision: number; details: Values; private_details?: Values } =
+      { revision: base.revision, details: { ...readValues(normal, identityFields), ...readValues(normal, careerFields) } };
+    if (base.private_available) payload.private_details = readValues(sensitive, privateFields);
     setBusy(true);
     setStatus('Salvando perfil…');
     try {
-      render(await personal<StoredProfile>('me/profile', 'PUT', payload));
-      if (keep) keep.dirty = false;
-      setReload(false);
-      setStatus('Perfil salvo.');
+      const reply = await personal<unknown>('me/profile', 'PUT', payload);
+      // An incomplete or foreign reply is a failure: inputs, revision and unsaved state stay as they were.
+      if (!profileSaved(reply, payload)) throw { code: 'operation_failed' };
+      const saved = reply as StoredProfile;
+      if (keep.stored?.revision === base.revision) keep.stored = saved;
+      if (keep.generation === generation) {
+        Object.assign(keep, { saved: generation, normal: undefined, sensitive: undefined });
+        if (live.current) render(saved);
+      }
+      if (live.current) { setReload(false); setStatus('Perfil salvo.'); }
     } catch (error) {
+      if (!live.current) return;
       setStatus(message(error, saveErrors, 'Não foi possível salvar seu perfil. Tente novamente.'));
       setReload((error as { code?: string } | null)?.code === 'profile_conflict');
-    } finally { setBusy(false); }
+    } finally { if (live.current) setBusy(false); }
   }
   return <section className="praxis-profile">
     <h3 className="praxis-subheading">Meu perfil</h3>
     <p className="control-hint">Os campos são opcionais e ficam na sua conta. Você pode reaproveitar os dados profissionais ao preparar uma candidatura.</p>
     <PhotoEditor />
-    <form className="praxis-form" hidden={!loaded} onInput={() => { if (keep) keep.dirty = true; }} onSubmit={event => { event.preventDefault(); void submit(); }}>
+    <form className="praxis-form" hidden={!loaded} onInput={() => { keep.generation++; }} onSubmit={event => { event.preventDefault(); void submit(); }}>
       <Group title="Identificação e contato" definitions={identityFields} controls={normal} disabled={busy} />
       <Group title="Histórico profissional" definitions={careerFields} controls={normal} disabled={busy} />
       <details>
