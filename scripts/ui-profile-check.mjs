@@ -27,8 +27,8 @@ const clock = '2026-06-15T15:00:00Z';
 const output = resolve(values.output);
 await mkdir(output, { recursive: true });
 
-async function withPreview(checkout, run, member) {
-  const child = spawn(process.execPath, ['scripts/ui-preview.mjs', '--exit-with-parent', ...(member ? ["--member"] : [])], {
+async function withPreview(checkout, run, flags = []) {
+  const child = spawn(process.execPath, ['scripts/ui-preview.mjs', '--exit-with-parent', ...flags], {
     cwd: resolve(checkout), env: { ...process.env, PRAXIS_PREVIEW_NOW: clock }, stdio: ['pipe', 'pipe', 'inherit'],
   });
   const lines = createInterface({ input: child.stdout });
@@ -76,9 +76,11 @@ async function record(origin, scenario, migrated) {
       if (react && scenario !== cases.denial) assert.equal(loaded.filter(p => p === '/assets/' + route + '.js').length, 1);
     }
   };
-  const capture = async (key, extra = null) => {
+  // dom = false records only the measured `extra` and the requests, for checks whose markup differs by design.
+  const capture = async (key, extra = null, dom = true) => {
     await page.waitForLoadState('networkidle');
     await sleep(page);
+    if (!dom) { observations.push({ key, checkpoint: null, extra, dialogs: dialogs.splice(0), requests: requests.splice(0) }); return; }
     const checkpoint = await page.evaluate(() => {
       const root = document.querySelector('[data-praxis-results]');
       function tree(node) {
@@ -114,8 +116,8 @@ async function collect(checkout, label, migrated) {
       const observations = await record(origin, scenario, migrated);
       await writeFile(resolve(output, label + '-' + name + '.json'), JSON.stringify(observations, null, 2));
       summary[name] = observations.map(({key, checkpoint, extra, dialogs, requests}) =>
-        ({ key, text: digest(checkpoint.text), dom: digest(JSON.stringify(checkpoint)), extra, dialogs, requests }));
-    }, name === 'member');
+        ({ key, text: checkpoint ? digest(checkpoint.text) : null, dom: checkpoint ? digest(JSON.stringify(checkpoint)) : null, extra, dialogs, requests }));
+    }, { member: ['--member'], noloss: ['--private-profile'] }[name] ?? []);
   }
   return summary;
 }

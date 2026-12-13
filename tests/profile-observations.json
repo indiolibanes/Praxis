@@ -410,6 +410,81 @@
       ]
     }
   ],
+  "noloss": [],
+  "replies": [],
+  "weights": [
+    {
+      "key": "sizing-1200",
+      "text": null,
+      "dom": null,
+      "extra": [
+        [
+          "7",
+          199.67
+        ],
+        [
+          "2",
+          57.05
+        ],
+        [
+          "2",
+          57.05
+        ],
+        [
+          "2",
+          57.05
+        ]
+      ],
+      "dialogs": [],
+      "requests": [
+        [
+          "GET",
+          "/api/praxis/v1/session",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/resume",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/profile",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/photo",
+          null
+        ]
+      ]
+    },
+    {
+      "key": "sizing-390",
+      "text": null,
+      "dom": null,
+      "extra": [
+        [
+          "7",
+          168.44
+        ],
+        [
+          "2",
+          48.13
+        ],
+        [
+          "2",
+          48.13
+        ],
+        [
+          "2",
+          48.13
+        ]
+      ],
+      "dialogs": [],
+      "requests": []
+    }
+  ],
   "sections": [
     {
       "key": "dados",
