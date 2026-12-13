@@ -70,7 +70,10 @@ const Navigation = memo(function Navigation() {
 const params = new URLSearchParams(location.search);
 const view = params.get('view') || 'overview';
 const selected = params.get('app');
-const migrated = location.pathname === '/' && ['overview', 'history', 'knowledge', 'documents', 'integrations', 'applications', 'opportunities', 'handoff'].includes(view);
+// Self-service writes follow the role, not the global readOnly flag: an owner or member edits their own profile,
+// photo and résumé; a reader or an unknown role gets no write control (owner decision, stage 6).
+const writer = (session: { roles: { praxis?: string } }) => session.roles.praxis === 'owner' || session.roles.praxis === 'member';
+const migrated = location.pathname === '/' && ['overview', 'history', 'knowledge', 'documents', 'integrations', 'applications', 'opportunities', 'handoff', 'accounts', 'resume'].includes(view);
 
 interface Session {
   roles: { praxis?: string };
@@ -87,6 +90,8 @@ function Shell({ host }: { host: HTMLElement }) {
     applicationRoutes: typeof import('./ApplicationRoutes') | undefined;
     opportunities: typeof import('./Opportunities') | undefined;
     handoff: typeof import('./Handoff') | undefined;
+    accounts: typeof import('./Accounts') | undefined;
+    resume: typeof import('./Resume') | undefined;
     detail: unknown;
   }>();
   const [writable, setWritable] = useState(false);
@@ -115,10 +120,12 @@ function Shell({ host }: { host: HTMLElement }) {
     const routeModule = isApplications ? import('./ApplicationRoutes') : Promise.resolve(undefined);
     const opportunitiesModule = view === 'opportunities' ? import('./Opportunities') : Promise.resolve(undefined);
     const handoffModule = view === 'handoff' ? import('./Handoff') : Promise.resolve(undefined);
-    Promise.all([sessionRequest, data, detailRequest, routeModule, opportunitiesModule, handoffModule]).then(
-      ([session, items, detail, applicationRoutes, opportunities, handoff]) => {
+    const accountsModule = view === 'accounts' ? import('./Accounts') : Promise.resolve(undefined);
+    const resumeModule = view === 'resume' ? import('./Resume') : Promise.resolve(undefined);
+    Promise.all([sessionRequest, data, detailRequest, routeModule, opportunitiesModule, handoffModule, accountsModule, resumeModule]).then(
+      ([session, items, detail, applicationRoutes, opportunities, handoff, accounts, resume]) => {
       if (!session.roles.praxis) throw { code: 'collection_denied' };
-      setPage({ session, items, section, applicationRoutes, opportunities, handoff, detail });
+      setPage({ session, items, section, applicationRoutes, opportunities, handoff, accounts, resume, detail });
     }).catch(fail);
   }, [host, fail]);
 
@@ -134,7 +141,8 @@ function Shell({ host }: { host: HTMLElement }) {
         </div>
         {line(6)}
       </div>
-      {line(6)}<a className="praxis-account-pill" href="/?view=accounts" data-praxis-account="" hidden={!email} title={email || undefined}>
+      {line(6)}<a className="praxis-account-pill" href="/?view=accounts" data-praxis-account="" hidden={!email} title={email || undefined}
+        aria-current={email && view === 'accounts' ? 'page' : undefined}>
         {line(8)}<span className="praxis-account-pill__initial" data-praxis-account-initial="" aria-hidden="true">{email?.slice(0, 1).toUpperCase()}</span>
         {line(8)}<span data-praxis-account-label="">{email ? 'Minha conta' : 'Conta'}</span>
         {line(6)}
@@ -153,6 +161,8 @@ function Shell({ host }: { host: HTMLElement }) {
           {page.opportunities && <page.opportunities.Opportunities selected={params.get('opportunity')}
             history={params.get('history') === '1'} section={page.section} fail={fail} onWritable={setWritable} />}
           {page.handoff && <page.handoff.Handoff section={page.section} />}
+          {page.accounts && <page.accounts.Accounts section={page.section} writer={writer(page.session)} fail={fail} />}
+          {page.resume && <page.resume.Resume section={page.section} writer={writer(page.session)} fail={fail} />}
           {view === 'overview' && <Overview items={page.items} section={page.section} />}
           {view === 'history' && <History section={page.section} fail={fail} />}
           {view === 'integrations' && <Integrations section={page.section} owner={page.session.roles.praxis === 'owner'} fail={fail} />}

@@ -1,4 +1,4 @@
-// Standalone test process. Run after npm run build, optionally with --member.
+// Standalone test process. Run after npm run build, optionally with --member and --private-profile.
 // --exit-with-parent ends this process when its parent closes our stdin, so a killed runner leaves nothing behind.
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
@@ -97,6 +97,8 @@ const env = {
   PRAXIS_ENABLED: 'true', PRAXIS_DB: db, PRAXIS_PERSONAL_RADAR: 'true', PRAXIS_RADAR_RESUMES: resumeBucket(),
   PRAXIS_APPLICATIONS_OWNER_WRITE: 'true', PRAXIS_OPPORTUNITIES_OWNER_WRITE: 'true',
   PRAXIS_WATCHDOG_ENABLED: 'true', PRAXIS_WEBMAIL_ENABLED: 'true',
+  // --private-profile binds a random, synthetic key so the encrypted CPF and address fields are available.
+  ...(process.argv.includes('--private-profile') && { PRAXIS_PROFILE_PRIVATE_KEY: randomBytes(32).toString('hex') }),
   PRAXIS_WEBMAIL_KEY: randomBytes(32).toString('hex'), PRAXIS_MAIL_GATEWAY_TOKEN: randomBytes(32).toString('hex'),
   PRAXIS_MAIL_GATEWAY_URL: 'https://mail.example.test/v1/mail',
 };

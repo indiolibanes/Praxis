@@ -45,6 +45,7 @@ jobs:
           PRAXIS_TEST_CHROMIUM="$(command -v google-chrome)" node scripts/ui-equivalence.mjs dist/equivalence --verify
           PRAXIS_TEST_CHROMIUM="$(command -v google-chrome)" node scripts/ui-applications-check.mjs --verify --migrated
           PRAXIS_TEST_CHROMIUM="$(command -v google-chrome)" node scripts/ui-opportunities-check.mjs --verify --migrated
+          PRAXIS_TEST_CHROMIUM="$(command -v google-chrome)" node scripts/ui-profile-check.mjs --verify --migrated --routes accounts,resume
       - uses: actions/upload-artifact@v4
         if: always()
         with:
