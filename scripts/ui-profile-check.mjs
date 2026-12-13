@@ -117,7 +117,7 @@ async function collect(checkout, label, migrated) {
       await writeFile(resolve(output, label + '-' + name + '.json'), JSON.stringify(observations, null, 2));
       summary[name] = observations.map(({key, checkpoint, extra, dialogs, requests}) =>
         ({ key, text: checkpoint ? digest(checkpoint.text) : null, dom: checkpoint ? digest(JSON.stringify(checkpoint)) : null, extra, dialogs, requests }));
-    }, { member: ['--member'], noloss: ['--private-profile'], reload: ['--private-profile'], privateread: ['--private-profile'] }[name] ?? []);
+    }, { member: ['--member'], noloss: ['--private-profile'], reload: ['--private-profile'], privateread: ['--private-profile'], privatedados: ['--private-profile'] }[name] ?? []);
   }
   return summary;
 }

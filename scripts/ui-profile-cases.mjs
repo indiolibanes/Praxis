@@ -41,6 +41,60 @@ const conflict = async ({page:p, browser, origin, goto, capture, confirm}, profi
   } finally { await other.close(); }
 };
 
+// Independent review of bd8ec9d (R03-B), run once per view in its own preview to stay under the request limit.
+async function privateRead({page:p, goto, origin, routes, requests}, view) {
+  if (!routes.includes('accounts')) return;
+
+    const street = 'Rua e número';
+    const read = async () => (await (await p.request.get(origin + '/api/praxis/v1/me/profile')).json());
+    const puts = () => requests.filter(([method, url]) => method === 'PUT' && url.endsWith('/me/profile')).length;
+    const open = async () => {
+      await p.locator('.praxis-profile form:not([hidden])').waitFor();
+      if (!await p.locator('.praxis-profile details').evaluate(node => node.open)) await p.locator('.praxis-profile summary').click();
+    };
+    await goto(view);
+    await open();
+    await fill(p,street,'Synthetic street');
+    await click(p,'Salvar perfil');
+    await wait(p,'Perfil salvo.');
+    assert.equal((await read()).private_details.street, 'Synthetic street');
+    const faults = {
+      missing: data => { delete data.private_details; }, nullish: data => { data.private_details = null; },
+      text: data => { data.private_details = 'x'; }, array: data => { data.private_details = []; },
+      nested: data => { data.private_details = { street: 42 }; }, unknown: data => { data.private_details = { ...data.private_details, other: 'x' }; },
+      flag: data => { data.private_available = 'true'; }, absent: data => { delete data.private_available; },
+      hidden: data => { data.private_available = false; }, details: data => { data.details = null; }, extra: data => { data.extra = true; },
+    };
+    {
+      for (const [fault, change] of Object.entries(faults)) {
+        await p.route('**/me/profile', async r => {
+          if (r.request().method() !== 'GET') return r.continue();
+          const response = await r.fetch(), data = await response.json();
+          change(data);
+          await r.fulfill({response, json:data});
+          // The résumé reads the profile twice on load: once for its read-only hero, once in the editable panel.
+        }, {times: view === accounts ? 1 : 2});
+        const before = puts();
+        await goto(view);
+        await wait(p,'Não foi possível carregar os dados do seu perfil.');
+        assert.equal(await p.locator('.praxis-profile form').isHidden(), true, fault + ': nothing editable');
+        assert.equal(puts(), before, fault + ': no write');
+        await click(p,'Tentar carregar perfil');
+        await open();
+        assert.equal(await p.getByLabel(street).inputValue(), 'Synthetic street', fault + ': retry');
+      }
+      // No fault wrote anything (checked after each one); the stored street is intact.
+      assert.equal((await read()).private_details.street, 'Synthetic street');
+      // Control: an unmodified read, a public edit and an explicit save keep the street.
+      await fill(p,name,'Public edit ' + view);
+      await click(p,'Salvar perfil');
+      await wait(p,'Perfil salvo.');
+      const saved = await read();
+      assert.equal(saved.details.name, 'Public edit ' + view);
+      assert.equal(saved.private_details.street, 'Synthetic street');
+    }
+  }
+
 export const cases = {
   async accounts({page:p, goto, capture, confirm, requests}) {
     await goto(accounts);
@@ -209,6 +263,8 @@ export const cases = {
         }, {times:1});
         before = puts();
         await reload.click();
+        // The message may already be on screen from the previous fault: wait for the read to settle first.
+        await p.locator('.praxis-profile button[type=submit]:enabled').waitFor();
         await wait(p,'Não foi possível carregar os dados do seu perfil.');
         assert.equal(await p.getByLabel(name).inputValue(), 'Local ' + view, fault);
         assert.equal(await p.getByLabel(name).isEditable(), true, fault);
@@ -246,55 +302,8 @@ export const cases = {
   },
   // Independent review of bd8ec9d (R03-B): a GET that breaks the real contract never becomes editable data, so a later
   // save cannot erase the encrypted private fields. Fault injection answers from the real reply; the control does not.
-  async privateread({page:p, goto, origin, routes, requests}) {
-    if (!routes.includes('accounts')) return;
-    const street = 'Rua e número';
-    const read = async () => (await (await p.request.get(origin + '/api/praxis/v1/me/profile')).json());
-    const puts = () => requests.filter(([method, url]) => method === 'PUT' && url.endsWith('/me/profile')).length;
-    const open = async () => {
-      await p.locator('.praxis-profile form:not([hidden])').waitFor();
-      if (!await p.locator('.praxis-profile details').evaluate(node => node.open)) await p.locator('.praxis-profile summary').click();
-    };
-    await goto(accounts);
-    await open();
-    await fill(p,street,'Synthetic street');
-    await click(p,'Salvar perfil');
-    await wait(p,'Perfil salvo.');
-    assert.equal((await read()).private_details.street, 'Synthetic street');
-    const faults = {
-      missing: data => { delete data.private_details; }, nullish: data => { data.private_details = null; },
-      text: data => { data.private_details = 'x'; }, array: data => { data.private_details = []; },
-      nested: data => { data.private_details = { street: 42 }; }, unknown: data => { data.private_details = { ...data.private_details, other: 'x' }; },
-      flag: data => { data.private_available = 'true'; }, absent: data => { delete data.private_available; },
-      hidden: data => { data.private_available = false; }, details: data => { data.details = null; }, extra: data => { data.extra = true; },
-    };
-    for (const view of ['accounts', ...(routes.includes('resume') ? ['resume&secao=dados'] : [])]) {
-      for (const [fault, change] of Object.entries(faults)) {
-        await p.route('**/me/profile', async r => {
-          if (r.request().method() !== 'GET') return r.continue();
-          const response = await r.fetch(), data = await response.json();
-          change(data);
-          await r.fulfill({response, json:data});
-        }, {times:1});
-        const before = puts();
-        await goto(view);
-        await wait(p,'Não foi possível carregar os dados do seu perfil.');
-        assert.equal(await p.locator('.praxis-profile form').isHidden(), true, fault + ': nothing editable');
-        assert.equal(puts(), before, fault + ': no write');
-        assert.equal((await read()).private_details.street, 'Synthetic street', fault);
-        await click(p,'Tentar carregar perfil');
-        await open();
-        assert.equal(await p.getByLabel(street).inputValue(), 'Synthetic street', fault + ': retry');
-      }
-      // Control: an unmodified read, a public edit and an explicit save keep the street.
-      await fill(p,name,'Public edit ' + view);
-      await click(p,'Salvar perfil');
-      await wait(p,'Perfil salvo.');
-      const saved = await read();
-      assert.equal(saved.details.name, 'Public edit ' + view);
-      assert.equal(saved.private_details.street, 'Synthetic street');
-    }
-  },
+  async privateread(context) { await privateRead(context, accounts); },
+  async privatedados(context) { if (context.routes.includes('resume')) await privateRead(context, 'resume&secao=dados'); },
   // Independent review of 1a632b9 (P1): unsaved profile edits survive held, failed and retired reads, repeated
   // switches and an older save that completes after a newer edit. React only; legacy rebuilt the profile and lost them.
   async noloss({page:p, goto, origin, browser, routes, requests}) {
