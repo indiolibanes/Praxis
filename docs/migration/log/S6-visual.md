@@ -1,0 +1,104 @@
+# Stage 6 visual reference
+
+Twelve clean runs and thirty additional iterations of the eight résumé tabs at each width. SHA-256 of each entire manifest and frequency follow.
+
+- e6b7a7a9d76998c0b4c09cf583049ed611e4c830aaf6474d9d444fbc02079f96 1
+- cd8ca9665631c23f4a15f99f807646d4f67ebb65c582a563873dcefbb9f82f8d 1
+- 0b45492fc3b6c360d064fffc456a2b19562e695a2af79662fa228777bb969512 2
+- 60b78ddab5729be5078ee5036aee2eb0131b909d816b572121657dcf7fa356b4 1
+- 0f3bde2ac5db35ab62222f3da0b9c3383d29e502a105f9ef410c0d4bd6e6becd 1
+- 98ff9db265645828deee5eaf9fd604f5507455f79daba9fa76ebb70fbc9071b4 1
+- b1f5c0320cdc2cf7fa374f71e56dfca0e0d6fa3a50ece329ffaae1360b0e0302 1
+- b39078a3191e0f913224a6cf24c3a9e20ac508325d3f021d641183bed971fb42 1
+- 60ad32cb247a3432e1ef960f0159c72fddbf31cb1a08aea82fe4a12d178536eb 1
+- ddad16981783047197c34f258c6dcb4c8675daf06eae902dcda68a6b892cc045 1
+- 08ab19e5a6cf3ca4cfbe92737d42e225b879d81424aa55643756b9b47c1f6ffb 1
+
+| Capture | Size | PNG SHA-256 | Runs | Probes | Different pixels | Bounds (exclusive end) | Max channel delta |
+|---|---|---|---:|---:|---:|---|---:|
+| 1200-accounts | 1200×2782 | d8cae9b67ec523049d330446670bea5ac8c27de7b19234b40f40aee42031ac9a | 12 | 0 | 0 | — | 0 |
+| 1200-answers | 1200×1625 | c3216564291e12e4aa87816355fab05e47e36f44d71cb8d1dcf668a551d21ac9 | 12 | 0 | 0 | — | 0 |
+| 1200-application | 1200×1214 | 17d239dc1a3a074e30dec90319acec121c702c77666a03bbd1398f1af6fce096 | 12 | 0 | 0 | — | 0 |
+| 1200-applications-filtered | 1200×900 | 5ef63055db96c3ba4211c9c27fcf9c4da9131d33b99f0023fd2971244d8d37f5 | 12 | 0 | 0 | — | 0 |
+| 1200-applications | 1200×1250 | ea2c2d05b4e30fa40b1f7a4ed6f87197cfd1dd591787d1cf3a0adddeae1a66b1 | 12 | 0 | 0 | — | 0 |
+| 1200-documents | 1200×1143 | 8f5cef85db17726d2945dd9df4be79aa9f9f1e58e61cff657a2a6dd3c938c367 | 12 | 0 | 0 | — | 0 |
+| 1200-duplicates | 1200×1235 | 2a855377721556d99869ac5d7c561336f023bd56255c6ee5e3cf43d76604cb18 | 12 | 0 | 0 | — | 0 |
+| 1200-handled | 1200×1809 | 0b8e76814f45c73f70114406feab280c5aa51f1698c9a2ee44565268d8880b8a | 12 | 0 | 0 | — | 0 |
+| 1200-handoff | 1200×1040 | 062672a2de1bee45d6f23570526a8602c69f32f5ae8c659bac6a23f411345479 | 12 | 0 | 0 | — | 0 |
+| 1200-history | 1200×900 | a01cde0e7287b85ff470943e7055c90885110839eab3475d5223bd282e00233a | 12 | 0 | 0 | — | 0 |
+| 1200-integrations | 1200×900 | 56af1275d3ccfc55c55c44c6c401215513e375eeafd421ebf9f14b581a7162df | 12 | 0 | 0 | — | 0 |
+| 1200-knowledge | 1200×900 | 2c0e79a9ce10f9090b1dd221b1bffb5733bf97e3c9b9cca1288c05afe8461183 | 12 | 0 | 0 | — | 0 |
+| 1200-mail-account | 1200×900 | 92290c7f1646456b31bc692e98966d33ec4e109c874a03eef7ab1ceaf9ca2b68 | 12 | 0 | 0 | — | 0 |
+| 1200-opportunities-search | 1200×1579 | 2f64adc0f38a4960c68febacd117400cfdacb132285286b078860a2e746ebcfa | 12 | 0 | 0 | — | 0 |
+| 1200-opportunities | 1200×1613 | e0b32e5b548b0a3ebb27b20a7960c756e72f8023fcebeaf5ba9076e2fbc4439c | 12 | 0 | 0 | — | 0 |
+| 1200-opportunity | 1200×1967 | 05f7d2d2680e6fc513569c992b1769b14e8f5869c17952e3f7312e6b33b920e6 | 12 | 0 | 0 | — | 0 |
+| 1200-overview | 1200×1310 | 0125db4aa189188acf4550fa36566329cd7333978e013a6a466cad477faf27e0 | 12 | 0 | 0 | — | 0 |
+| 1200-praxis-tab-competencias | 1200×1490 | 54e18ce46cb8d8f27af7079e9fbcf70de301f7cdf5697b66fe84551465edefda | 9 | 27 | 0 | — | 0 |
+| 1200-praxis-tab-competencias | 1200×1490 | 389fb09bc56f8150f17e1849f0db201f5ed5d7cab855f0dca61df5114bd067b7 | 3 | 3 | 16 | (246, 192, 620, 196) | 2 |
+| 1200-praxis-tab-cursos | 1200×1166 | 7a7cfdbc91b2c2789c9dfdef570c9d90d93b5cf14272040c398a0909858bc1fa | 10 | 27 | 0 | — | 0 |
+| 1200-praxis-tab-cursos | 1200×1166 | 7f33c99c25807d935088ee470bcc69bb2877727eb93897b316a8c547e50be440 | 2 | 3 | 16 | (246, 192, 620, 196) | 2 |
+| 1200-praxis-tab-dados | 1200×2723 | 355881876514704066c5b834926e4764c1b52de32c2ce47ea273eeba948b8132 | 9 | 28 | 0 | — | 0 |
+| 1200-praxis-tab-dados | 1200×2723 | 814fa973a56d10bc4dd8ab53a82cd0fea335b5e0ded75f48d41d2e1f8702f2e7 | 3 | 2 | 16 | (246, 192, 620, 196) | 2 |
+| 1200-praxis-tab-experiencias | 1200×1166 | 6987a716d67ac7c024dd97af2694f5f67610297118b2e7cdbc565bb12653a9c7 | 11 | 27 | 0 | — | 0 |
+| 1200-praxis-tab-experiencias | 1200×1166 | 71be496be565dcd199f0aec0021660794b152881b020821ceb37d47a2766235b | 1 | 3 | 16 | (246, 192, 620, 196) | 2 |
+| 1200-praxis-tab-formacao | 1200×1101 | f0f343339301e026b37bb534e47bd1987b75cc599bb7ffce9587857b1862f846 | 10 | 27 | 0 | — | 0 |
+| 1200-praxis-tab-formacao | 1200×1101 | 99264dde70f6afb761ea09f5bd2e0455499d3bc69e211852d0a7290079ad4659 | 2 | 3 | 16 | (246, 192, 620, 196) | 2 |
+| 1200-praxis-tab-preferencias | 1200×1920 | fd4b5454695864301ba11b57578a9fc658649f07d5956e38f33779c23872cfe5 | 12 | 29 | 0 | — | 0 |
+| 1200-praxis-tab-preferencias | 1200×1920 | 6132b677d73dee9d64db10ede5dcb1dc77bc96bcffb51af7eda89406d00568d9 | 0 | 1 | 16 | (246, 192, 620, 196) | 2 |
+| 1200-praxis-tab-resumo | 1200×1622 | 4a27cc4898450dbd7d5eb40ba7b08d10b9a3417d8e6cdeaa75a97a8a2aba5aa0 | 11 | 28 | 0 | — | 0 |
+| 1200-praxis-tab-resumo | 1200×1622 | b0fc86f418f4cc5148397796a47de4ec2ef9156f495cacaf1e35cc9cac02f692 | 1 | 2 | 16 | (246, 192, 620, 196) | 2 |
+| 1200-praxis-tab-visao | 1200×1367 | 93aa977d3dbdd321e088bfc71b3acc371ca1e69b94fbb0e863570ffbd4fc1bf9 | 12 | 30 | 0 | — | 0 |
+| 1200-radar-resume | 1200×1694 | 0034fc7d2f56ff7332f14bf5f0e31551d8e9e3d496e8b0c31975cfc4440055e6 | 12 | 0 | 0 | — | 0 |
+| 1200-radar | 1200×1522 | 360efa6cfd195b524bd8c7744e8a0b5903a1be09163f8a21ea1c5d47745ca46c | 12 | 0 | 0 | — | 0 |
+| 1200-submission | 1200×2659 | bc3edfd4e6ca69d687df17c3ce4726fd6a5861b8720f47c93984b60cbd7063b2 | 12 | 0 | 0 | — | 0 |
+| 1200-watch-inbox | 1200×900 | fb7a315c8672cbe84d2722cfacf8db18aad2c74b6c7385f5606c950798681f51 | 12 | 0 | 0 | — | 0 |
+| 1200-watch-overview | 1200×1672 | d83e4c7d61b63707837fcc77e6f29fd4669a5674ba47d31f4d50b6f6d1b5af21 | 12 | 0 | 0 | — | 0 |
+| 1200-watch-refunds | 1200×900 | 7abb54b914d20faa0893cac28dafbbc5ee7c49c07308959022608b1d237b3ab3 | 12 | 0 | 0 | — | 0 |
+| 1200-watch-settings | 1200×1110 | 32749c265a0ab760ebadf319d4801fd5ab97a2e0d3fc757800a10e0f5106c0c8 | 12 | 0 | 0 | — | 0 |
+| 1200-watch-subscriptions | 1200×941 | 0f5b2bc89d5ef242a0a47953e8a6d38a00d61f558cdab5321f3c31710a731fcd | 12 | 0 | 0 | — | 0 |
+| 1200-watch-timeline | 1200×1071 | 0d07c6ddc4a2d4b8a5bb441261cc2b850f0371ae32a4ae3b438cea73da4d215c | 12 | 0 | 0 | — | 0 |
+| 1200-webmail | 1200×900 | 141656e418f21920172e29738d00dc01fff6376f4c8c49c50e9c12a1e13352e5 | 12 | 0 | 0 | — | 0 |
+| 390-accounts | 390×3554 | c3aeca221c9f0dcfdbb19dc4be0f51b8a10cb9a2be93ce1a3be8b05b63b52e94 | 12 | 0 | 0 | — | 0 |
+| 390-answers | 390×1863 | b146410ade75d97399353a32baeacb5102f1200724c44dc0869e7e4160662709 | 12 | 0 | 0 | — | 0 |
+| 390-application | 390×1452 | 9e7d150283965c3a838ff6a39276ed2cf79d5fc800d212fc06b9feeaaab9db9d | 12 | 0 | 0 | — | 0 |
+| 390-applications-filtered | 390×1025 | 1d4b769662485f4b1390f4205e57b4105d65ef62f6970a6b1090b166a0427865 | 12 | 0 | 0 | — | 0 |
+| 390-applications | 390×1478 | 40585bcdbf598d19a6685dc6375a3d2e3cde6e064a0a727c76fb0aaec0c0e994 | 12 | 0 | 0 | — | 0 |
+| 390-documents | 390×1448 | fc9843dbab47b2ecae51b2a27dab8cb3459e237d7500ed0035c1d805bd6c094a | 12 | 0 | 0 | — | 0 |
+| 390-duplicates | 390×1473 | 402191df186caf5d9f82da0070163a676d77998a68f044f00ddb842fabd3d149 | 12 | 0 | 0 | — | 0 |
+| 390-handled | 390×2702 | d2c11ca8a5412406aaff8d87e10f8993fdd925499341c4bd872e4daa91e2d546 | 12 | 0 | 0 | — | 0 |
+| 390-handoff | 390×1305 | 959bbe383b3890f7b0877d2393121a2265242ca39ddd8f0d41cca0e22308054e | 12 | 0 | 0 | — | 0 |
+| 390-history | 390×941 | cb0c270f20ebab539634da1e70b4287b425c1d91d5c1217fcbe178c612ebb66b | 12 | 0 | 0 | — | 0 |
+| 390-integrations | 390×1146 | 82a85a281f59572e6667e699d852e64a2cdc64c54a4bed4ea4f9e74535806a1e | 12 | 0 | 0 | — | 0 |
+| 390-knowledge | 390×900 | 399d1de511a616e138104cedc1c7f1a0317d83b0eab692c2ebcaa83bfb9624ff | 2 | 0 | 0 | — | 0 |
+| 390-knowledge | 390×900 | f859dab3968a79a02d3697fd6601cf92812c656c92bfc628671a288b5198561f | 10 | 0 | 2 | (19, 489, 21, 490) | 8 |
+| 390-mail-account | 390×900 | 0bd11b8dece8f994ac9c9b2a56b5a8b38801c5515722ab36aed3a2d1350e257c | 12 | 0 | 0 | — | 0 |
+| 390-opportunities-search | 390×2069 | bf012988c16b493de72b7aa5824b56568138f01931dae73a734bb1c539c0c663 | 12 | 0 | 0 | — | 0 |
+| 390-opportunities | 390×2430 | 9beb663009cc106e5352182b696b0eb40befdc02ab06e6c2d977b54f8a13f8a7 | 12 | 0 | 0 | — | 0 |
+| 390-opportunity | 390×2111 | 94d2ad7c8470e04d7b3b73c08eecfd225ec0bff4222d16824e8b3a7dd8412370 | 12 | 0 | 0 | — | 0 |
+| 390-overview | 390×1577 | 623cfcc70c798c7b54bc057421cc4dca36380f6509565f8ae88dfa1dbab7bc5f | 12 | 0 | 0 | — | 0 |
+| 390-praxis-tab-competencias | 390×1975 | 5bb75d5ad74f89c647d06d4bccb300164d33ae0d23519aa251c51c209c0cca68 | 4 | 14 | 0 | — | 0 |
+| 390-praxis-tab-competencias | 390×1975 | 9f705d5f1cf7cc1301b71c554d8d9083fe8c3210aca0fc3dd0a6b9abfcad6779 | 8 | 16 | 12 | (140, 274, 162, 276) | 40 |
+| 390-praxis-tab-cursos | 390×1630 | 987b1ec5f6c0768883c37685f792c6033b045ab1ea419e80df6d7fef07c31f6e | 11 | 24 | 0 | — | 0 |
+| 390-praxis-tab-cursos | 390×1630 | 44835c96d7da594603e1edee0cb9e8c3106e4570428d6dc7ec507bfde59b1ff1 | 1 | 6 | 12 | (140, 274, 162, 276) | 40 |
+| 390-praxis-tab-dados | 390×3672 | a2c8abf202b29eedc9bacbe730019246612b705823c917583cd2288e54288233 | 2 | 3 | 0 | — | 0 |
+| 390-praxis-tab-dados | 390×3672 | d26de37db620a5f2ad67fb2bfb88eda48fe076ac266e4f1b578fb21481b39f8c | 10 | 27 | 12 | (140, 274, 162, 276) | 40 |
+| 390-praxis-tab-experiencias | 390×1630 | 205c59dad7409ee225af50c9c0f6424293d851e0dddf5f7f40106419ee60cf34 | 8 | 27 | 0 | — | 0 |
+| 390-praxis-tab-experiencias | 390×1630 | e322c0951c4b0df101894dd1e508bdc26d81fbc63857e7df8f6f7681def3ba40 | 4 | 3 | 12 | (140, 274, 162, 276) | 40 |
+| 390-praxis-tab-formacao | 390×1544 | 0c89c414cb9d0dcc0de87ea91099dd12ad88a8a7413427b247668a40df88bd42 | 12 | 24 | 0 | — | 0 |
+| 390-praxis-tab-formacao | 390×1544 | ace4c2d3818cad73bc8c75f1d0bad146efe05ba11848f2dcc80d41b004df0e97 | 0 | 6 | 12 | (140, 274, 162, 276) | 40 |
+| 390-praxis-tab-preferencias | 390×2741 | 9483bed63d596c918cf4fbfc833ef3ec3b3db921b192b9b3c829d4075d162089 | 10 | 27 | 0 | — | 0 |
+| 390-praxis-tab-preferencias | 390×2741 | f846c5f0066e8babb48e130eb253d53d4c97325a9bc3af6d677ebf6f40295efc | 2 | 3 | 12 | (140, 274, 162, 276) | 40 |
+| 390-praxis-tab-resumo | 390×2085 | 240a6e10c1164bd1f1d56c3d4ec381f01fbfdef228c8b266100b9f2dde7f677b | 10 | 29 | 0 | — | 0 |
+| 390-praxis-tab-resumo | 390×2085 | 2409eb2aea1dcb4bb8b2ab3926c2e001d4ba3d3c68deb213da1ee4d7a9b74dcb | 2 | 1 | 12 | (140, 274, 162, 276) | 40 |
+| 390-praxis-tab-visao | 390×1989 | 11b074f79f8dc89149ce8f2e713fc403e50955199e6ceca81d287575e4a32e8b | 12 | 30 | 0 | — | 0 |
+| 390-radar-resume | 390×1925 | 4a2b9b6bfceecff5fe76c6ce40a5466d9adc14250f973a98395a10f70cdbb3ec | 12 | 0 | 0 | — | 0 |
+| 390-radar | 390×1633 | 78355f70aec02966d36f5ad82188db6845d90b05dc4c708dcdfa6413e7188ebf | 12 | 0 | 0 | — | 0 |
+| 390-submission | 390×2886 | f1dc4b4e55ff57c7658aa47e65725e11ea99d05bc15fc299d0b0c3a256447789 | 12 | 0 | 0 | — | 0 |
+| 390-watch-inbox | 390×900 | d0028a1c513b9f8f443312793cb69fb36cafef2f3b64f96c79c912e860804f45 | 12 | 0 | 0 | — | 0 |
+| 390-watch-overview | 390×2209 | 249ff0718133d2a57b695ffde560baa54c62eff6610f8b37c5c5a2e36d5a1b9b | 12 | 0 | 0 | — | 0 |
+| 390-watch-refunds | 390×900 | ff69833d5c64b8ccae0f41e7d1e7d7a89057f9b40605895d3f5bd5048234c125 | 11 | 0 | 0 | — | 0 |
+| 390-watch-refunds | 390×900 | 51c3ffc39c0e71135b4064882eeb324841a4f7edc43871fb799bf17028235e1f | 1 | 0 | 12 | (21, 320, 32, 325) | 1 |
+| 390-watch-settings | 390×1264 | 59570aa7a308544cc4f7338aa2f947c76df45e6ca51647f243578bf9a3300991 | 12 | 0 | 0 | — | 0 |
+| 390-watch-subscriptions | 390×1317 | 3eecfbad81807d9bb6444be2da3045ed54af38dc63977f728fe39a5a71c93d8b | 12 | 0 | 0 | — | 0 |
+| 390-watch-timeline | 390×1030 | b10a71d9aaf7945e738820280956e11ec565ffa2f19147b5b7a13bf0300fba44 | 12 | 0 | 0 | — | 0 |
+| 390-webmail | 390×900 | 5fd45a6b7696034b0e0a02586d454937e1c92581e145e543c53171635278a4b8 | 12 | 0 | 0 | — | 0 |
