@@ -176,11 +176,17 @@ export function PersonalProfile({ keep: shared }: { keep?: ProfileKeep }) {
       ? 'O CPF e o endereço completo são guardados com criptografia e ficam fora das sugestões de candidatura.'
       : 'O armazenamento de CPF e endereço completo ainda está indisponível nesta instalação.');
   }
+  // discard = true is the confirmed “Carregar perfil salvo”. From the confirmation until the read settles the panel is
+  // read-only (fields, save and reload disabled), and the read applies only to the generation that was confirmed, so
+  // nothing typed after consent can be replaced. A failed or invalid read keeps the inputs and the reload for retry.
   async function load(discard = false) {
+    const confirmed = keep.generation;
+    if (discard) setBusy(true);
     try {
       const fresh = await personal<unknown>('me/profile');
       if (!live.current) return;
       if (!profileRead(fresh)) throw new Error('Invalid profile');
+      if (discard && keep.generation !== confirmed) return;
       if (!discard && unsaved(keep) && keep.stored && keep.normal) {
         render(keep.stored);
         restore(normal, keep.normal);
@@ -198,6 +204,8 @@ export function PersonalProfile({ keep: shared }: { keep?: ProfileKeep }) {
       if (!live.current) return;
       setStatus('Não foi possível carregar os dados do seu perfil.');
       if (!shown.current) setRetries(list => [...list, (list.at(-1) ?? -1) + 1]);
+    } finally {
+      if (discard && live.current) setBusy(false);
     }
   }
   useLayoutEffect(() => {
@@ -250,7 +258,7 @@ export function PersonalProfile({ keep: shared }: { keep?: ProfileKeep }) {
       <div className="praxis-actions">
         <button type="submit" className="praxis-button praxis-button--primary" disabled={busy}>Salvar perfil</button>
         <button type="button" className="praxis-button" hidden={!reload} disabled={busy}
-          onClick={() => { if (confirm('Carregar a versão salva e descartar as alterações ainda não salvas?')) void load(true); }}>Carregar perfil salvo</button>
+          onClick={() => { if (!busy && confirm('Carregar a versão salva e descartar as alterações ainda não salvas?')) void load(true); }}>Carregar perfil salvo</button>
       </div>
     </form>
     <p className="praxis-feedback" role="status">{status}</p>
