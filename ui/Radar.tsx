@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent, type Ref } from 'react';
+import { useRef, useState, type FormEvent, type Ref, type RefObject } from 'react';
 import { messages, requestPraxis } from '../web/praxis/http.js';
 
 const api = '/api/praxis-radar/v1/';
@@ -112,6 +112,58 @@ function Choices({ group, title, options, selected }: { group: Ref<HTMLFieldSetE
   </fieldset>;
 }
 
+function ResumeFile({ initial, skills, report }: {
+  initial: Results['resume'];
+  skills: RefObject<HTMLInputElement | null>;
+  report: (message: string) => void;
+}) {
+  const picker = useRef<HTMLInputElement>(null);
+  const [stored, setStored] = useState(initial);
+  const [uploading, setUploading] = useState(false);
+  const [removing, setRemoving] = useState(false);
+
+  async function remove() {
+    setRemoving(true);
+    try {
+      await requestPraxis(api + 'resume', { method: 'DELETE' });
+      picker.current!.value = '';
+      setStored(null);
+      report('Currículo removido.');
+    } catch (error) { report(explain(error)); }
+    finally { setRemoving(false); }
+  }
+
+  async function upload() {
+    const file = picker.current!.files?.[0];
+    if (!file) return report('Selecione um currículo.');
+    if (file.size > 5 * 1024 * 1024) return report(explain({ code: 'radar_file_size' }));
+    const extension = /\.(pdf|docx)$/i.exec(file.name)?.[1]?.toLowerCase();
+    if (!extension) return report('Selecione um arquivo PDF ou DOCX.');
+    const type = extension === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    setUploading(true);
+    try {
+      const { resume } = await requestPraxis(api + 'resume', {
+        method: 'PUT', body: file, headers: { 'Content-Type': type, 'X-Praxis-Filename': encodeURIComponent(file.name) },
+      });
+      setStored(resume);
+      report('Currículo salvo. Você pode informar as competências abaixo.');
+    } catch (error) { report(explain(error)); }
+    finally { setUploading(false); }
+  }
+
+  return <section>
+    <h3>Currículo</h3>
+    <label className="radar-input">PDF ou DOCX, até 5 MB<input type="file" accept=".pdf,.docx" ref={picker} disabled={uploading} /></label>
+    <div>
+      {stored && <>
+        <a href={api + 'resume'} rel="noreferrer">Baixar {stored.name}</a>{' '}
+        <button type="button" className="praxis-button" disabled={removing} onClick={remove}>Remover currículo</button>
+      </>}
+    </div>
+    <button type="button" className="praxis-button" disabled={uploading} onClick={upload}>Salvar currículo</button>
+  </section>;
+}
+
 export function Radar({ data, email }: { data: Results; email: string }) {
   const { profile } = data;
   const [feedback, setFeedback] = useState('');
@@ -159,11 +211,7 @@ export function Radar({ data, email }: { data: Results; email: string }) {
   }
   return <>
     <h2 className="praxis-heading">Radar Pessoal</h2>
-    <section>
-      <h3>Currículo</h3>
-      <label className="radar-input">PDF ou DOCX, até 5 MB<input type="file" accept=".pdf,.docx" /></label>
-      <div>{data.resume && <a href={api + 'resume'} rel="noreferrer">Baixar {data.resume.name}</a>}</div>
-    </section>
+    <ResumeFile initial={data.resume} skills={skills} report={setFeedback} />
     <p role="status">{feedback}</p>
     <form onSubmit={save}>
       <h3>Minha busca</h3>
