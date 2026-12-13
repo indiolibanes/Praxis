@@ -1,0 +1,1325 @@
+{
+  "accounts": [
+    {
+      "key": "invalid",
+      "text": "a5eb1620073375af81a935da1c0cf555d3885b9a1ecb53116789eb94fa587042",
+      "dom": "db1ffd3f9ceb2398d0fc3fecdb5462315a84b45df64df2858984c9a4f33b3179",
+      "extra": null,
+      "dialogs": [],
+      "requests": [
+        [
+          "GET",
+          "/api/praxis/v1/session",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/photo",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/profile",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/accounts",
+          null
+        ]
+      ]
+    },
+    {
+      "key": "created",
+      "text": "ddd708b3cd7fad879a3b0bc2ca4fd49d149d66871dc1ef2d8539bd5d76959ac6",
+      "dom": "32f7fb35cb28ff85067e84b4ddb8fd0015a957cba515f1e01cb74ae8eae86d3f",
+      "extra": null,
+      "dialogs": [],
+      "requests": [
+        [
+          "POST",
+          "/api/praxis/v1/accounts",
+          "{\"email\":\"invited@example.test\",\"display_name\":\"Sample\"}"
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/accounts",
+          null
+        ]
+      ]
+    },
+    {
+      "key": "duplicate",
+      "text": "058c7bf7fcbcd68025b902fab3fc2f7e506f8ac769621e869117e66a15b63581",
+      "dom": "77f9b0b4c1086cff2e42839bf82922a7eeec2e842f0675f4f963a2ce4eb3ab24",
+      "extra": null,
+      "dialogs": [],
+      "requests": [
+        [
+          "POST",
+          "/api/praxis/v1/accounts",
+          "{\"email\":\"invited@example.test\",\"display_name\":\"Sample\"}"
+        ]
+      ]
+    },
+    {
+      "key": "cancel",
+      "text": "058c7bf7fcbcd68025b902fab3fc2f7e506f8ac769621e869117e66a15b63581",
+      "dom": "2c7b5e42ea9429e06b9178fb5616bef61561d9b8eca800ecaee5e6ce4ecb424f",
+      "extra": null,
+      "dialogs": [
+        [
+          "confirm",
+          "Pausar o acesso de Sample? Os registros dessa pessoa ficam guardados."
+        ]
+      ],
+      "requests": []
+    },
+    {
+      "key": "pause",
+      "text": "6449cde1803c218baa7ea66a504542714917e78c5b060a91abdbbf01e5798142",
+      "dom": "71087ac0bebed4edb2da875b79bffa99d4821c0999a77077db554b6fb676fbd1",
+      "extra": null,
+      "dialogs": [
+        [
+          "confirm",
+          "Pausar o acesso de Sample? Os registros dessa pessoa ficam guardados."
+        ]
+      ],
+      "requests": [
+        [
+          "PATCH",
+          "/api/praxis/v1/accounts/id0",
+          "{\"status\":\"disabled\"}"
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/accounts",
+          null
+        ]
+      ]
+    },
+    {
+      "key": "restore",
+      "text": "058c7bf7fcbcd68025b902fab3fc2f7e506f8ac769621e869117e66a15b63581",
+      "dom": "95c1496e4f97ca1c0df70065510f33e4b80a3f71bb94a44de86b335b75156920",
+      "extra": null,
+      "dialogs": [],
+      "requests": [
+        [
+          "PATCH",
+          "/api/praxis/v1/accounts/id0",
+          "{\"status\":\"active\"}"
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/accounts",
+          null
+        ]
+      ]
+    }
+  ],
+  "member": [
+    {
+      "key": "permissions",
+      "text": "79f3613e56be833ddd8480787a58d10ff2c9cfccd9ff5428fca7d883878eddbc",
+      "dom": "8a89c36750e1f9d16f9682f6de17da09a4c22ec6946cc7a8e8919194caf90871",
+      "extra": [
+        405,
+        400,
+        400
+      ],
+      "dialogs": [],
+      "requests": [
+        [
+          "GET",
+          "/api/praxis/v1/session",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/photo",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/profile",
+          null
+        ],
+        [
+          "PUT",
+          "/api/praxis/v1/me/profile",
+          "{\"revision\":0,\"details\":{\"name\":\"Sample\",\"preferred_name\":\"\",\"contact_email\":\"\",\"phone\":\"\",\"city\":\"\",\"region\":\"\",\"country\":\"\",\"profession\":\"\",\"experience_years\":null,\"management_years\":null,\"introduction\":\"\",\"education\":\"\",\"skills\":[],\"languages\":\"\",\"linkedin_url\":\"\",\"portfolio_url\":\"\"}}"
+        ],
+        [
+          "POST",
+          "/api/praxis/v1/accounts",
+          "{\"email\":\"invite@example.test\"}"
+        ],
+        [
+          "PUT",
+          "/api/praxis/v1/me/profile",
+          "{\"revision\":1,\"details\":{},\"account_id\":\"acct_fixture\"}"
+        ],
+        [
+          "PUT",
+          "/api/praxis/v1/me/resume",
+          "{\"revision\":0,\"resume\":{},\"account_id\":\"acct_fixture\"}"
+        ]
+      ]
+    }
+  ],
+  "denial": [
+    {
+      "key": "accounts",
+      "text": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "dom": "66068fd4a0566c672c70861582e6bf59e1ab07438fe99c75ce1ec3624ff1bbcd",
+      "extra": null,
+      "dialogs": [],
+      "requests": [
+        [
+          "GET",
+          "/api/praxis/v1/session",
+          null
+        ]
+      ]
+    },
+    {
+      "key": "resume&secao=resumo",
+      "text": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "dom": "281833d872b125da32c8602407d7f6a578b9938a10f5dccef6182f12c008ef32",
+      "extra": null,
+      "dialogs": [],
+      "requests": [
+        [
+          "GET",
+          "/api/praxis/v1/session",
+          null
+        ]
+      ]
+    }
+  ],
+  "profile": [
+    {
+      "key": "stale",
+      "text": "89d0fe1ae1031f5fac8e5a66b0177344a4f655c734f663650ac24960a9901aff",
+      "dom": "7fd7b4460c4da58e99ac773833c32456d5533c98235f0bf0dff148a855d9e983",
+      "extra": null,
+      "dialogs": [],
+      "requests": [
+        [
+          "GET",
+          "/api/praxis/v1/session",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/photo",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/profile",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/accounts",
+          null
+        ],
+        [
+          "PUT",
+          "/api/praxis/v1/me/profile",
+          "{\"revision\":0,\"details\":{\"name\":\"Session B\",\"preferred_name\":\"\",\"contact_email\":\"\",\"phone\":\"\",\"city\":\"\",\"region\":\"\",\"country\":\"\",\"profession\":\"\",\"experience_years\":null,\"management_years\":null,\"introduction\":\"\",\"education\":\"\",\"skills\":[],\"languages\":\"\",\"linkedin_url\":\"\",\"portfolio_url\":\"\"}}"
+        ]
+      ]
+    },
+    {
+      "key": "decline",
+      "text": "89d0fe1ae1031f5fac8e5a66b0177344a4f655c734f663650ac24960a9901aff",
+      "dom": "ae387ef8670ede8c519c457feef7b915e4fe8ed557137295e60cc0f802fcfac2",
+      "extra": null,
+      "dialogs": [
+        [
+          "confirm",
+          "Carregar a versão salva e descartar as alterações ainda não salvas?"
+        ]
+      ],
+      "requests": []
+    },
+    {
+      "key": "reload",
+      "text": "a5eb1620073375af81a935da1c0cf555d3885b9a1ecb53116789eb94fa587042",
+      "dom": "00ad494d928831442960bc688514ec211e1da8ab786bc23295efd00b3ebc4ae4",
+      "extra": null,
+      "dialogs": [
+        [
+          "confirm",
+          "Carregar a versão salva e descartar as alterações ainda não salvas?"
+        ]
+      ],
+      "requests": [
+        [
+          "GET",
+          "/api/praxis/v1/me/profile",
+          null
+        ]
+      ]
+    }
+  ],
+  "conflict": [
+    {
+      "key": "stale",
+      "text": "2a72f4a8c23b6ab49d1ef32faf3cd3730114d2c2035df43f43e39d12d06dfba7",
+      "dom": "7becc64264b53ac40f9bc1c97ba3d2410d8fe0783653af1b7ad13bf079af26d0",
+      "extra": null,
+      "dialogs": [],
+      "requests": [
+        [
+          "GET",
+          "/api/praxis/v1/session",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/resume",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/profile",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/photo",
+          null
+        ],
+        [
+          "PUT",
+          "/api/praxis/v1/me/resume",
+          "{\"revision\":0,\"resume\":{\"headline\":\"Session B\",\"summary\":\"\",\"target_roles\":[],\"experiences\":[],\"education\":[],\"courses\":[],\"skills\":[],\"languages\":[],\"preferences\":{\"work_modes\":[],\"schedules\":[],\"shifts\":[],\"states\":[],\"cities\":[],\"remote_anywhere\":true,\"relocate\":false,\"available_from\":\"negotiable\"}}}"
+        ]
+      ]
+    }
+  ],
+  "photo": [
+    {
+      "key": "removed",
+      "text": "d54dcb8ee31e6e62989a1c02d9439f9ed567215d18d8be0fdf1055c53bfa7fdd",
+      "dom": "deaf45f1c3a94498835b4f5a5763a2d0f9a600c8614ee22c5f60912c34002feb",
+      "extra": null,
+      "dialogs": [],
+      "requests": [
+        [
+          "GET",
+          "/api/praxis/v1/session",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/photo",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/profile",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/accounts",
+          null
+        ],
+        [
+          "PUT",
+          "/api/praxis/v1/me/photo",
+          "generated JPEG"
+        ],
+        [
+          "PUT",
+          "/api/praxis/v1/me/photo",
+          "generated JPEG"
+        ],
+        [
+          "PUT",
+          "/api/praxis/v1/me/photo",
+          "{\"photo\":null}"
+        ]
+      ]
+    }
+  ],
+  "sections": [
+    {
+      "key": "dados",
+      "text": "2dadc44ed54cad61d787c338c56dcd5a44ca8a837bbcc20c4ed841cc7f7cbacb",
+      "dom": "234af2c997949bdef424951ae74c64d5e21f7ed69b4839ac0054c52e084a0eb2",
+      "extra": null,
+      "dialogs": [],
+      "requests": [
+        [
+          "GET",
+          "/api/praxis/v1/session",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/resume",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/profile",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/photo",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/photo",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/profile",
+          null
+        ]
+      ]
+    },
+    {
+      "key": "resumo",
+      "text": "2f2bdc8408fb83c5591bdf2c2a888d939031d977408a8ac84e0863ff51d9ec0d",
+      "dom": "65a4b5a8a4759abacdf108955ce013780841ea337f0579a72d901e7e58183af8",
+      "extra": null,
+      "dialogs": [],
+      "requests": [
+        [
+          "GET",
+          "/api/praxis/v1/me/profile",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/photo",
+          null
+        ]
+      ]
+    },
+    {
+      "key": "experiencias",
+      "text": "dfa38096e8d6e9325516751376a399891d9d16831178b7bf543ed8e4739596a8",
+      "dom": "746fca897add535eb2778ad38439deeac962acde2d5cc6d77e6df4fcf2afcdb2",
+      "extra": null,
+      "dialogs": [],
+      "requests": []
+    },
+    {
+      "key": "formacao",
+      "text": "8d2c05777c081b4baeec9dddf30c601ead31b84932e13da9eecc22ef36a93379",
+      "dom": "104b439a8c9692a7e52352f1f89118dbcb999e8095f911fca18c98b8df513a0d",
+      "extra": null,
+      "dialogs": [],
+      "requests": []
+    },
+    {
+      "key": "cursos",
+      "text": "d3c0bc9227d6daf717a1998ea4cb7dace356aafd529ba1783fbf70d0d163c90e",
+      "dom": "e03fc6a1651a3c2305402a54216a50147b1129046b4bfc6e55e33ea4f10b501e",
+      "extra": null,
+      "dialogs": [],
+      "requests": []
+    },
+    {
+      "key": "competencias",
+      "text": "9ed41baea96a2a3131d0ff52f93b0d357e91711a4cc8880b366618a19647140f",
+      "dom": "d2af6a5dec5bcbea77f860db94cbfe92f3824991cdfb83f8c3005bf6025fa50c",
+      "extra": null,
+      "dialogs": [],
+      "requests": []
+    },
+    {
+      "key": "preferencias",
+      "text": "61b702be7efc530013cfd92fcabb4a536dd2f02f6bf81a350a308ba84ed51069",
+      "dom": "7315117da889b7d9635cf2f0387705f082bc8dd7a15c704a47f152aacbd85f08",
+      "extra": null,
+      "dialogs": [],
+      "requests": []
+    },
+    {
+      "key": "visao",
+      "text": "91eec7e99c1854f97b135ef7a0239b30b79f230e259de0ce75bdf98b6141c516",
+      "dom": "1b2f2d3eb2b80cfcfd90749abf54ba0d3af45428bf2db382a60d69f5682d51ce",
+      "extra": null,
+      "dialogs": [],
+      "requests": []
+    },
+    {
+      "key": "arrow",
+      "text": "61b702be7efc530013cfd92fcabb4a536dd2f02f6bf81a350a308ba84ed51069",
+      "dom": "ced32e12e9765e0a0a81ee7062750edec8213de9618d626037814d8d52fbc563",
+      "extra": null,
+      "dialogs": [],
+      "requests": []
+    },
+    {
+      "key": "restore",
+      "text": "61b702be7efc530013cfd92fcabb4a536dd2f02f6bf81a350a308ba84ed51069",
+      "dom": "028a808a31b4e3b4814333647c1fff76bdc2e75d3d05926b5ff5a4c95f14b9aa",
+      "extra": null,
+      "dialogs": [],
+      "requests": [
+        [
+          "GET",
+          "/api/praxis/v1/session",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/resume",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/profile",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/photo",
+          null
+        ]
+      ]
+    },
+    {
+      "key": "back",
+      "text": "61b702be7efc530013cfd92fcabb4a536dd2f02f6bf81a350a308ba84ed51069",
+      "dom": "7dc8f4d6e2fd7332e42391d2ba2f70ac1e60ef5066c04e2d6784a34328a00b1e",
+      "extra": null,
+      "dialogs": [],
+      "requests": [
+        [
+          "GET",
+          "/api/praxis/v1/session",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/photo",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/profile",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/accounts",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/session",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/resume",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/profile",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/photo",
+          null
+        ]
+      ]
+    },
+    {
+      "key": "forward",
+      "text": "a5eb1620073375af81a935da1c0cf555d3885b9a1ecb53116789eb94fa587042",
+      "dom": "c616bd89cffa28596e06c7a57009139181282ae1ae0d2b84cebf33176c4bb708",
+      "extra": null,
+      "dialogs": [],
+      "requests": [
+        [
+          "GET",
+          "/api/praxis/v1/session",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/photo",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/profile",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/accounts",
+          null
+        ]
+      ]
+    }
+  ],
+  "dirty": [
+    {
+      "key": "failure",
+      "text": "28a4ec682147fbed1e6712a52122ff1ba6087a69a46e52096fb13943c73b93ab",
+      "dom": "0f643fbbbaab67d940daff282bf3d63607ad18a8af9edabcb60bac12ae22a2db",
+      "extra": null,
+      "dialogs": [
+        [
+          "beforeunload",
+          ""
+        ]
+      ],
+      "requests": [
+        [
+          "GET",
+          "/api/praxis/v1/session",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/resume",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/profile",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/photo",
+          null
+        ],
+        [
+          "PUT",
+          "/api/praxis/v1/me/resume",
+          "{\"revision\":0,\"resume\":{\"headline\":\"Draft <text> ç\",\"summary\":\"\",\"target_roles\":[],\"experiences\":[],\"education\":[],\"courses\":[],\"skills\":[],\"languages\":[],\"preferences\":{\"work_modes\":[],\"schedules\":[],\"shifts\":[],\"states\":[],\"cities\":[],\"remote_anywhere\":true,\"relocate\":false,\"available_from\":\"negotiable\"}}}"
+        ]
+      ]
+    },
+    {
+      "key": "retry",
+      "text": "0ccb134c9d5560bf0e109b27be02d7cdc629add08dc3f2d01c6e864a8ea6b60f",
+      "dom": "6fb9dbe3e782b5df3e3e491e8e5a88557151fb289b6bbeffd1b488377a8d9b3b",
+      "extra": null,
+      "dialogs": [],
+      "requests": [
+        [
+          "PUT",
+          "/api/praxis/v1/me/resume",
+          "{\"revision\":0,\"resume\":{\"headline\":\"Draft <text> ç\",\"summary\":\"\",\"target_roles\":[],\"experiences\":[],\"education\":[],\"courses\":[],\"skills\":[],\"languages\":[],\"preferences\":{\"work_modes\":[],\"schedules\":[],\"shifts\":[],\"states\":[],\"cities\":[],\"remote_anywhere\":true,\"relocate\":false,\"available_from\":\"negotiable\"}}}"
+        ],
+        [
+          "PUT",
+          "/api/praxis/v1/me/resume",
+          "{\"revision\":1,\"resume\":{\"headline\":\"Second\",\"summary\":\"\",\"target_roles\":[],\"experiences\":[],\"education\":[],\"courses\":[],\"skills\":[],\"languages\":[],\"preferences\":{\"work_modes\":[],\"schedules\":[],\"shifts\":[],\"states\":[],\"cities\":[],\"remote_anywhere\":true,\"relocate\":false,\"available_from\":\"negotiable\"}}}"
+        ]
+      ]
+    }
+  ],
+  "entries": [
+    {
+      "key": "cancel",
+      "text": "c8d9d8d2b3c50e72d1108eed5311780a5c68aebf782974722f05102917a4f7a2",
+      "dom": "6f94c4dc39ec930a6372e2102583085d298c343141a53adf8c1128b77c87e3b6",
+      "extra": null,
+      "dialogs": [
+        [
+          "confirm",
+          "Remover este item do currículo? Ele só some de vez quando você salvar."
+        ]
+      ],
+      "requests": [
+        [
+          "GET",
+          "/api/praxis/v1/session",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/resume",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/profile",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/photo",
+          null
+        ]
+      ]
+    },
+    {
+      "key": "formacao",
+      "text": "24a87a8d74a0683ab70e3fbed8efc78edbba061288ecde930421c096bb0af550",
+      "dom": "83af139d27b18547597e3c34f94fd3b78201311d6e072efcc3998c646cd78985",
+      "extra": null,
+      "dialogs": [
+        [
+          "confirm",
+          "Remover este item do currículo? Ele só some de vez quando você salvar."
+        ]
+      ],
+      "requests": []
+    },
+    {
+      "key": "cursos",
+      "text": "5cab22d6c430cd3a1c677dd23cd42239f74ca1e5a07e101b1864541c17a210f4",
+      "dom": "36909153df9a553850ddbc3dbd010842407f628d64d914f02f8beed86faed808",
+      "extra": null,
+      "dialogs": [],
+      "requests": []
+    },
+    {
+      "key": "entries",
+      "text": "6d8cdc43c1e05fcbfe4a6ac1cea295d6c74d5e52843b805915348249e0be3db3",
+      "dom": "0e62af743e8df6b560b798d66774ecc62f905c1462c81280d1f7bce73285bb80",
+      "extra": null,
+      "dialogs": [],
+      "requests": [
+        [
+          "PUT",
+          "/api/praxis/v1/me/resume",
+          "{\"revision\":0,\"resume\":{\"headline\":\"\",\"summary\":\"\",\"target_roles\":[],\"experiences\":[{\"id\":\"id2\",\"title\":\"Analista\",\"organization\":\"\",\"location\":\"\",\"work_mode\":null,\"kind\":\"employment\",\"start\":\"2020-02\",\"end\":null,\"current\":true,\"description\":\"• Atuei como analista.\\n• [Verbo de ação] + [o que fez] + [resultado com número].\\n• [Ferramenta ou método que usou] para [problema que resolveu].\",\"skills\":[]}],\"education\":[{\"id\":\"id3\",\"degree\":\"Sample\",\"institution\":\"Example\",\"field\":\"\",\"level\":\"graduacao\",\"status\":\"completed\",\"start\":null,\"end\":null}],\"courses\":[{\"id\":\"id4\",\"name\":\"Sample\",\"provider\":\"Example\",\"hours\":null,\"year\":null,\"url\":null}],\"skills\":[],\"languages\":[],\"preferences\":{\"work_modes\":[],\"schedules\":[],\"shifts\":[],\"states\":[],\"cities\":[],\"remote_anywhere\":true,\"relocate\":false,\"available_from\":\"negotiable\"}}}"
+        ]
+      ]
+    }
+  ],
+  "skills": [
+    {
+      "key": "levels",
+      "text": "b354da2e6e06b016afb1e81ef11d18bdc43ac13d05924c2aac4f12b8af1a22a3",
+      "dom": "e9bf39c0549062ed61c0f293764420f6400069c051b22b176e56c27bd0ca5c7c",
+      "extra": null,
+      "dialogs": [],
+      "requests": [
+        [
+          "GET",
+          "/api/praxis/v1/session",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/resume",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/profile",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/photo",
+          null
+        ],
+        [
+          "PUT",
+          "/api/praxis/v1/me/resume",
+          "{\"revision\":0,\"resume\":{\"headline\":\"\",\"summary\":\"\",\"target_roles\":[],\"experiences\":[],\"education\":[],\"courses\":[],\"skills\":[{\"name\":\"Python\",\"level\":4}],\"languages\":[{\"name\":\"Italiano\",\"level\":\"intermediate\"}],\"preferences\":{\"work_modes\":[],\"schedules\":[],\"shifts\":[],\"states\":[],\"cities\":[],\"remote_anywhere\":true,\"relocate\":false,\"available_from\":\"negotiable\"}}}"
+        ]
+      ]
+    },
+    {
+      "key": "remove",
+      "text": "167b72a9ddd27328e2c1a670850376ef43fa1f53491cddcd045eaf747f6ae6f4",
+      "dom": "0bd168d1362b4f00804b29b9c39d2caf57e96db9731f7f6423e330c64032058e",
+      "extra": null,
+      "dialogs": [],
+      "requests": []
+    }
+  ],
+  "suggestions": [
+    {
+      "key": "none",
+      "text": "04d6b3db8649bb93648d42097274a5cbe5712c3445c8a4371d978c1b861dfe48",
+      "dom": "08bb7046d8e47d20836ef39e5366cb1f83635ff180e64735d43df2583fc860d3",
+      "extra": null,
+      "dialogs": [],
+      "requests": [
+        [
+          "GET",
+          "/api/praxis/v1/session",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/resume",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/profile",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/photo",
+          null
+        ]
+      ]
+    },
+    {
+      "key": "fill",
+      "text": "00cadf733e210d7eeef96a52593e436e586cb6d0ec367df2cf4732bec627a949",
+      "dom": "20e20eb51db75de51cbe562ed3f6063c738fd7719ea196bd44fd51586d86bbed",
+      "extra": null,
+      "dialogs": [],
+      "requests": []
+    },
+    {
+      "key": "cancel",
+      "text": "30c12485c3aa0f1a4c8a56d2cbf44c9344e7ed034db77ef01c13676b2081cb30",
+      "dom": "3f00e1421ec6d3b5d93de7e416e09f9a24e8a9cbeb282e09323b959d457422e9",
+      "extra": null,
+      "dialogs": [
+        [
+          "confirm",
+          "Substituir o resumo atual pelo rascunho? Você pode editar depois."
+        ]
+      ],
+      "requests": []
+    },
+    {
+      "key": "replace",
+      "text": "00cadf733e210d7eeef96a52593e436e586cb6d0ec367df2cf4732bec627a949",
+      "dom": "20e20eb51db75de51cbe562ed3f6063c738fd7719ea196bd44fd51586d86bbed",
+      "extra": null,
+      "dialogs": [
+        [
+          "confirm",
+          "Substituir o resumo atual pelo rascunho? Você pode editar depois."
+        ]
+      ],
+      "requests": []
+    }
+  ],
+  "markdown": [
+    {
+      "key": "blocked",
+      "text": "f67b8639567f587b28df9bfd59c8e476909339a978b66810f5fb4afa48bf161d",
+      "dom": "942b7fcb9e246c705ccccf7e424278f953c1b3bd1d1102c0689d122e1c7df508",
+      "extra": null,
+      "dialogs": [],
+      "requests": [
+        [
+          "GET",
+          "/api/praxis/v1/session",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/resume",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/profile",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/photo",
+          null
+        ]
+      ]
+    },
+    {
+      "key": "bytes",
+      "text": "db7debd69ba1133490e97ebc5188057559d16fb4c1d7c652efc41c7d6b3066d3",
+      "dom": "e8b368d2c31072263097300b3f122f776f54d96321282cf5cabf0ce7d89ab65e",
+      "extra": "38c745be74cef8e21e4be38578c07c03d781ebc17a1227178496a983b9e50971",
+      "dialogs": [],
+      "requests": [
+        [
+          "PUT",
+          "/api/praxis/v1/me/resume",
+          "{\"revision\":0,\"resume\":{\"headline\":\"Técnico • <exemplo>\",\"summary\":\"\",\"target_roles\":[],\"experiences\":[],\"education\":[],\"courses\":[],\"skills\":[],\"languages\":[],\"preferences\":{\"work_modes\":[],\"schedules\":[],\"shifts\":[],\"states\":[],\"cities\":[],\"remote_anywhere\":true,\"relocate\":false,\"available_from\":\"negotiable\"}}}"
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/resume/markdown",
+          null
+        ]
+      ]
+    },
+    {
+      "key": "error",
+      "text": "f45990e07dbb77f05653b0cc450c60f1a624f435adf569b67d519c0c8e1ceb2a",
+      "dom": "3a70d5bbe448e1b5b6c745998a040c83365fd7bca330f58671d25fd31f8891eb",
+      "extra": null,
+      "dialogs": [],
+      "requests": [
+        [
+          "GET",
+          "/api/praxis/v1/me/resume/markdown",
+          null
+        ]
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "key": "match",
+      "text": "021abc37b6ce1a10b595e5786dde82f713f1a27524207059db217f0bfd163dc3",
+      "dom": "8b211df2a3084a267d2e510e828ff003264389613a4c3c903f83e82369a6b49e",
+      "extra": [
+        "LT\nEletricista\nLuna Test · Fixture\nRelevância 90/100 · descoberta em 15/06/2026\nNova\n\nPouco compatível · 12%\n\nCandidatura enviada\nDescartar oportunidade\nPreparar candidatura",
+        "NT\nOperador\nNox Test · Plataforma Beta\nRelevância 72/100 · descoberta em 15/06/2026\nNova\n\nPouco compatível · 12%\n\nCandidatura enviada\nDescartar oportunidade",
+        "AT\nTécnico de manutenção\nAurora Test · Plataforma Beta\nRelevância 45/100 · descoberta em 15/06/2026\nNova\n\nPouco compatível · 12%\n\nCandidatura enviada\nDescartar oportunidade\nPreparar candidatura",
+        "VT\nRedator\nVesta Test · Fixture\ndescoberta em 15/06/2026\nNova\n\nPouco compatível · 12%\n\nCandidatura enviada\nDescartar oportunidade\nPreparar candidatura"
+      ],
+      "dialogs": [],
+      "requests": [
+        [
+          "GET",
+          "/api/praxis/v1/session",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis-opportunities/v1/opportunities",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis-opportunities/v1/status",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/resume",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/profile",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/session",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/resume",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/profile",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/photo",
+          null
+        ],
+        [
+          "PUT",
+          "/api/praxis/v1/me/resume",
+          "{\"revision\":0,\"resume\":{\"headline\":\"\",\"summary\":\"\",\"target_roles\":[],\"experiences\":[],\"education\":[],\"courses\":[],\"skills\":[],\"languages\":[],\"preferences\":{\"work_modes\":[\"remote\"],\"schedules\":[],\"shifts\":[],\"states\":[],\"cities\":[],\"remote_anywhere\":true,\"relocate\":false,\"available_from\":\"negotiable\"}}}"
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/session",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis-opportunities/v1/opportunities",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis-opportunities/v1/status",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/resume",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/profile",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/session",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/resume",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/profile",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/photo",
+          null
+        ]
+      ]
+    }
+  ],
+  "faults": [
+    {
+      "key": 401,
+      "text": "746e749b04cf0760bb5c3b696448db0bf980dc8a67d7ce5cabe69314744a660f",
+      "dom": "b93c9c45f85499b246f14c38fa735c1e866e240c5ae5654d6bd364db1f1f45ce",
+      "extra": null,
+      "dialogs": [],
+      "requests": [
+        [
+          "GET",
+          "/api/praxis/v1/session",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/resume",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/profile",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/photo",
+          null
+        ],
+        [
+          "PUT",
+          "/api/praxis/v1/me/resume",
+          "{\"revision\":0,\"resume\":{\"headline\":\"Keep\",\"summary\":\"\",\"target_roles\":[],\"experiences\":[],\"education\":[],\"courses\":[],\"skills\":[],\"languages\":[],\"preferences\":{\"work_modes\":[],\"schedules\":[],\"shifts\":[],\"states\":[],\"cities\":[],\"remote_anywhere\":true,\"relocate\":false,\"available_from\":\"negotiable\"}}}"
+        ]
+      ]
+    },
+    {
+      "key": 403,
+      "text": "746e749b04cf0760bb5c3b696448db0bf980dc8a67d7ce5cabe69314744a660f",
+      "dom": "b93c9c45f85499b246f14c38fa735c1e866e240c5ae5654d6bd364db1f1f45ce",
+      "extra": null,
+      "dialogs": [],
+      "requests": [
+        [
+          "PUT",
+          "/api/praxis/v1/me/resume",
+          "{\"revision\":0,\"resume\":{\"headline\":\"Keep\",\"summary\":\"\",\"target_roles\":[],\"experiences\":[],\"education\":[],\"courses\":[],\"skills\":[],\"languages\":[],\"preferences\":{\"work_modes\":[],\"schedules\":[],\"shifts\":[],\"states\":[],\"cities\":[],\"remote_anywhere\":true,\"relocate\":false,\"available_from\":\"negotiable\"}}}"
+        ]
+      ]
+    },
+    {
+      "key": 405,
+      "text": "746e749b04cf0760bb5c3b696448db0bf980dc8a67d7ce5cabe69314744a660f",
+      "dom": "b93c9c45f85499b246f14c38fa735c1e866e240c5ae5654d6bd364db1f1f45ce",
+      "extra": null,
+      "dialogs": [],
+      "requests": [
+        [
+          "PUT",
+          "/api/praxis/v1/me/resume",
+          "{\"revision\":0,\"resume\":{\"headline\":\"Keep\",\"summary\":\"\",\"target_roles\":[],\"experiences\":[],\"education\":[],\"courses\":[],\"skills\":[],\"languages\":[],\"preferences\":{\"work_modes\":[],\"schedules\":[],\"shifts\":[],\"states\":[],\"cities\":[],\"remote_anywhere\":true,\"relocate\":false,\"available_from\":\"negotiable\"}}}"
+        ]
+      ]
+    },
+    {
+      "key": 409,
+      "text": "746e749b04cf0760bb5c3b696448db0bf980dc8a67d7ce5cabe69314744a660f",
+      "dom": "b93c9c45f85499b246f14c38fa735c1e866e240c5ae5654d6bd364db1f1f45ce",
+      "extra": null,
+      "dialogs": [],
+      "requests": [
+        [
+          "PUT",
+          "/api/praxis/v1/me/resume",
+          "{\"revision\":0,\"resume\":{\"headline\":\"Keep\",\"summary\":\"\",\"target_roles\":[],\"experiences\":[],\"education\":[],\"courses\":[],\"skills\":[],\"languages\":[],\"preferences\":{\"work_modes\":[],\"schedules\":[],\"shifts\":[],\"states\":[],\"cities\":[],\"remote_anywhere\":true,\"relocate\":false,\"available_from\":\"negotiable\"}}}"
+        ]
+      ]
+    },
+    {
+      "key": 413,
+      "text": "746e749b04cf0760bb5c3b696448db0bf980dc8a67d7ce5cabe69314744a660f",
+      "dom": "b93c9c45f85499b246f14c38fa735c1e866e240c5ae5654d6bd364db1f1f45ce",
+      "extra": null,
+      "dialogs": [],
+      "requests": [
+        [
+          "PUT",
+          "/api/praxis/v1/me/resume",
+          "{\"revision\":0,\"resume\":{\"headline\":\"Keep\",\"summary\":\"\",\"target_roles\":[],\"experiences\":[],\"education\":[],\"courses\":[],\"skills\":[],\"languages\":[],\"preferences\":{\"work_modes\":[],\"schedules\":[],\"shifts\":[],\"states\":[],\"cities\":[],\"remote_anywhere\":true,\"relocate\":false,\"available_from\":\"negotiable\"}}}"
+        ]
+      ]
+    },
+    {
+      "key": 429,
+      "text": "746e749b04cf0760bb5c3b696448db0bf980dc8a67d7ce5cabe69314744a660f",
+      "dom": "b93c9c45f85499b246f14c38fa735c1e866e240c5ae5654d6bd364db1f1f45ce",
+      "extra": null,
+      "dialogs": [],
+      "requests": [
+        [
+          "PUT",
+          "/api/praxis/v1/me/resume",
+          "{\"revision\":0,\"resume\":{\"headline\":\"Keep\",\"summary\":\"\",\"target_roles\":[],\"experiences\":[],\"education\":[],\"courses\":[],\"skills\":[],\"languages\":[],\"preferences\":{\"work_modes\":[],\"schedules\":[],\"shifts\":[],\"states\":[],\"cities\":[],\"remote_anywhere\":true,\"relocate\":false,\"available_from\":\"negotiable\"}}}"
+        ]
+      ]
+    },
+    {
+      "key": 500,
+      "text": "746e749b04cf0760bb5c3b696448db0bf980dc8a67d7ce5cabe69314744a660f",
+      "dom": "b93c9c45f85499b246f14c38fa735c1e866e240c5ae5654d6bd364db1f1f45ce",
+      "extra": null,
+      "dialogs": [],
+      "requests": [
+        [
+          "PUT",
+          "/api/praxis/v1/me/resume",
+          "{\"revision\":0,\"resume\":{\"headline\":\"Keep\",\"summary\":\"\",\"target_roles\":[],\"experiences\":[],\"education\":[],\"courses\":[],\"skills\":[],\"languages\":[],\"preferences\":{\"work_modes\":[],\"schedules\":[],\"shifts\":[],\"states\":[],\"cities\":[],\"remote_anywhere\":true,\"relocate\":false,\"available_from\":\"negotiable\"}}}"
+        ]
+      ]
+    },
+    {
+      "key": 503,
+      "text": "746e749b04cf0760bb5c3b696448db0bf980dc8a67d7ce5cabe69314744a660f",
+      "dom": "b93c9c45f85499b246f14c38fa735c1e866e240c5ae5654d6bd364db1f1f45ce",
+      "extra": null,
+      "dialogs": [],
+      "requests": [
+        [
+          "PUT",
+          "/api/praxis/v1/me/resume",
+          "{\"revision\":0,\"resume\":{\"headline\":\"Keep\",\"summary\":\"\",\"target_roles\":[],\"experiences\":[],\"education\":[],\"courses\":[],\"skills\":[],\"languages\":[],\"preferences\":{\"work_modes\":[],\"schedules\":[],\"shifts\":[],\"states\":[],\"cities\":[],\"remote_anywhere\":true,\"relocate\":false,\"available_from\":\"negotiable\"}}}"
+        ]
+      ]
+    },
+    {
+      "key": "invalid",
+      "text": "746e749b04cf0760bb5c3b696448db0bf980dc8a67d7ce5cabe69314744a660f",
+      "dom": "b93c9c45f85499b246f14c38fa735c1e866e240c5ae5654d6bd364db1f1f45ce",
+      "extra": null,
+      "dialogs": [],
+      "requests": [
+        [
+          "PUT",
+          "/api/praxis/v1/me/resume",
+          "{\"revision\":0,\"resume\":{\"headline\":\"Keep\",\"summary\":\"\",\"target_roles\":[],\"experiences\":[],\"education\":[],\"courses\":[],\"skills\":[],\"languages\":[],\"preferences\":{\"work_modes\":[],\"schedules\":[],\"shifts\":[],\"states\":[],\"cities\":[],\"remote_anywhere\":true,\"relocate\":false,\"available_from\":\"negotiable\"}}}"
+        ]
+      ]
+    },
+    {
+      "key": "abort",
+      "text": "746e749b04cf0760bb5c3b696448db0bf980dc8a67d7ce5cabe69314744a660f",
+      "dom": "b93c9c45f85499b246f14c38fa735c1e866e240c5ae5654d6bd364db1f1f45ce",
+      "extra": null,
+      "dialogs": [],
+      "requests": [
+        [
+          "PUT",
+          "/api/praxis/v1/me/resume",
+          "{\"revision\":0,\"resume\":{\"headline\":\"Keep\",\"summary\":\"\",\"target_roles\":[],\"experiences\":[],\"education\":[],\"courses\":[],\"skills\":[],\"languages\":[],\"preferences\":{\"work_modes\":[],\"schedules\":[],\"shifts\":[],\"states\":[],\"cities\":[],\"remote_anywhere\":true,\"relocate\":false,\"available_from\":\"negotiable\"}}}"
+        ]
+      ]
+    },
+    {
+      "key": "late",
+      "text": "746e749b04cf0760bb5c3b696448db0bf980dc8a67d7ce5cabe69314744a660f",
+      "dom": "afa67b1d0da9920523a51271c49ed5f66382381fe238c3fdf657584c4c6a6a3d",
+      "extra": null,
+      "dialogs": [],
+      "requests": [
+        [
+          "GET",
+          "/api/praxis/v1/me/photo",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/profile",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/profile",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/photo",
+          null
+        ]
+      ]
+    }
+  ],
+  "pending": [
+    {
+      "key": "latest",
+      "text": "b635c2b42c85f35ebb3ee1fb4cb98aa208a8ea95c59b60bf9a885ae4fd1e1925",
+      "dom": "3a69ba89a0ad64ba8760e998ac88fcbc89382d60f7e132075017f183ae455c41",
+      "extra": null,
+      "dialogs": [],
+      "requests": [
+        [
+          "GET",
+          "/api/praxis/v1/session",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/resume",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/profile",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/photo",
+          null
+        ],
+        [
+          "PUT",
+          "/api/praxis/v1/me/resume",
+          "{\"revision\":0,\"resume\":{\"headline\":\"\",\"summary\":\"Snapshot\",\"target_roles\":[],\"experiences\":[],\"education\":[],\"courses\":[],\"skills\":[],\"languages\":[],\"preferences\":{\"work_modes\":[],\"schedules\":[],\"shifts\":[],\"states\":[],\"cities\":[],\"remote_anywhere\":true,\"relocate\":false,\"available_from\":\"negotiable\"}}}"
+        ]
+      ]
+    },
+    {
+      "key": "profile",
+      "text": "a232485b48eb23f3faa1f7b07806d98243d2067f08746629cb6a961bc00b9bdb",
+      "dom": "e8d98c3e5648a2da6ffd94d9c3cb2f78f2a051b718e08426e0620f51ce9c7c70",
+      "extra": null,
+      "dialogs": [],
+      "requests": [
+        [
+          "GET",
+          "/api/praxis/v1/me/photo",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/profile",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/profile",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/photo",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/photo",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/profile",
+          null
+        ]
+      ]
+    }
+  ],
+  "local": [
+    {
+      "key": "local",
+      "text": "6a201f26607a14e01935dfa4a71365b49c641d9f6db103176f776ee3ccf9d769",
+      "dom": "e0991d2fd4675dac63bd8b4f6259fa035ba94041e813348ca2c1e71ddd8c6a19",
+      "extra": [
+        "",
+        "# Pedido\n\nRevise o meu currículo abaixo em português do Brasil. Para cada experiência, sugira tópicos mais claros começando por verbos de ação e com resultados mensuráveis, sem inventar fatos. Aponte competências que faltam para os cargos desejados e diga o que eu deveria cortar. Não reescreva dados pessoais.\n\n# Arquivos (1)\n\n- `curriculo.md`\n\n## curriculo.md\n\n```markdown\n\n```\n",
+        [
+          "https://gemini.google.com/app",
+          "_blank",
+          "noopener"
+        ]
+      ],
+      "dialogs": [],
+      "requests": [
+        [
+          "GET",
+          "/api/praxis/v1/session",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/resume",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/profile",
+          null
+        ],
+        [
+          "GET",
+          "/api/praxis/v1/me/photo",
+          null
+        ]
+      ]
+    }
+  ]
+}

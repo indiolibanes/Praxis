@@ -66,3 +66,8 @@ test('CI verifies opportunity and local handoff behaviour after Applications', (
   const run = parse(workflow).jobs.test.steps.find(step => step.run?.includes('node scripts/ui-check.mjs')).run;
   assert.ok(run.includes('node scripts/ui-opportunities-check.mjs --verify'));
 });
+
+test('CI checks profile observations after Opportunities', () => {
+  const run = parse(workflow).jobs.test.steps.find(step => step.run?.includes('node scripts/ui-check.mjs')).run;
+  assert.match(run, /node scripts\/ui-opportunities-check\.mjs --verify --migrated\s+PRAXIS_TEST_CHROMIUM=.* node scripts\/ui-profile-check\.mjs --verify/);
+});
