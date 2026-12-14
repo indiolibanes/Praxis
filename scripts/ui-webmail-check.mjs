@@ -102,15 +102,17 @@ async function exercise(origin, tree, locale, group) {
     await d.dismiss();
   });
   await page.addInitScript(renderedTextScript);
-  await page.addInitScript(() => {
+  await page.addInitScript((compose) => {
     const uuid = crypto.randomUUID.bind(crypto);
     window.reviewIds = [];
     crypto.randomUUID = () => {
-      const value = uuid();
+      const value = compose
+        ? '00000000-0000-4000-8000-' + String(window.reviewIds.length + 1).padStart(12, '0')
+        : uuid();
       window.reviewIds.push(value);
       return value;
     };
-  });
+  }, group === 'compose');
   await page.addInitScript(() => {
     window.violations = [];
     document.addEventListener('securitypolicyviolation', (e) => window.violations.push(e.violatedDirective));
@@ -178,7 +180,22 @@ async function exercise(origin, tree, locale, group) {
     held?.done.resolve();
   });
   async function record(name) {
-    await page.evaluate(() => document.fonts.ready);
+    await page.mouse.move(0, 0);
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await Promise.all(
+        [...document.images]
+          .filter((i) => i.closest('.mail-shell') && i.getBoundingClientRect().top < innerHeight + 400)
+          .map((i) => i.decode().catch(() => {})),
+      );
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    });
+    if (name === 'plain' && group === 'reader') assert.equal(await L('.mail-message-title:focus').count(), 1);
+    if (name === 'folder' || name === 'other') assert.equal(await L('.mail-sidebar :focus').count(), 0);
+    if (name === 'inline') {
+      assert.equal(await L('textarea:focus').count(), 1);
+      assert.match(await L('textarea').inputValue(), /cid:[a-f0-9-]{36}@praxis.invalid/);
+    }
     const snapshot = await page.evaluate(() => {
       const visit = (n) => {
         if (n.nodeType === 3) return window.__praxisRenderedText(n);
@@ -297,6 +314,7 @@ async function exercise(origin, tree, locale, group) {
           attachments: [{ name: 'x.png', cid: 'x', imageType: 'image/png', index: 0 }],
         };
         await open();
+        assert.equal(await L('.mail-body-text img[src^=https]').count(), 0, 'remote image before consent');
         await wait('.mail-external-images button');
         await record('blocked');
         assert.equal(await L('.mail-body-text img').count(), 15);
@@ -304,6 +322,11 @@ async function exercise(origin, tree, locale, group) {
         await click('.mail-external-images button');
         await wait('.mail-body-text img:nth-of-type(16)');
         assert.equal(await L('.mail-body-text img').count(), 16);
+        assert.equal(
+          await L('.mail-body-text img[referrerpolicy=no-referrer][loading=lazy][decoding=async]').count(),
+          16,
+        );
+        assert.equal(await L('.mail-body-text a').getAttribute('rel'), 'noopener noreferrer');
         await record('allowed');
         await click('.mail-image-controls>button');
         await record('text');
@@ -357,6 +380,7 @@ async function exercise(origin, tree, locale, group) {
           await record('inline');
           await click('dialog [type=submit]');
           await record('review');
+          assert.equal(await L('.mail-review-text img').count(), 1);
           await click('dialog .mail-actions button:first-child');
           await wait('textarea');
           await close();
@@ -372,8 +396,9 @@ async function exercise(origin, tree, locale, group) {
           const confirm = L('dialog .mail-primary');
           const id = await page.evaluate(() => window.reviewIds.at(-1));
           assert.ok(id, 'review must allocate requestId');
-          if (tree === 'head') {
-            await confirm.press('Enter');
+          {
+            // Legacy keyboard activation sends. Only exercise Enter on the new route.
+            await confirm.press(tree === 'head' ? 'Enter' : 'Shift');
             await page.waitForTimeout(80);
           }
           assert.equal(sends.length, 0, 'send before confirmation');

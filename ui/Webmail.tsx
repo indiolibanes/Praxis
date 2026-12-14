@@ -29,6 +29,7 @@ const initial = () => ({
   validity: '',
   reading: null as Reading | null,
   listError: '',
+  sidebarId: 0,
   refreshId: 0,
   readerId: 0,
   loading: false,
@@ -118,6 +119,7 @@ export function Webmail() {
       state.active = account;
       state.folders = [];
     }
+    state.sidebarId++;
     state.folder = folder;
     state.items = [];
     state.next = null;
@@ -278,7 +280,7 @@ export function Webmail() {
         data-welcome={!active && (ready || offline) ? 'true' : undefined}
         data-reading={reading ? 'true' : undefined}
       >
-        <aside className="mail-pane mail-sidebar">
+        <aside key={state.sidebarId} className="mail-pane mail-sidebar">
           {ready && (
             <>
               <div className="mail-section-top">
@@ -451,7 +453,7 @@ export function Webmail() {
       >
         {screen && (
           <>
-            <header className="mail-dialog-head">
+            <header key={"title-" + screen.kind} className="mail-dialog-head">
               <h3 id="praxis-mail-dialog-title">{title[screen.kind]}</h3>
               <button type="button" aria-label={s.close} className="mail-button mail-icon" onClick={close}>
                 ×

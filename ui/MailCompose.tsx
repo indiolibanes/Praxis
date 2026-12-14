@@ -27,6 +27,14 @@ export function Composer({ sender, draft, review }: Props & { review: (d: Draft)
     [files, change] = useState(draft.files ?? []),
     [status, error] = useState(''),
     [busy, lock] = useState(false);
+  // Focus only after the HTML toolbar has taken its place above the editor.
+  const pendingImage = useRef('');
+  useLayoutEffect(() => {
+    if (htmlMode && pendingImage.current) {
+      insert(pendingImage.current);
+      pendingImage.current = '';
+    }
+  }, [files, htmlMode]);
   function update(next: boolean) {
     const field = body.current!;
     if ((field.maxLength === maxMailHtml) !== next)
@@ -77,7 +85,7 @@ export function Composer({ sender, draft, review }: Props & { review: (d: Draft)
       if (inline) {
         update(true);
         const file = next[0]!;
-        insert('<img src="cid:' + file.cid + '" alt="' + escapeMailHtml(file.name) + '">');
+        pendingImage.current = '<img src="cid:' + file.cid + '" alt="' + escapeMailHtml(file.name) + '">';
       }
       change((prev) => [...prev, ...next]);
     } catch {
