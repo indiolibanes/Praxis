@@ -71,7 +71,17 @@ async function observe(origin, tree, scenario, locale, migrated) {
   const trace = () => page.evaluate(() => window.probe.calls);
   async function record(name) {
     const state = await page.evaluate(() => {
-      const norm = text => text.replace(/\s+/gu, ' ').trim();
+      // HTML collapses only ASCII whitespace, so NBSP and other Unicode spaces stay content (no \s, no trim()).
+      // A run that contains a line break is template indentation; its horizontal part before the first line
+      // break is deliberate. That applies at both ends, and to a node that is only whitespace.
+      const ascii = /[\t\n\f\r ]+/gu;
+      const edge = run => run.split(/[\n\f\r]/u)[0];
+      const norm = text => {
+        const lead = text.match(/^[\t\n\f\r ]*/u)[0];
+        if (lead.length === text.length) return edge(text);
+        const tail = text.match(/[\t\n\f\r ]*$/u)[0];
+        return edge(lead) + text.slice(lead.length, text.length - tail.length).replace(ascii, ' ') + edge(tail);
+      };
       const active = document.activeElement;
       const root = document.querySelector('.watchdog');
       const nodes = [...root.querySelectorAll('*')].filter(el => !el.closest('dialog:not([open])'));
