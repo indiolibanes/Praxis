@@ -25,6 +25,72 @@ const output = resolve(values.output);
 const clock = '2026-06-15T15:00:00Z';
 const pictures = new Map();
 
+// Text of one DOM text node as CSS renders it (S8-R02 to S8-R04). Runs in the page, so it uses no outer bindings.
+// Only spaces, tabs and line breaks collapse (CSS Text); form feed, NBSP and other Unicode spaces are content.
+// Preserved modes return the raw text; pre-line keeps line breaks. In collapsing modes a horizontal edge run is
+// kept as written, and an edge run that is only line breaks and indentation counts as one space exactly when
+// layout gives it width (a gap between inline elements), and as nothing otherwise (indentation between blocks).
+function renderedText(node) {
+  const text = node.data;
+  const style = getComputedStyle(node.parentElement);
+  const collapse = style.whiteSpaceCollapse || { pre: 'preserve', 'pre-wrap': 'preserve', 'break-spaces': 'break-spaces',
+    'pre-line': 'preserve-breaks' }[style.whiteSpace] || 'collapse';
+  if (collapse === 'preserve-breaks') return text.replace(/\r\n?/gu, '\n').replace(/[\t ]*\n[\t ]*/gu, '\n').replace(/[\t ]+/gu, ' ');
+  if (collapse !== 'collapse') return text;
+  const edge = (run, start) => {
+    const horizontal = run.split(/[\n\r]/u)[0];
+    if (horizontal || !run) return horizontal;
+    const range = document.createRange();
+    range.setStart(node, start);
+    range.setEnd(node, start + run.length);
+    return [...range.getClientRects()].some(rect => rect.width > 0) ? ' ' : '';
+  };
+  const lead = text.match(/^[\t\n\r ]*/u)[0];
+  if (lead.length === text.length) return edge(text, 0);
+  const tail = text.match(/[\t\n\r ]*$/u)[0];
+  const end = text.length - tail.length;
+  return edge(lead, 0) + text.slice(lead.length, end).replace(/[\t\n\r ]+/gu, ' ') + edge(tail, end);
+}
+const renderedTextScript = { content: 'window.__praxisRenderedText = ' + renderedText + ';' };
+
+// Fixed DOM cases for renderedText, run before any scenario so CI exercises the normaliser itself.
+async function selfTest() {
+  const page = await browser.newPage();
+  try {
+    await page.setContent('<!doctype html><body></body>');
+    await page.evaluate(renderedTextScript.content);
+    const results = await page.evaluate(cases => cases.map(([input, mode, layout]) => {
+      const holder = document.createElement(layout === 'block' ? 'div' : 'p');
+      holder.style.whiteSpace = mode;
+      if (layout === 'hidden') holder.hidden = true;
+      const tag = layout === 'block' ? 'div' : 'span';
+      const before = document.createElement(tag), after = document.createElement(tag);
+      before.textContent = 'A'; after.textContent = 'B';
+      const node = document.createTextNode(input);
+      holder.append(before, node, after);
+      document.body.replaceChildren(holder);
+      return window.__praxisRenderedText(node);
+    }), textCases.map(([input, mode, layout]) => [input, mode, layout]));
+    const failures = textCases.map(([input, mode, layout, expected], i) => ({ input, mode, layout, expected, got: results[i] }))
+      .filter(result => result.got !== result.expected);
+    assert.deepEqual(failures, [], 'renderedText self-test');
+    console.log(textCases.length, 'text normalisation cases passed');
+  } finally { await page.close(); }
+}
+const textCases = [
+  // input, white-space, layout (inline | block | hidden), expected
+  ['a b', 'normal', 'inline', 'a b'], ['a  b', 'normal', 'inline', 'a b'], ['a\t\n b', 'normal', 'inline', 'a b'],
+  ['a\fb', 'normal', 'inline', 'a\fb'], ['a\u00a0b', 'normal', 'inline', 'a\u00a0b'], ['\u202f', 'normal', 'inline', '\u202f'],
+  ['\u2009', 'normal', 'inline', '\u2009'], ['\u3000', 'normal', 'inline', '\u3000'],
+  ['\n', 'normal', 'inline', ' '], ['\r', 'normal', 'inline', ' '], ['\n    ', 'normal', 'inline', ' '],
+  ['\n    ', 'normal', 'block', ''], ['\n    ', 'normal', 'hidden', ''],
+  [' a', 'normal', 'inline', ' a'], ['a ', 'normal', 'inline', 'a '], ['a\t', 'normal', 'inline', 'a\t'],
+  ['a\n    ', 'normal', 'inline', 'a '], ['a\n    ', 'normal', 'block', 'a'], ['  a b  ', 'nowrap', 'inline', '  a b  '],
+  ['a\nb', 'pre-wrap', 'inline', 'a\nb'], ['a  b', 'pre-wrap', 'inline', 'a  b'], ['a\tb', 'pre', 'inline', 'a\tb'],
+  ['a  b', 'break-spaces', 'inline', 'a  b'],
+  ['a  \n  b', 'pre-line', 'inline', 'a\nb'], ['a\t b', 'pre-line', 'inline', 'a b'], ['a\nb', 'pre-line', 'inline', 'a\nb'],
+];
+
 async function preview(tree, run) {
   const child = spawn(process.execPath, ['scripts/ui-preview.mjs', '--exit-with-parent'],
     { cwd: resolve(tree), stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, PRAXIS_PREVIEW_NOW: clock } });
@@ -46,6 +112,7 @@ async function observe(origin, tree, scenario, locale, migrated) {
   page.setDefaultTimeout(8000);
   await page.clock.setFixedTime(new Date(clock));
   await page.addInitScript(installProbe, scenario);
+  await page.addInitScript(renderedTextScript);
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => {
     if (message.type() === 'error' && !message.text().includes('Failed to load resource')) errors.push(message.text());
@@ -71,17 +138,7 @@ async function observe(origin, tree, scenario, locale, migrated) {
   const trace = () => page.evaluate(() => window.probe.calls);
   async function record(name) {
     const state = await page.evaluate(() => {
-      // HTML collapses only ASCII whitespace, so NBSP and other Unicode spaces stay content (no \s, no trim()).
-      // A run that contains a line break is template indentation; its horizontal part before the first line
-      // break is deliberate. That applies at both ends, and to a node that is only whitespace.
-      const ascii = /[\t\n\f\r ]+/gu;
-      const edge = run => run.split(/[\n\f\r]/u)[0];
-      const norm = text => {
-        const lead = text.match(/^[\t\n\f\r ]*/u)[0];
-        if (lead.length === text.length) return edge(text);
-        const tail = text.match(/[\t\n\f\r ]*$/u)[0];
-        return edge(lead) + text.slice(lead.length, text.length - tail.length).replace(ascii, ' ') + edge(tail);
-      };
+      const norm = window.__praxisRenderedText;
       const active = document.activeElement;
       const root = document.querySelector('.watchdog');
       const nodes = [...root.querySelectorAll('*')].filter(el => !el.closest('dialog:not([open])'));
@@ -94,7 +151,7 @@ async function observe(origin, tree, scenario, locale, migrated) {
           el.getAttribute('href'), el.getAttribute('name'), el.getAttribute('type'), el.disabled ?? null,
           el.matches('input,textarea,select') ? el.value : null,
           // Each text node separately: Chromium shapes a phrase split across nodes differently (S8-R02).
-          [...el.childNodes].filter(n => n.nodeType === 3).map(n => norm(n.data)).filter(Boolean)]),
+          [...el.childNodes].filter(n => n.nodeType === 3).map(norm).filter(Boolean)]),
       };
     });
     assert.equal(state.language, locale);
@@ -139,6 +196,7 @@ async function collect(checkout, tree, migrated) {
   return observations;
 }
 try {
+  await selfTest();
   const expected = values.base ? await collect(values.base, 'base', false) : JSON.parse(await readFile(fixture, 'utf8'));
   if (values.reference) await writeFile(fixture, JSON.stringify(expected, null, 2) + '\n');
   else {
