@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } fr
 import { label, lang } from '../web/praxis/watchdog-copy.mjs';
 import { requestPraxis } from '../web/praxis/http.js';
 import { evidenceDraft, matchService } from '../web/praxis/watchdog-inbox.mjs';
+import { enablePush, disablePush } from '../web/praxis/watchdog-notifications.mjs';
 import { adjacentMonth } from '../web/praxis/watchdog-finance.mjs';
 import { action, empty, panels, type PanelState, type WatchData } from './WatchPanels';
 
@@ -154,7 +155,9 @@ export function Watchdog() {
     }
     control.disabled = true;
     try {
-      if (name.startsWith('source-')) {
+      if (name === 'push-enable') await enablePush(data.push, mutate);
+      else if (name === 'push-disable') await disablePush(mutate);
+      else if (name.startsWith('source-')) {
         const source = panel.sources!.items[Number(id)]!;
         const result = await mutate('mail-sources', 'PUT', {
           mode: source.mode, mailboxId: source.mailbox_id, enabled: name !== 'source-disable', restart: name === 'source-restart',
