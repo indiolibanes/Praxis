@@ -129,16 +129,16 @@ function detail(item: Subscription, data: WatchData, message: string) {
     ...item.documents].filter(entry => entry.url && /^https:\/\//i.test(entry.url));
   return <div className="watch-editor">
     <header><h3 id="watch-dialog-title">{item.name}</h3>{action('close', 'close-dialog')}</header>
-    <p>{label(item.status)} · {formatMoney(item.amount)}</p>
-    <p>{label('intent')} · {label(item.intent)}</p>
+    <p>{label(item.status) + ' · ' + formatMoney(item.amount)}</p>
+    <p>{label('intent') + ' · ' + label(item.intent)}</p>
     {item.email && <p>{item.email}</p>}
     {item.notes && <p className="watch-notes">{item.notes}</p>}
-    {item.amount?.fx && <p>{formatMoney({ minor: item.amount.fx.brlMinor, currency: 'BRL' })} · {item.amount.fx.source} · {dateText(item.amount.fx.date, data)}</p>}
+    {item.amount?.fx && <p>{formatMoney({ minor: item.amount.fx.brlMinor, currency: 'BRL' }) + ' · ' + item.amount.fx.source + ' · ' + dateText(item.amount.fx.date, data)}</p>}
     {!!links.length && <ul>{links.map(({ url, label }, i) =>
       <li key={i}><a href={url} target="_blank" rel="noopener noreferrer">{label}</a></li>)}</ul>}
     <h4>{label('ledger')}</h4>{!!ledger.length && <ul className="watch-list">{ledger.map((row, i) => <li key={i}>
-      <span>{label(row.kind)} · {dateText(row.occurredAt, data)}</span><strong>{row.previousAmount &&
-        <><small>{label('updatedPrice')} {formatMoney(row.previousAmount)}</small> → </>}{formatMoney(row.amount)}</strong>
+      <span>{label(row.kind) + ' · ' + dateText(row.occurredAt, data)}</span><strong>{row.previousAmount &&
+        <><small>{label('updatedPrice') + ' ' + formatMoney(row.previousAmount)}</small>{' → ' + formatMoney(row.amount)}</>}{!row.previousAmount && formatMoney(row.amount)}</strong>
     </li>)}</ul>}
     <div className="watch-actions">{action('addLedger', 'add-ledger', item.id)}{action('edit', 'edit-subscription', item.id)}
       {action('delete', 'delete-subscription', item.id)}</div>

@@ -129,12 +129,12 @@ function finance(s: Summary, currency: string) {
     </section>
     <section className="watch-financial-section"><h3>{label('byCurrency')}</h3><div className="watch-currency-list">
       {s.monthlyEquivalent.amounts.length ? s.monthlyEquivalent.amounts.map(a =>
-        <span key={a.currency} className="praxis-chip">{a.currency} · {formatMoney(a)}</span>) : <p className="watch-muted">—</p>}
+        <span key={a.currency} className="praxis-chip">{a.currency + ' · ' + formatMoney(a)}</span>) : <p className="watch-muted">—</p>}
     </div></section>
     <section className="watch-financial-section"><dl className="watch-outcomes">{outcomes.map(([key, caption]) =>
       <div key={key}><dt>{label(caption)}</dt><dd>{totalValue(s[key])}</dd>{note(s[key])}</div>)}</dl></section>
     <div className="watch-chart-group"><label className="watch-currency-control">{label('currency')}
-      <select data-finance-currency="" defaultValue={currency}><option value="normalized">{label('converted')} · BRL</option>
+      <select data-finance-currency="" defaultValue={currency}><option value="normalized">{label('converted') + ' · BRL'}</option>
         {[...currencies].map(code => <option key={code} value={code}>{code}</option>)}</select></label>
       <div className="watch-overview">{bars(s.category, currency, 'byCategory')}{bars(s.history.slice(0, 12), currency, 'history')}</div>
     </div>
@@ -175,10 +175,10 @@ function inbox(state: WatchData, sources?: Sources) {
   return <><h3>{label('inbox')}</h3>
     {state.evidence.length ? <ul className="watch-list">{state.evidence.map(item =>
       <li key={item.id}><div className="watch-evidence">
-        <h4>{label(item.kind === 'trial' ? 'trialNotice' : item.kind)} · {item.senderDomain ?? label('unknown')}</h4>
-        <p>{label(item.state === 'pending' ? 'review' : item.state)}{item.receivedAt && ' · ' + dateText(item.receivedAt, state)}</p>
-        {!!item.dates.length && <p>{label('candidateDates')} · {item.dates.map(day => dateText(day, state)).join(' · ')}</p>}
-        {!!item.amounts.length && <p>{label('candidateAmounts')} · {item.amounts.map(formatMoney).join(' · ')}</p>}
+        <h4>{label(item.kind === 'trial' ? 'trialNotice' : item.kind) + ' · ' + (item.senderDomain ?? label('unknown'))}</h4>
+        <p>{label(item.state === 'pending' ? 'review' : item.state) + (item.receivedAt ? ' · ' + dateText(item.receivedAt, state) : '')}</p>
+        {!!item.dates.length && <p>{label('candidateDates') + ' · ' + item.dates.map(day => dateText(day, state)).join(' · ')}</p>}
+        {!!item.amounts.length && <p>{label('candidateAmounts') + ' · ' + item.amounts.map(formatMoney).join(' · ')}</p>}
         {!!item.ambiguity && <p>{label('ambiguous')}</p>}
       </div>{item.state === 'pending' && <div className="watch-actions">
         {['renewal', 'trial', 'signup'].includes(item.kind) && action('evidenceDraft', 'evidence-draft', item.id)}
@@ -186,10 +186,9 @@ function inbox(state: WatchData, sources?: Sources) {
       : empty('evidenceEmpty')}
     {sources && (!sources.enabled ? empty('inboxPending', mail) : <section className="watch-mail-sources"><h3>{label('sources')}</h3>
       {sources.items.length ? <ul className="watch-list">{sources.items.map((item, index) => <li key={index}>
-        <div><strong>{item.address ?? item.mailbox_id}</strong><p>{item.protocol?.toUpperCase() ?? label('unknown')}
-          {item.enabled ? ' · ' + (item.failures ? label('syncFailed') : item.synced_at
-            ? label('syncCompleted') + ' ' + dateText(item.synced_at, state) : label('syncPending')) : ''}</p></div>
-        <div className="watch-actions">{!!item.available && <label>{label('lookback')} <input aria-label={label('lookback')}
+        <div><strong>{item.address ?? item.mailbox_id}</strong><p>{(item.protocol?.toUpperCase() ?? label('unknown')) + (item.enabled ? ' · ' + (item.failures ? label('syncFailed') : item.synced_at
+            ? label('syncCompleted') + ' ' + dateText(item.synced_at, state) : label('syncPending')) : '')}</p></div>
+        <div className="watch-actions">{!!item.available && <label>{label('lookback') + ' '}<input aria-label={label('lookback')}
           className="watch-lookback" type="number" min="1" max="180" defaultValue="30" /></label>}
           {!!item.available && (item.enabled ? action('restartSource', 'source-restart', index) : action('enableSource', 'source-enable', index))}
           {!!item.enabled && action('disableSource', 'source-disable', index)}</div>
@@ -217,7 +216,7 @@ export function panels(state: WatchData, panel: PanelState, link: (key: string, 
     case 'refunds': return <><header className="watch-section-head"><h3>{label('refunds')}</h3>
       {!!subscriptions.length && action('addCase', 'add-case', '', true)}</header>
       {cases.length ? <ul className="watch-list">{cases.map(item => <li key={item.id}>
-        <div><strong>{name(item.subscription_id)}</strong><p>{label(item.kind)}{item.deadlineOn ? ' · ' + dateText(item.deadlineOn, state) : ''}</p></div>
+        <div><strong>{name(item.subscription_id)}</strong><p>{label(item.kind) + (item.deadlineOn ? ' · ' + dateText(item.deadlineOn, state) : '')}</p></div>
         <span className="watch-card-state">{label(item.status)}</span>
         <div className="watch-case-amount"><strong>{formatMoney(item.status === 'received' ? item.receivedAmount : item.amount)}</strong>
           {action('edit', 'edit-case', item.id)}</div></li>)}</ul> : empty('noCases', !subscriptions.length && action('add', 'add-subscription'))}</>;
