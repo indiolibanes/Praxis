@@ -23,18 +23,92 @@ jobs:
           }
           checkout base e91616eb09a4d9f30cdcb4e1e65b10109d7c922219316442a0c6b300537af0d8
           checkout head 5d825a20815d53efe4b7e376e06da149e03c40f66d6ad8d497e8e14fcf3f8d9e
-          for tree in base head; do
-            (cd "$tree" && find web/praxis/dist -type f -print0 | sort -z | xargs -0 sha256sum > "../results/$tree.sha256")
-          done
           cd head
-          for route in applications opportunities profile radar watchdog webmail; do
-            echo "Paired $route"
-            node scripts/ui-$route-check.mjs --verify --base ../base --output "../results/$route" | tee "../results/$route.log"
-            test "${PIPESTATUS[0]}" = 0
-          done
-          for tree in base head; do
-            (cd "../$tree" && node scripts/ui-text-layout.mjs "../results/layout-$tree" > "../results/layout-$tree.log") || echo "Inspect layout $tree"
-          done
+          cat > scripts/probe.mjs <<'JS'
+          import {chromium} from 'playwright-core';
+          import {spawn} from 'node:child_process';
+          import {once} from 'node:events';
+          import {createInterface} from 'node:readline';
+          import {writeFileSync,appendFileSync,existsSync,mkdirSync,readFileSync} from 'node:fs';
+          import {createHash} from 'node:crypto';
+          import assert from 'node:assert/strict';
+          import {resolve} from 'node:path';
+          
+          const output=resolve('../results');
+          mkdirSync(output+'/frames',{recursive:true});
+          const fixed='2026-06-15T15:00:00Z';
+          const spec=readFileSync('scripts/ui-equivalence.mjs','utf8');
+          const routes=Function(spec.slice(spec.indexOf('const views ='),spec.indexOf('async function preview'))+'return routes')();
+          assert.equal(Object.keys(routes).length,30);
+          const browser=await chromium.launch({executablePath:process.env.PRAXIS_TEST_CHROMIUM});
+          async function measure(tree,name,path,i){
+           const cpu=i>=12&&i<24?4:1, latency=i>=24?150:0;
+           const proc=spawn(process.execPath,['scripts/ui-preview.mjs','--exit-with-parent',...(name==='radar'?['--member']:[])],{cwd:resolve('..',tree),stdio:['pipe','pipe','inherit'],env:{...process.env,PRAXIS_PREVIEW_NOW:fixed}});
+           const lines=createInterface({input:proc.stdout});
+           let page;
+           try{
+            const [origin]=await once(lines,'line',{signal:AbortSignal.timeout(20000)});
+            assert.match(origin,/^http:\/\/127\.0\.0\.1:\d+$/);
+            if(path.endsWith('=')){
+             const endpoint=name==='application'?'praxis/v1/applications':'praxis-opportunities/v1/opportunities';
+             const data=await (await fetch(origin+'/api/'+endpoint)).json();
+             path+=encodeURIComponent(data.items[0].id);
+            }
+            page=await browser.newPage({locale:'pt-BR',timezoneId:'America/Campo_Grande',viewport:{width:1200,height:900},reducedMotion:'reduce',serviceWorkers:'block'});
+            const errors=[],assets=[];
+            page.on('pageerror',e=>errors.push(e.message));
+            page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
+            page.on('response',r=>{if(r.status()>=400) errors.push(r.status()+' '+new URL(r.url()).pathname)});
+            await page.route('**/*',r=>{const url=new URL(r.request().url());if(url.origin!==origin){errors.push('external');return r.abort()} if(url.pathname.startsWith('/assets/')) assets.push(url.pathname);return r.continue()});
+            await page.clock.setFixedTime(new Date(fixed));
+            const cdp=await page.context().newCDPSession(page);
+            await cdp.send('Performance.enable');
+            await cdp.send('Emulation.setCPUThrottlingRate',{rate:cpu});
+            if(latency){await cdp.send('Network.enable');await cdp.send('Network.emulateNetworkConditions',{offline:false,latency,downloadThroughput:-1,uploadThroughput:-1})}
+            await page.addInitScript(()=>{
+              window.csp=[];
+              document.addEventListener('securitypolicyviolation',e=>window.csp.push(e.effectiveDirective));
+              const obs=new MutationObserver(()=>{
+                const root=document.querySelector('[data-praxis-results]');
+                if(root?.textContent.trim()){performance.mark('first-content');obs.disconnect()}
+              });
+              obs.observe(document,{subtree:true,childList:true,characterData:true});
+            });
+            await page.goto(origin+path,{waitUntil:'networkidle'});
+            await page.waitForFunction(()=>performance.getEntriesByName('first-content').length>0,null,{timeout:10000});
+            await page.evaluate(()=>document.fonts.ready);
+            const metrics=await page.evaluate(()=>({first:performance.getEntriesByName('first-content')[0].startTime,js:performance.getEntriesByType('resource').filter(e=>/\.m?js$/.test(e.name)).reduce((a,e)=>a+e.decodedBodySize,0),csp:window.csp}));
+            metrics.script=(await cdp.send('Performance.getMetrics')).metrics.find(m=>m.name==='ScriptDuration').value*1000;
+            assert.deepEqual(metrics.csp,[]);assert.ok(assets.length>0&&metrics.js>0);
+            assert.ok(assets.every(p=>existsSync(resolve('..',tree,'web/praxis/dist'+p))));
+            const frames={};
+            for(const width of [1200,390]){
+             if(width===390)await page.setViewportSize({width,height:900});
+             await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
+             const bytes=await page.screenshot({animations:'disabled',fullPage:true});
+             const hash=createHash('sha256').update(bytes).digest('hex');
+             frames[width]=hash;
+             if(!existsSync(output+'/frames/'+hash+'.png'))writeFileSync(output+'/frames/'+hash+'.png',bytes);
+            }
+            assert.deepEqual(errors,[]);
+            appendFileSync(output+'/probes.jsonl',JSON.stringify({tree,name,i,cpu,latency,metrics,assets,frames})+'\n');
+           }finally{await page?.close();lines.close();proc.kill()}
+          }
+          try{
+           for(let i=0;i<30;i++){
+            console.log('Round',i);
+            for(const [name,path] of Object.entries(routes)){
+             console.log(name);
+             for(const tree of i%2?['head','base']:['base','head']){
+              try{await measure(tree,name,path,i)}catch(e){console.error(name,i,tree,e.message);appendFileSync(output+'/errors.jsonl',JSON.stringify({name,i,tree,message:e.message})+'\n')}
+             }
+            }
+           }
+          }finally{await browser.close()}
+          assert.ok(!existsSync(output+'/errors.jsonl'));
+          
+          JS
+          node scripts/probe.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
