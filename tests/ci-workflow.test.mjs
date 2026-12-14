@@ -69,26 +69,26 @@ test('CI verifies opportunity and local handoff behaviour after Applications', (
 
 test('CI checks profile observations after Opportunities', () => {
   const run = parse(workflow).jobs.test.steps.find(step => step.run?.includes('node scripts/ui-check.mjs')).run;
-  assert.match(run, /node scripts\/ui-opportunities-check\.mjs --verify --migrated\s+PRAXIS_TEST_CHROMIUM=.* node scripts\/ui-profile-check\.mjs --verify/);
+  assert.match(run, /node scripts\/ui-opportunities-check\.mjs --verify\s+PRAXIS_TEST_CHROMIUM=.* node scripts\/ui-profile-check\.mjs --verify/);
 });
 
 test('CI runs every profile scenario against the migrated Accounts route', () => {
   const run = parse(workflow).jobs.test.steps.find(step => step.run?.includes('node scripts/ui-check.mjs')).run;
   const line = run.split('\n').find(text => text.includes('node scripts/ui-profile-check.mjs'));
-  assert.match(line, /--verify --migrated --routes (accounts|accounts,resume)(\s|$)/);
+  assert.match(line, /--verify(\s|$)/);
   assert.doesNotMatch(line, /--scenario/);
 });
 
 test('CI verifies all migrated Radar scenarios after the profile suite', () => {
   const run = parse(workflow).jobs.test.steps.find(step => step.run?.includes('node scripts/ui-check.mjs')).run;
-  assert.match(run.trim(), /ui-profile-check\.mjs --verify --migrated --routes accounts,resume\s+PRAXIS_TEST_CHROMIUM=.* node scripts\/ui-radar-check\.mjs --verify --migrated\s+PRAXIS_TEST_CHROMIUM=.* node scripts\/ui-watchdog-check\.mjs --verify --migrated\s+PRAXIS_TEST_CHROMIUM=.* node scripts\/ui-webmail-check\.mjs --verify$/);
+  assert.match(run.trim(), /ui-profile-check\.mjs --verify\s+PRAXIS_TEST_CHROMIUM=.* node scripts\/ui-radar-check\.mjs --verify\s+PRAXIS_TEST_CHROMIUM=.* node scripts\/ui-watchdog-check\.mjs --verify\s+PRAXIS_TEST_CHROMIUM=.* node scripts\/ui-webmail-check\.mjs --verify$/);
 });
 
 test('CI checks every Watchdog language and scenario after Radar', () => {
   const run = parse(workflow).jobs.test.steps.find(step => step.run?.includes('node scripts/ui-check.mjs')).run;
   const commands = run.split('\n').filter(line => line.includes('node scripts/ui-watchdog-check.mjs'));
   assert.equal(commands.length, 1);
-  assert.ok(commands[0].endsWith('node scripts/ui-watchdog-check.mjs --verify --migrated'));
+  assert.ok(commands[0].endsWith('node scripts/ui-watchdog-check.mjs --verify'));
 });
 
 test('CI checks the complete Webmail matrix against the frozen legacy reference', () => {

@@ -90,6 +90,8 @@ function samplePdf(text) {
   return Buffer.from(pdf + 'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
 }
 const builtAssets = (await readdir('web/praxis/dist/assets')).sort();
+assert.equal(JSON.parse(await readFile("web/praxis/dist/assets/radar.webmanifest", "utf8")).id, "/personal-radar");
+for (const entry of ["praxis", "mail", "radar", "watchdog"]) assert.ok(!builtAssets.includes(entry + ".js"), "Retired entry: " + entry);
 // What the built pages point to. Anything else in the report is loaded later (a lazy chunk or a worker).
 const referenced = new Set();
 for (const page of ['index.html', 'subscriptions.html', 'webmail.html', '404.html']) {
@@ -121,7 +123,7 @@ for (const name of builtAssets) {
   sizes[name] = { bytes: file.length, gzip: gzipSync(file).length };
 }
 // A build that silently loses an entry point must fail here, not in production.
-for (const name of ['praxis.js', 'praxis.css', 'standalone.js', 'mail.js', 'webmail-view.js', 'watchdog.js', 'subscriptions.js', 'radar.js', 'personal-radar.js', 'radar-extract.js', 'radar-pdf.mjs']) {
+for (const name of ['praxis.css', 'standalone.js', 'standalone-runtime.js', 'applications.js', 'opportunities.js', 'handoff.js', 'accounts.js', 'resume.js', 'webmail-view.js', 'subscriptions.js', 'personal-radar.js', 'radar-extract.js', 'radar-pdf.mjs']) {
   assert.ok(sizes[name]?.bytes > 0, 'Missing or empty bundle: ' + name);
 }
 assert.ok(Object.keys(sizes).some(name => /^radar-[A-Z0-9]+\.js$/.test(name)), 'Missing hashed radar chunk');
@@ -540,12 +542,8 @@ try {
   assert.deepEqual([...requestedBy.get('webmail-view.js')].sort(), ['mail', 'navigation']);
   assert.ok(!requestedBy.has('watchdog.js'), 'Legacy Watchdog loaded');
   assert.deepEqual([...requestedBy.get('subscriptions.js')].sort(), ['navigation', 'watchdog']);
-  // Only the rollback entry's private extractor is allowed to remain idle.
-  const legacy = await readFile('web/praxis/dist/assets/radar.js', 'utf8');
-  const rollback = legacy.match(/import\("\.\/(radar-[A-Z0-9]+\.js)"\)/)?.[1];
-  assert.ok(rollback && sizes[rollback], 'Missing legacy Radar extractor');
   for (const file of Object.keys(sizes).filter(name => /^radar-.*\.m?js$/.test(name))) {
-    assert.deepEqual([...(requestedBy.get(file) ?? [])], file === rollback ? [] : ['member'], file);
+    assert.deepEqual([...(requestedBy.get(file) ?? [])], ['member'], file);
   }
   assert.ok(!requestedBy.has('radar.js'), 'Legacy Radar loaded');
   assert.deepEqual([...requestedBy.get('personal-radar.js')], ['member']);

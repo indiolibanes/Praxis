@@ -1,3 +1,4 @@
+import { checkBaseline } from './ui-baseline.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -11,19 +12,15 @@ import { cases } from './ui-profile-cases.mjs';
 
 const { values } = parseArgs({ options: {
   base: { type: 'string' },
-  'base-migrated': { type: 'boolean' },
   head: { type: 'string', default: '.' },
   output: { type: 'string', default: 'dist/profile-scenarios' },
   verify: { type: 'boolean' },
-  reference: { type: "boolean" },
-  migrated: { type: 'boolean' },
-  // Routes that --migrated treats as React-owned; résumé joins accounts when its unit lands.
-  routes: { type: 'string', default: 'accounts,resume' },
   scenario: { type: 'string' },
 } });
+checkBaseline(values.base);
 const scenarios = Object.entries(cases).filter(([name]) => !values.scenario || name === values.scenario);
 assert.ok(scenarios.length, 'No matching scenario');
-assert.ok(values.base || values.verify || values.reference, 'Use --verify or supply --base <built checkout>');
+assert.ok(values.base || values.verify, 'Use --verify or supply --base <built checkout>');
 const clock = '2026-06-15T15:00:00Z';
 const output = resolve(values.output);
 await mkdir(output, { recursive: true });
@@ -49,7 +46,7 @@ const fixture = new URL('../tests/profile-observations.json', import.meta.url);
 const browser = await chromium.launch({ executablePath: process.env.PRAXIS_TEST_CHROMIUM || 'google-chrome' });
 const sleep = page => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true)))));
 
-async function record(origin, scenario, migrated) {
+async function record(origin, scenario) {
   const page = await browser.newPage({ locale: 'pt-BR', reducedMotion: 'reduce' });
   page.setDefaultTimeout(9000);
   const requests = [], assets = [], errors = [], observations = [], dialogs = [];
@@ -72,9 +69,8 @@ async function record(origin, scenario, migrated) {
     const route = view.split('&')[0];
     if (['accounts','resume'].includes(route)) {
       const loaded = assets.slice(start);
-      const react = migrated && values.routes.split(',').includes(route);
-      assert.equal(loaded.filter(p => p === '/assets/praxis.js').length, react ? 0 : 1);
-      if (react && scenario !== cases.denial) assert.equal(loaded.filter(p => p === '/assets/' + route + '.js').length, 1);
+      assert.equal(loaded.filter(p => p === '/assets/praxis.js').length, 0);
+      if (scenario !== cases.denial) assert.equal(loaded.filter(p => p === '/assets/' + route + '.js').length, 1);
     }
   };
   // dom = false records only the measured `extra` and the requests, for checks whose markup differs by design.
@@ -99,7 +95,7 @@ async function record(origin, scenario, migrated) {
     observations.push({ key, checkpoint, extra, dialogs: dialogs.splice(0), requests: requests.splice(0) });
   };
   try {
-    await scenario({ page, goto, capture, origin, browser, migrated: migrated && values.routes.split(',').includes('resume'), routes: migrated ? values.routes.split(',') : [], requests, dialogs, confirm: value => { accept = value; } });
+    await scenario({ page, goto, capture, origin, browser, migrated: true, routes: ['accounts', 'resume'], requests, dialogs, confirm: value => { accept = value; } });
     assert.deepEqual(errors, []);
     const ids = new Map();
     return JSON.parse(JSON.stringify(observations).replace(/(?:exp|chips|edu|course)-[a-z0-9]{8}\b|acct_[a-z0-9_-]{10,}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}/gi, id => {
@@ -109,12 +105,12 @@ async function record(origin, scenario, migrated) {
   } finally { await page.close(); }
 }
 
-async function collect(checkout, label, migrated) {
+async function collect(checkout, label) {
   const summary = {};
   for (const [name, scenario] of scenarios) {
     console.log(label, name);
     await withPreview(checkout, async origin => {
-      const observations = await record(origin, scenario, migrated);
+      const observations = await record(origin, scenario);
       await writeFile(resolve(output, label + '-' + name + '.json'), JSON.stringify(observations, null, 2));
       summary[name] = observations.map(({key, checkpoint, extra, dialogs, requests}) =>
         ({ key, text: checkpoint ? digest(checkpoint.text) : null, dom: checkpoint ? digest(JSON.stringify(checkpoint)) : null, extra, dialogs, requests }));
@@ -124,15 +120,10 @@ async function collect(checkout, label, migrated) {
 }
 
 try {
-  if (values.reference) {
-    assert.ok(!values.scenario && !values.migrated && values.base);
-    await writeFile(fixture, JSON.stringify(await collect(values.base, 'base', false), null, 2) + '\n');
-  } else {
-    const expected = values.base ? await collect(values.base, 'base', Boolean(values['base-migrated'])) : JSON.parse(await readFile(fixture));
-    const actual = await collect(values.head, 'head', values.migrated);
-    // A full run must cover every reviewed scenario, so a dropped case cannot pass silently (audit S6-R02).
-    if (!values.scenario) assert.deepEqual(Object.keys(cases).sort(), Object.keys(expected).sort(), 'Scenario set differs from the reviewed observations');
-    for (const [name] of scenarios) assert.deepEqual(actual[name], expected[name], name);
-    console.log(scenarios.length, 'profile scenarios passed');
-  }
+  const expected = values.base ? await collect(values.base, 'base') : JSON.parse(await readFile(fixture));
+  const actual = await collect(values.head, 'head');
+  // A full run must cover every reviewed scenario, so a dropped case cannot pass silently (audit S6-R02).
+  if (!values.scenario) assert.deepEqual(Object.keys(cases).sort(), Object.keys(expected).sort(), 'Scenario set differs from the reviewed observations');
+  for (const [name] of scenarios) assert.deepEqual(actual[name], expected[name], name);
+  console.log(scenarios.length, 'profile scenarios passed');
 } finally { await browser.close(); }

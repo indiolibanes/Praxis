@@ -1,3 +1,4 @@
+import { checkBaseline } from './ui-baseline.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -10,11 +11,11 @@ import { chromium } from 'playwright-core';
 import { uploads, word } from './ui-radar-cases.mjs';
 
 const { values } = parseArgs({ options: {
-  'base-migrated': { type: 'boolean' },
   head: { type: 'string', default: '.' }, base: { type: 'string' },
-  verify: { type: 'boolean' }, migrated: { type: 'boolean' }, reference: { type: 'boolean' },
+  verify: { type: 'boolean' },
   scenario: { type: 'string' }, output: { type: 'string', default: 'dist/radar-scenarios' },
 } });
+checkBaseline(values.base);
 assert.ok(values.verify || values.base);
 const fixture = new URL('../tests/radar-observations.json', import.meta.url);
 const digest = data => createHash('sha256').update(data).digest('hex');
@@ -34,7 +35,7 @@ async function preview(tree, member, run) {
   } finally { lines.close(); child.kill(); }
 }
 
-async function record(origin, name, migrated, run) {
+async function record(origin, name, run, splitUnzip) {
   const page = await browser.newPage({ locale: 'pt-BR', reducedMotion: 'reduce' });
   page.setDefaultTimeout(10000);
   const trace = [], assets = [], errors = [], states = [];
@@ -105,11 +106,11 @@ async function record(origin, name, migrated, run) {
     await ready();
   };
   try {
-    await run({ page, origin, load, button, status, ready, field, skills, capture, trace, assets, stored, upload, migrated });
+    await run({ page, origin, load, button, status, ready, field, skills, capture, trace, assets, stored, upload, splitUnzip });
     assert.deepEqual(errors, []);
     assert.deepEqual(await page.evaluate(() => window.violations), []);
-    assert.equal(assets.filter(a => a === 'personal-radar.js').length, Number(migrated));
-    assert.equal(assets.filter(a => a === 'radar.js').length, Number(!migrated));
+    assert.equal(assets.filter(a => a === 'personal-radar.js').length, 1);
+    assert.equal(assets.filter(a => a === 'radar.js').length, 0);
     assert.ok(!assets.includes('praxis.js'));
     return { states, trace };
   } finally { await page.close(); }
@@ -118,7 +119,7 @@ async function record(origin, name, migrated, run) {
 for (const [id, name, make, code, message, suggested] of uploads) {
   for (const replace of [false, true]) {
     scenarios.set((replace ? 'replace-' : 'initial-') + id, async ctx => {
-      const { page, origin, load, upload, stored, assets, trace, status, button, skills, capture, migrated } = ctx;
+      const { page, origin, load, upload, stored, assets, trace, status, button, skills, capture, splitUnzip } = ctx;
       await load();
       const previous = word('NR-35');
       if (replace) await upload('prior.docx', previous);
@@ -150,11 +151,11 @@ for (const [id, name, make, code, message, suggested] of uploads) {
       const chunks = assets.slice(modules).filter(a => a.startsWith('radar-'));
       const pdf = code === 200 && /\.pdf$/i.test(name);
       assert.equal(chunks.includes('radar-pdf.mjs'), pdf);
-      if (!replace && migrated) {
+      if (!replace) {
         assert.equal(chunks.includes('radar-extract.js'), code === 200);
-        // DOCX needs the entry and the static unzip helper only.
+        // Only the Stage 9 build shares a separate unzip helper.
         assert.equal(chunks.filter(name => /^radar-[A-Z0-9]+\.js$/.test(name)).length,
-          code !== 200 ? 0 : pdf ? 2 : 1);
+          code !== 200 ? 0 : Number(pdf) + Number(splitUnzip));
       }
       if (code !== 200) assert.deepEqual(chunks, []);
       await capture();
@@ -248,7 +249,7 @@ scenarios.set('remove', async ({ page, load, upload, stored, button, status, cap
 // must be impossible until the first result is visible (owner decision R02).
 for (const method of ['PUT', 'DELETE']) {
   scenarios.set('pending-' + method.toLowerCase(), async ctx => {
-    const { page, load, field, upload, ready, button, stored, trace, capture, migrated } = ctx;
+    const { page, load, field, upload, ready, button, stored, trace, capture } = ctx;
     await load();
     const prior = word('NR-10');
     const next = word('SEP');
@@ -273,10 +274,10 @@ for (const method of ['PUT', 'DELETE']) {
         await (replacing ? save : remove).click();
         const code = await Promise.race([started.promise, done.then(() => assert.fail('Unexpected early response'))]);
         assert.equal(code, fail ? undefined : 200);
-        assert.equal(await save.isDisabled(), replacing || migrated, 'upload during ' + method);
-        assert.equal(await remove.isDisabled(), !replacing || migrated, 'remove during ' + method);
-        assert.equal(await field.isDisabled(), replacing || migrated, 'picker during ' + method);
-        if (migrated) {
+        assert.equal(await save.isDisabled(), true, 'upload during ' + method);
+        assert.equal(await remove.isDisabled(), true, 'remove during ' + method);
+        assert.equal(await field.isDisabled(), true, 'picker during ' + method);
+        {
           await (replacing ? remove : save).evaluate(node => node.click());
           assert.ok(await button('Salvar busca e alertas').isEnabled());
         }
@@ -298,7 +299,7 @@ for (const method of ['PUT', 'DELETE']) {
   });
 }
 
-scenarios.set('retired', async ({ page, load, field, button, stored, ready, migrated, trace }) => {
+scenarios.set('retired', async ({ page, load, field, button, stored, ready, trace }) => {
   await load();
   const hold = Promise.withResolvers();
   const started = Promise.withResolvers();
@@ -317,13 +318,13 @@ scenarios.set('retired', async ({ page, load, field, button, stored, ready, migr
   } finally { hold.resolve(); }
   await ready();
   assert.equal(await stored(), null);
-  assert.equal(await button('Usar sugestões').count(), migrated ? 0 : 1);
-  if (migrated) assert.equal(await page.locator('.praxis-radar p[role=status]').innerText(), 'Currículo removido.');
+  assert.equal(await button('Usar sugestões').count(), 0);
+  assert.equal(await page.locator('.praxis-radar p[role=status]').innerText(), 'Currículo removido.');
 });
 
-async function collect(tree, label, migrated) {
+async function collect(tree, label) {
   const result = {};
-  if (migrated) {
+  {
     const entry = await readFile(resolve(tree, 'web/praxis/dist/assets/personal-radar.js'));
     const pdf = await readFile(resolve(tree, 'web/praxis/dist/assets/radar-extract.js'), 'utf8');
     assert.ok(entry.length < 100_000 && !entry.includes('GlobalWorkerOptions'), 'PDF.js bundled in route');
@@ -332,7 +333,7 @@ async function collect(tree, label, migrated) {
   for (const [name, run] of scenarios) {
     if (values.scenario && name !== values.scenario) continue;
     console.log(label, name);
-    result[name] = await preview(tree, name !== 'owner', origin => record(origin, name, migrated, run));
+    result[name] = await preview(tree, name !== 'owner', origin => record(origin, name, run, label === 'base'));
   }
   assert.ok(Object.keys(result).length);
   await mkdir(values.output, { recursive: true });
@@ -340,14 +341,9 @@ async function collect(tree, label, migrated) {
   return result;
 }
 try {
-  const base = values.base ? await collect(values.base, 'base', !!values['base-migrated']) : JSON.parse(await readFile(fixture));
-  if (values.reference) {
-    assert.ok(values.base && !values['base-migrated'] && !values.migrated && !values.scenario);
-    await writeFile(fixture, JSON.stringify(base, null, 2) + '\n');
-  } else {
-    const head = await collect(values.head, 'head', !!values.migrated);
-    if (!values.scenario) assert.deepEqual(Object.keys(head), Object.keys(base));
-    for (const name in head) assert.deepEqual(head[name], base[name], name);
-    console.log(Object.keys(head).length, 'Radar scenarios passed');
-  }
+  const base = values.base ? await collect(values.base, 'base') : JSON.parse(await readFile(fixture));
+  const head = await collect(values.head, 'head');
+  if (!values.scenario) assert.deepEqual(Object.keys(head), Object.keys(base));
+  for (const name in head) assert.deepEqual(head[name], base[name], name);
+  console.log(Object.keys(head).length, 'Radar scenarios passed');
 } finally { await browser.close(); }

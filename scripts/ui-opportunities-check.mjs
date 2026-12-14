@@ -1,3 +1,4 @@
+import { checkBaseline } from './ui-baseline.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -15,9 +16,9 @@ const { values } = parseArgs({ options: {
   head: { type: 'string', default: '.' },
   output: { type: 'string', default: 'dist/opportunities-scenarios' },
   verify: { type: 'boolean' },
-  migrated: { type: 'boolean' },
   scenario: { type: 'string' },
 } });
+checkBaseline(values.base);
 const scenarios = Object.entries(cases).filter(([name]) => !values.scenario || name === values.scenario);
 assert.ok(scenarios.length, 'No matching scenario');
 assert.ok(values.base || values.verify, 'Use --verify or supply --base <built checkout>');
@@ -52,7 +53,7 @@ function normalized(value) {
       if (!ids.has(id)) ids.set(id, 'uuid-' + ids.size);
       return ids.get(id);
     },
-  ));
+ ));
 }
 
 function stateOfDocument() {
@@ -93,7 +94,7 @@ function stateOfDocument() {
   };
 }
 
-async function record(browser, origin, name, scenario, migrated) {
+async function record(browser, origin, name, scenario) {
   const page = await browser.newPage({
     viewport: { width: 1200, height: 900 }, locale: 'pt-BR', timezoneId: 'America/Campo_Grande',
     serviceWorkers: 'block', reducedMotion: name === 'entrance-motion' ? 'no-preference' : 'reduce',
@@ -125,7 +126,7 @@ async function record(browser, origin, name, scenario, migrated) {
     await scenario({ page, origin, snapshot, requests, browser });
     await snapshot();
     assert.deepEqual(errors, []);
-    if (migrated) {
+    {
       assert.equal(await page.locator('.praxis-match__fill[style]').count(), 0);
       if (name === 'handoff') {
         const field = page.getByLabel('Arquivos (opcional)');
@@ -158,12 +159,12 @@ async function record(browser, origin, name, scenario, migrated) {
   } finally { await page.close(); }
 }
 
-async function collect(browser, checkout, label, migrated) {
+async function collect(browser, checkout, label) {
   const result = {};
   for (const [name, scenario] of scenarios) {
     console.log(label, name);
     await withPreview(checkout, async origin => {
-      result[name] = await record(browser, origin, name, scenario, migrated);
+      result[name] = await record(browser, origin, name, scenario);
     });
     await writeFile(output + '/' + label + '.json', JSON.stringify(result, null, 2));
   }
@@ -171,8 +172,8 @@ async function collect(browser, checkout, label, migrated) {
 }
 const browser = await chromium.launch({ executablePath: process.env.PRAXIS_TEST_CHROMIUM || 'google-chrome' });
 try {
-  const base = values.base ? await collect(browser, values.base, 'base', false) : null;
-  const head = await collect(browser, values.head, 'head', Boolean(values.migrated));
+  const base = values.base ? await collect(browser, values.base, 'base') : null;
+  const head = await collect(browser, values.head, 'head');
   if (base) {
     const differences = Object.keys(base).filter(name => {
       try { assert.deepEqual(head[name].observed, base[name].observed); return false; }

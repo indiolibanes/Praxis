@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { dirname, resolve } from 'node:path';
+
+const text = file => readFileSync(file, 'utf8');
+test('the four reviewed browser references are immutable', () => {
+  const hashes = {
+    'tests/profile-observations.json': 'd7722bef44d5b949d894d4c11e36976a0543c1e579705c710cfa4d073bdc7680',
+    'tests/radar-observations.json': 'b882d36ffd8002f7a66153f97942744e3b764ad27227789f6d6966055f2d08d9',
+    'tests/watchdog-observations.json': '25d2a7583fd3a3f58bc311aeefe42d359d29fb70ac9e3d2803d9d4e69500a5c5',
+    'tests/webmail-observations.json': '414bee238a94603d46f1a5ef08c5260e0621e1bac5e840a8840e2e029949e0e6',
+  };
+  for (const [file, hash] of Object.entries(hashes)) {
+    assert.equal(createHash('sha256').update(readFileSync(file)).digest('hex'), hash, file);
+  }
+});
+
+test('the release preserves installation identity and notification scope', () => {
+  assert.equal(JSON.parse(text('web/praxis/radar.webmanifest')).id, '/personal-radar');
+  assert.ok(existsSync('web/praxis/watchdog-sw.js'));
+  assert.ok(text('scripts/build-pages.mjs').includes("resolve(output, 'watchdog-sw.js')"));
+});
+
+test('current project instructions link to existing local files', () => {
+  for (const file of ['README.md', 'AGENTS.md', 'CLAUDE.md', 'web/praxis/README.md']) {
+    for (const [, target] of text(file).matchAll(/\]\(([^)# ]+)/g)) {
+      if (/^(https?:|mailto:|\/)/.test(target)) continue;
+      assert.ok(existsSync(resolve(dirname(file), target)), file + ' links to ' + target);
+    }
+  }
+});
+
+test('React route checks cannot opt out of the full asset checks', () => {
+  for (const name of ['applications', 'opportunities', 'profile', 'radar', 'watchdog', 'webmail']) {
+    const code = text('scripts/ui-' + name + '-check.mjs');
+    assert.match(code, /checkBaseline\(\w+\.base\)/);
+    assert.doesNotMatch(code, /writeFile\(fixture|\b(?:values|v)\.(?:migrated|reference)/);
+  }
+  const shell = text('scripts/ui-shell-check.mjs');
+  assert.ok(shell.includes('assert.deepEqual(modules, [], name)'));
+  assert.ok(text('scripts/ui-check.mjs').includes("assert.ok(!requestedBy.has('radar.js')"));
+});

@@ -1,3 +1,4 @@
+import { checkBaseline } from './ui-baseline.mjs';
 // Reference generation is deliberately separate from single-tree verification.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -12,11 +13,11 @@ import { cases, installProbe } from './ui-watchdog-cases.mjs';
 
 const { values } = parseArgs({ options: {
   head: { type: 'string', default: '.' }, base: { type: 'string' },
-  'base-migrated': { type: 'boolean' }, verify: { type: 'boolean' }, migrated: { type: 'boolean' }, reference: { type: 'boolean' },
+ verify: { type: 'boolean' },
   scenario: { type: 'string' }, output: { type: 'string', default: 'dist/watchdog-scenarios' },
 } });
+checkBaseline(values.base);
 assert.ok(values.verify || values.base);
-if (values.reference) assert.ok(values.base && !values.scenario && !values.migrated);
 const fixture = new URL('../tests/watchdog-observations.json', import.meta.url);
 const digest = data => createHash('sha256').update(data).digest('hex');
 const api = '/api/praxis-watchdog/v1/';
@@ -38,7 +39,7 @@ async function preview(tree, run) {
   } finally { lines.close(); child.kill(); }
 }
 
-async function observe(origin, tree, scenario, locale, migrated) {
+async function observe(origin, tree, scenario, locale) {
   const page = await browser.newPage({ locale: 'pt-BR', timezoneId: 'America/Campo_Grande',
     serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 1200, height: 900 } });
   const path = '/subscriptions' + (locale === 'pt-BR' ? '' : '?lang=' + locale);
@@ -108,9 +109,9 @@ async function observe(origin, tree, scenario, locale, migrated) {
     assert.deepEqual(errors, []);
     assert.deepEqual(await page.evaluate(() => window.probe.csp), []);
     const calls = await trace();
-    const loads = assets.filter(name => name === (migrated ? 'subscriptions.js' : 'watchdog.js'));
+    const loads = assets.filter(name => name === ('subscriptions.js'));
     assert.ok(loads.length);
-    assert.ok(!assets.includes(migrated ? 'watchdog.js' : 'subscriptions.js'));
+    assert.ok(!assets.includes('watchdog.js'));
     assert.ok(!assets.includes('praxis.js'));
     const bodies = calls.map(([method, url, type, body]) => [method, url, type, body && digest(body)]);
     await writeFile(output + '/' + tree + '/' + key + '-trace.json', JSON.stringify({ calls, assets }, null, 2));
@@ -118,14 +119,14 @@ async function observe(origin, tree, scenario, locale, migrated) {
   } finally { await page.close(); }
 }
 
-async function collect(checkout, tree, migrated) {
+async function collect(checkout, tree) {
   await mkdir(output + '/' + tree, { recursive: true });
   const observations = {};
   for (const locale of ['pt-BR', 'en', 'it']) for (const name of Object.keys(cases)) {
     const id = locale + '-' + name;
     if (values.scenario && values.scenario !== id) continue;
     console.log(tree, id);
-    observations[id] = await preview(checkout, origin => observe(origin, tree, name, locale, migrated));
+    observations[id] = await preview(checkout, origin => observe(origin, tree, name, locale));
   }
   assert.ok(Object.keys(observations).length);
   await writeFile(output + '/' + tree + '.json', JSON.stringify(observations, null, 2) + '\n');
@@ -133,12 +134,9 @@ async function collect(checkout, tree, migrated) {
 }
 try {
   await selfTest(browser);
-  const expected = values.base ? await collect(values.base, 'base', !!values['base-migrated']) : JSON.parse(await readFile(fixture, 'utf8'));
-  if (values.reference) await writeFile(fixture, JSON.stringify(expected, null, 2) + '\n');
-  else {
-    const actual = await collect(values.head, 'head', !!values.migrated);
-    if (!values.scenario) assert.deepEqual(Object.keys(actual), Object.keys(expected));
-    for (const [key, observation] of Object.entries(actual)) assert.deepEqual(observation, expected[key], key);
-    console.log(Object.keys(actual).length, 'Watchdog scenarios passed');
-  }
+  const expected = values.base ? await collect(values.base, 'base') : JSON.parse(await readFile(fixture, 'utf8'));
+  const actual = await collect(values.head, 'head');
+  if (!values.scenario) assert.deepEqual(Object.keys(actual), Object.keys(expected));
+  for (const [key, observation] of Object.entries(actual)) assert.deepEqual(observation, expected[key], key);
+  console.log(Object.keys(actual).length, 'Watchdog scenarios passed');
 } finally { await browser.close(); }

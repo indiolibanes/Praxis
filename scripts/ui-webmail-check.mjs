@@ -1,6 +1,6 @@
+import { checkBaseline } from './ui-baseline.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { execFileSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
 import { chromium } from 'playwright-core';
 import { preview, hash } from './ui-mail-probe.mjs';
@@ -9,23 +9,15 @@ const { values: v } = parseArgs({
   options: {
     base: { type: 'string' },
     head: { type: 'string', default: '.' },
-    reference: { type: 'boolean' },
     verify: { type: 'boolean' },
     output: { type: 'string', default: 'dist/webmail' },
     scenario: { type: 'string' },
     locale: { type: 'string' },
   },
 });
-assert.ok(Boolean(v.verify) !== Boolean(v.reference));
+checkBaseline(v.base);
+assert.ok(v.verify);
 const fixture = new URL('../tests/webmail-observations.json', import.meta.url);
-if (v.reference) {
-  assert.ok(v.base && !v.locale && !v.scenario);
-  assert.equal(
-    execFileSync('git', ['rev-parse', 'HEAD'], { cwd: v.base, encoding: 'utf8' }).trim(),
-    'e641ca7fe033801ab664b89737116f3c7d4f10259c414219f23944567e02bc05',
-  );
-  assert.equal(execFileSync('git', ['status', '--porcelain'], { cwd: v.base, encoding: 'utf8' }), '');
-}
 const browser = await chromium.launch({ executablePath: process.env.PRAXIS_TEST_CHROMIUM || 'google-chrome' });
 const pixel = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
@@ -231,7 +223,7 @@ async function exercise(origin, tree, locale, group) {
     });
     const raw = JSON.stringify(snapshot).replace(/[\da-f-]{36}@praxis.invalid/g, 'cid@praxis.invalid');
     states[name] = hash(raw);
-    if (v.base || v.reference) {
+    if (v.base) {
       await writeFile(v.output + '/' + key + '-' + name + '.json', raw);
       await page.screenshot({
         path: v.output + '/' + key + '-' + name + '.png',
@@ -426,8 +418,8 @@ async function exercise(origin, tree, locale, group) {
           const id = await page.evaluate(() => window.reviewIds.at(-1));
           assert.ok(id, 'review must allocate requestId');
           {
-            // Legacy keyboard activation sends. Only exercise Enter on the new route.
-            await confirm.press(tree === 'head' ? 'Enter' : 'Shift');
+            // Both checkouts require explicit confirmation.
+            await confirm.press('Enter');
           }
           assert.equal(await page.evaluate(() => window.sendStarts), 0, 'send before confirmation');
           assert.equal(sends.length, 0, 'send before confirmation');
@@ -458,8 +450,8 @@ async function exercise(origin, tree, locale, group) {
     }
     assert.deepEqual(errors, []);
     assert.deepEqual(await page.evaluate(() => window.violations), []);
-    assert.ok(assets.includes(tree === 'head' ? '/assets/webmail-view.js' : '/assets/mail.js'));
-    assert.ok(!assets.includes(tree === 'head' ? '/assets/mail.js' : '/assets/webmail-view.js'));
+    assert.ok(assets.includes('/assets/webmail-view.js'));
+    assert.ok(!assets.includes('/assets/mail.js'));
     states.requests = hash(JSON.stringify(calls, (k, v) => (k === 'requestId' ? 'uuid' : v)));
     console.log(key, Object.keys(states).length - 1);
     return states;
@@ -485,7 +477,6 @@ try {
       if (v.verify)
         assert.deepEqual(await preview(v.head, (o) => exercise(o, 'head', lang, group)), baseline[key], key);
     }
-  if (v.reference) await writeFile(fixture, JSON.stringify(baseline, null, 2) + '\n');
 } finally {
   await browser.close();
 }
