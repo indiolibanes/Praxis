@@ -2,7 +2,7 @@
 
 Stage: 8 — `feat/react-watchdog`
 
-Status: S8-R03 verifier change awaiting independent review
+Status: S8-R04 verifier change awaiting independent review
 
 Last good commit: 6ea7097 (S8-R02: each Watchdog phrase is one text node; the verifier compares text nodes unjoined)
 
@@ -10,7 +10,7 @@ Done: React Watchdog, three-language browser checks, isolation, visual and perfo
 
 Stage 7 merged as [PR #42](https://github.com/indiolibanes/Praxis/pull/42) at 714b60b. Independent review READY. [PR Test](https://github.com/indiolibanes/Praxis/actions/runs/49152003304) and [main Test](https://github.com/indiolibanes/Praxis/actions/runs/49163831204) passed.
 
-Next action: Astra reviews the S8-R03 verifier change (Opus wrote it, extending Astra's patch), then owner decision. No merge or Stage 9 work.
+Next action: Astra reviews S8-R04 (Astra's proposal, adopted and extended by Opus), then the owner decides V-2 and the merge. No merge or Stage 9 work.
 
 Open owner decisions:
 
