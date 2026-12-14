@@ -223,7 +223,12 @@ export function panels(state: WatchData, panel: PanelState, link: (key: string, 
           {action('edit', 'edit-case', item.id)}</div></li>)}</ul> : empty('noCases', !subscriptions.length && action('add', 'add-subscription'))}</>;
     case 'subscriptions': {
       if (!subscriptions.length) return empty('noSubscriptions', add);
-      const items = subscriptions;
+      const fold = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').trim().toLocaleLowerCase(lang);
+      const words = fold(panel.query).split(/\s+/).filter(Boolean);
+      const items = subscriptions.filter(item => {
+        const searchable = fold([item.name, item.category, item.plan, item.provider].filter(Boolean).join(' '));
+        return words.every(word => searchable.includes(word));
+      });
       return <><div className="watch-subscription-tools"><label htmlFor="watch-search">{label('searchSubscriptions')}</label>
         <input id="watch-search" type="search" maxLength={120} autoComplete="off" placeholder={label('searchHint')} defaultValue={panel.query} />
         <output htmlFor="watch-search" data-watch-count="" aria-live="polite">{label('resultCount').replace('{n}', String(items.length))
