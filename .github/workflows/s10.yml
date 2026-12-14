@@ -23,15 +23,13 @@ jobs:
           }
           checkout base e91616eb09a4d9f30cdcb4e1e65b10109d7c922219316442a0c6b300537af0d8
           checkout head 5d825a20815d53efe4b7e376e06da149e03c40f66d6ad8d497e8e14fcf3f8d9e
-          for tree in base head; do
-            (cd "$tree" && find web/praxis/dist -type f -print0 | sort -z | xargs -0 sha256sum > "../results/$tree.sha256")
-          done
-          cd head
-          node scripts/ui-text-layout.mjs
-          for route in applications opportunities profile radar watchdog webmail; do
-            echo "Paired $route"
-            node scripts/ui-$route-check.mjs --verify --base ../base --output "../results/$route" | tee "../results/$route.log"
-            test "${PIPESTATUS[0]}" = 0
+          for i in $(seq 1 12); do
+            order="base head"
+            if [ $((i % 2)) = 0 ]; then order="head base"; fi
+            for tree in $order; do
+              echo "Full pair $i $tree"
+              (cd "$tree" && node scripts/ui-check.mjs && mv dist/ui-baseline "../results/$i-$tree")
+            done
           done
       - uses: actions/upload-artifact@v4
         if: always()
