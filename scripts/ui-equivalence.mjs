@@ -96,6 +96,11 @@ async function record(browser, name, path) {
       }
       await page.goto(origin + path, { waitUntil: 'networkidle' });
       await page.evaluate(() => document.fonts.ready);
+      if (verify && path.startsWith('/subscriptions')) {
+        assert.equal(await page.locator('.watch-tabs [aria-current="page"]').getAttribute('data-watch-view'),
+          new URL(origin + path).searchParams.get('tab') ?? 'overview');
+        assert.equal(await page.locator('.watch-panel').getAttribute('aria-busy'), 'false');
+      }
       const raw = await page.locator('html').evaluate(el => el.outerHTML);
       const aria = await page.locator('body').ariaSnapshot();
       const before = verify && await page.evaluate(shellState);

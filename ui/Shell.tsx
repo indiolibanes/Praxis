@@ -16,7 +16,17 @@ import { LegacyMount } from './LegacyMount';
 // Hydrate the static fallback, including its formatting text nodes.
 const line = (spaces: number) => '\n' + ' '.repeat(spaces);
 
-const Navigation = memo(function Navigation() {
+const Navigation = memo(function Navigation({ watch }: { watch?: typeof import('./Watchdog') | undefined }) {
+  const [expanded, setExpanded] = useState(false);
+  const [narrow, setNarrow] = useState(false);
+  useLayoutEffect(() => {
+    if (!watch) return;
+    const media = matchMedia('(max-width: 40rem)');
+    const sync = () => setNarrow(media.matches);
+    sync();
+    media.addEventListener('change', sync);
+    return () => media.removeEventListener('change', sync);
+  }, [watch]);
   const menu = useRef<HTMLDetailsElement>(null);
   useLayoutEffect(() => {
     const element = menu.current!;
@@ -38,7 +48,10 @@ const Navigation = memo(function Navigation() {
   }, []);
 
   // The legacy session adapter owns optional visibility after hydration.
-  return <nav data-praxis-nav="" aria-label="Navegação da Praxis">
+  return <>
+    {watch && <button type="button" className="watch-global-toggle" hidden={!narrow} aria-expanded={expanded}
+      aria-controls="watch-global-nav" onClick={() => setExpanded(open => !open)}>{watch.label('praxisNav')}</button>}
+    <nav id={watch ? 'watch-global-nav' : undefined} hidden={!!watch && narrow && !expanded} data-praxis-nav="" aria-label="Navegação da Praxis">
     {line(8)}<a href="/"><span aria-hidden="true">⌂</span>Visão geral</a>
     {line(8)}<details className="praxis-career-menu" data-career-menu="" ref={menu}
       onBlur={event => {
@@ -60,11 +73,11 @@ const Navigation = memo(function Navigation() {
       </div>
       {line(8)}
     </details>
-    {line(8)}<a href="/subscriptions" data-praxis-watchdog="" hidden><span aria-hidden="true">◷</span>Assinaturas</a>
+    {line(8)}<a href="/subscriptions" data-praxis-watchdog="" hidden={!watch} aria-current={watch ? 'page' : undefined}><span aria-hidden="true">◷</span>Assinaturas</a>
     {line(8)}<a href="/webmail"><span aria-hidden="true">✉</span>Correio</a>
     {line(8)}<a href="/?view=integrations"><span aria-hidden="true">⇄</span>Integrações</a>
     {line(6)}
-  </nav>;
+  </nav></>;
 });
 
 const params = new URLSearchParams(location.search);
@@ -73,7 +86,8 @@ const selected = params.get('app');
 // Self-service writes follow the role, not the global readOnly flag: an owner or member edits their own profile,
 // photo and résumé; a reader or an unknown role gets no write control (owner decision, stage 6).
 const writer = (session: { roles: { praxis?: string } }) => session.roles.praxis === 'owner' || session.roles.praxis === 'member';
-const migrated = location.pathname === '/' && ['overview', 'history', 'knowledge', 'documents', 'integrations', 'applications', 'opportunities', 'handoff', 'accounts', 'resume', 'radar'].includes(view);
+const subscriptions = location.pathname === '/subscriptions';
+const migrated = subscriptions || location.pathname === '/' && ['overview', 'history', 'knowledge', 'documents', 'integrations', 'applications', 'opportunities', 'handoff', 'accounts', 'resume', 'radar'].includes(view);
 
 const radar = migrated && view === 'radar';
 type RadarModule = typeof import('./Radar');
@@ -99,6 +113,7 @@ function Shell({ host }: { host: HTMLElement }) {
     radarPage?: { module: RadarModule; data: Awaited<ReturnType<RadarModule['loadRadar']>> };
     detail: unknown;
   }>();
+  const [watch, setWatch] = useState<typeof import('./Watchdog')>();
   const [writable, setWritable] = useState(false);
   const [error, setError] = useState('');
   const fail = useCallback((reason: unknown) => {
@@ -111,6 +126,16 @@ function Shell({ host }: { host: HTMLElement }) {
   const notice = denied ? 'O Radar Pessoal está disponível para contas convidadas no piloto.' : '';
   useLayoutEffect(() => {
     if (!migrated) return;
+    if (subscriptions) {
+      import('./Watchdog').then(module => {
+        document.body.classList.add('watchdog-page');
+        document.documentElement.lang = module.lang;
+        document.title = module.label('title') + ' · Praxis';
+        void getVaultSession().catch(() => {});
+        setWatch(module);
+      }).catch(fail);
+      return;
+    }
     const section = host.querySelector<HTMLElement>('[data-praxis-results]')!;
     if (!radar) {
       enter(section);
@@ -169,10 +194,11 @@ function Shell({ host }: { host: HTMLElement }) {
       {line(4)}
     </header>
     {line(4)}<div className="praxis-body">
-      {line(6)}<Navigation />
-      {line(6)}<p data-praxis-message="" role="status">{error || notice || (page ? '' : 'Consultando a Praxis…')}</p>
+      {line(6)}<Navigation watch={watch} />
+      {line(6)}<p data-praxis-message="" role="status" hidden={!!watch && !error}>{error || notice || (page ? '' : 'Consultando a Praxis…')}</p>
       {line(6)}<div data-praxis-actions="" hidden={radar || !error}><a href="/cdn-cgi/access/logout">Renovar sessão</a> · <a href="">Tentar novamente</a></div>
       {line(6)}<section data-praxis-results="" className={page?.radarPage ? 'praxis-radar' : undefined} aria-label="Conteúdo da Praxis">
+        {watch && <Boundary fail={fail}><watch.Watchdog /></Boundary>}
         {!migrated && <LegacyMount host={host} />}
         {page && <Boundary fail={fail}>
           {denied && <a href="/" rel="noreferrer">Voltar para a Praxis</a>}

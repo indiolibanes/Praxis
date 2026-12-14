@@ -1,0 +1,3476 @@
+{
+  "pt-BR-dictionary": {
+    "states": [
+      {
+        "name": "catalog",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=refunds",
+        "focus": [
+          "SELECT",
+          "",
+          "subscriptionId",
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "5646fba1afbe8c227292412d0bf1fac6c0d8aa9b0230c77d834a458d45c9a2b3"
+      }
+    ],
+    "dialogs": [],
+    "requests": "1dea51eb42de527f62203b86d1ee482986ea1c69b4339dcd41563aaace9bef35",
+    "result": null
+  },
+  "pt-BR-tabs": {
+    "states": [
+      {
+        "name": "overview",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "",
+        "focus": [
+          "A",
+          "",
+          null,
+          "overview",
+          null
+        ],
+        "message": "",
+        "dom": "f0cf4da7194da8ab899a5da889abfb37f6fc25e974d457bcba8d5771fa63f785"
+      },
+      {
+        "name": "subscriptions",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=subscriptions",
+        "focus": [
+          "A",
+          "",
+          null,
+          "subscriptions",
+          null
+        ],
+        "message": "",
+        "dom": "e49750d08608928098ee33c8113a6ac4e2f92013565e92f0beb638ea3f4b9595"
+      },
+      {
+        "name": "timeline",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=timeline",
+        "focus": [
+          "A",
+          "",
+          null,
+          "timeline",
+          null
+        ],
+        "message": "",
+        "dom": "a1c6753847558cd1f51a99291acd44f36994619b505bdb5c68892b10cb0731c7"
+      },
+      {
+        "name": "inbox",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=inbox",
+        "focus": [
+          "A",
+          "",
+          null,
+          "inbox",
+          null
+        ],
+        "message": "",
+        "dom": "6ec5d77f3e43f31f34b83b893bf4b9743de774daf629c53d7fdbb1b428df3c9b"
+      },
+      {
+        "name": "refunds",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=refunds",
+        "focus": [
+          "A",
+          "",
+          null,
+          "refunds",
+          null
+        ],
+        "message": "",
+        "dom": "a60db1f67fb1dfdb67e10db9c4cc6d3166b74eb49ab0295822307176668c7bbd"
+      },
+      {
+        "name": "settings",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=settings",
+        "focus": [
+          "A",
+          "",
+          null,
+          "settings",
+          null
+        ],
+        "message": "",
+        "dom": "8889d1b8e96973dfe0abe1780004ca143d71a520b9fa011a5c84338a24bcd128"
+      },
+      {
+        "name": "back",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=refunds",
+        "focus": [
+          "A",
+          "",
+          null,
+          "refunds",
+          null
+        ],
+        "message": "",
+        "dom": "a60db1f67fb1dfdb67e10db9c4cc6d3166b74eb49ab0295822307176668c7bbd"
+      },
+      {
+        "name": "forward",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=settings",
+        "focus": [
+          "A",
+          "",
+          null,
+          "settings",
+          null
+        ],
+        "message": "",
+        "dom": "8889d1b8e96973dfe0abe1780004ca143d71a520b9fa011a5c84338a24bcd128"
+      }
+    ],
+    "dialogs": [],
+    "requests": "dec60c3b7f326933d606932322759e8034fc2362a940285b5d312e5854ff51f4",
+    "result": null
+  },
+  "pt-BR-deep": {
+    "states": [
+      {
+        "name": "overview",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=overview",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "f0cf4da7194da8ab899a5da889abfb37f6fc25e974d457bcba8d5771fa63f785"
+      },
+      {
+        "name": "subscriptions",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=subscriptions",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "e49750d08608928098ee33c8113a6ac4e2f92013565e92f0beb638ea3f4b9595"
+      },
+      {
+        "name": "timeline",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=timeline",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "a1c6753847558cd1f51a99291acd44f36994619b505bdb5c68892b10cb0731c7"
+      },
+      {
+        "name": "inbox",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=inbox",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "6ec5d77f3e43f31f34b83b893bf4b9743de774daf629c53d7fdbb1b428df3c9b"
+      },
+      {
+        "name": "refunds",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=refunds",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "a60db1f67fb1dfdb67e10db9c4cc6d3166b74eb49ab0295822307176668c7bbd"
+      },
+      {
+        "name": "settings",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=settings",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "8889d1b8e96973dfe0abe1780004ca143d71a520b9fa011a5c84338a24bcd128"
+      },
+      {
+        "name": "unknown",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=unknown",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "f0cf4da7194da8ab899a5da889abfb37f6fc25e974d457bcba8d5771fa63f785"
+      }
+    ],
+    "dialogs": [],
+    "requests": "1dea51eb42de527f62203b86d1ee482986ea1c69b4339dcd41563aaace9bef35",
+    "result": null
+  },
+  "pt-BR-retry": {
+    "states": [
+      {
+        "name": "error",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=overview",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "927f7e9583aea5f75091574170e700408f6f757958d23c1f0ecc949128e4b442"
+      },
+      {
+        "name": "retried",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=overview",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "f0cf4da7194da8ab899a5da889abfb37f6fc25e974d457bcba8d5771fa63f785"
+      }
+    ],
+    "dialogs": [],
+    "requests": "9d22cca26bd7039af582f20ecbb252ad4e0629e46e70d70b071c552d5a350fdf",
+    "result": null
+  },
+  "pt-BR-search": {
+    "states": [
+      {
+        "name": "match-cRiAcAo",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=subscriptions",
+        "focus": [
+          "INPUT",
+          "watch-search",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "4ede8de19d3e60a227c2949d83c5c38a7017e9187caefdddfae596c16405e0df"
+      },
+      {
+        "name": "match-CLOUD---sample",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=subscriptions",
+        "focus": [
+          "INPUT",
+          "watch-search",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "bcc30d3ff13a59d0765c882d69bb3bd86b8f942c9b6a4cb32f157fcd61f75e6d"
+      },
+      {
+        "name": "match-absent",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=subscriptions",
+        "focus": [
+          "INPUT",
+          "watch-search",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "cd0fa552efd9648b893cafd6240cb0f5d55fa4ed15b14e1efb9c757cec0152c9"
+      },
+      {
+        "name": "match-",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=subscriptions",
+        "focus": [
+          "INPUT",
+          "watch-search",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "e49750d08608928098ee33c8113a6ac4e2f92013565e92f0beb638ea3f4b9595"
+      },
+      {
+        "name": "detail",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=subscriptions",
+        "focus": [
+          "BUTTON",
+          "",
+          null,
+          null,
+          "close-dialog"
+        ],
+        "message": "",
+        "dom": "eec161178a35742c381b8dce707cd831624018730763c3b246e7236bb6eb4797"
+      },
+      {
+        "name": "edit-400",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=subscriptions",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "1470a8249c47eb42af3f472476d136ef34a7fc2c047be20f65fab58f8df42656"
+      },
+      {
+        "name": "edit-409",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=subscriptions",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "e849be9f95b7de81f8d4b797a4aac8f0a1148d638de6ed89e152469afd336c4b"
+      },
+      {
+        "name": "edit-503",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=subscriptions",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "1470a8249c47eb42af3f472476d136ef34a7fc2c047be20f65fab58f8df42656"
+      },
+      {
+        "name": "edit-saved",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=subscriptions",
+        "focus": [
+          "A",
+          "",
+          null,
+          "subscriptions",
+          null
+        ],
+        "message": "Registro salvo.",
+        "dom": "46b5e9abe0e4e4b720b61d110e605679c1674bfcc4a616da774b46a769265a34"
+      }
+    ],
+    "dialogs": [],
+    "requests": "84a19cdf5384e0644d609728ece02c5bfd4f7cbad8f144f663dd836dcedfe9e6",
+    "result": null
+  },
+  "pt-BR-calendar": {
+    "states": [
+      {
+        "name": "leap",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=timeline",
+        "focus": [
+          "BUTTON",
+          "",
+          null,
+          null,
+          "calendar-day"
+        ],
+        "message": "",
+        "dom": "b769fcbbd24a535976f86aeee61b4e6c0de93dbccf8e2200efa3f5c83116b1c6"
+      },
+      {
+        "name": "january",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=timeline",
+        "focus": [
+          "BUTTON",
+          "",
+          null,
+          null,
+          "previous-month"
+        ],
+        "message": "",
+        "dom": "35f12a71c70601ae22ebc6d2081158ce3691e6832a70c915da52c18f5663c063"
+      },
+      {
+        "name": "today",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=timeline",
+        "focus": [
+          "BUTTON",
+          "",
+          null,
+          null,
+          "calendar-today"
+        ],
+        "message": "",
+        "dom": "242b1300c92c88e0dec90e58fb85e39c3eeab23e094fd11ed6403bc8db4eaf5c"
+      }
+    ],
+    "dialogs": [],
+    "requests": "1dea51eb42de527f62203b86d1ee482986ea1c69b4339dcd41563aaace9bef35",
+    "result": null
+  },
+  "pt-BR-subscription": {
+    "states": [
+      {
+        "name": "create-400",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=subscriptions",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "2e3acc1f6d2a71ec283d5e98b0c6e7e85f48091e4bf4f2e90a9e7dc94d8b4378"
+      },
+      {
+        "name": "create-409",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=subscriptions",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "bd6d473673f71299499bb66eedfb18de9cb0dbd630e70eded925e5f33a263d5d"
+      },
+      {
+        "name": "create-503",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=subscriptions",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "2e3acc1f6d2a71ec283d5e98b0c6e7e85f48091e4bf4f2e90a9e7dc94d8b4378"
+      },
+      {
+        "name": "create-saved",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=subscriptions",
+        "focus": [
+          "A",
+          "",
+          null,
+          "subscriptions",
+          null
+        ],
+        "message": "Registro salvo.",
+        "dom": "767ee2aeaadb3e7601308ccc5070b71ce25e01cd2c7408e2e82b06374d4eed1f"
+      },
+      {
+        "name": "kept",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=subscriptions",
+        "focus": [
+          "BUTTON",
+          "",
+          null,
+          null,
+          "delete-subscription"
+        ],
+        "message": "Registro salvo.",
+        "dom": "76e34d4602a1b7ba70c2eed92f6f76e35ea074dc960eab6083599946095f7777"
+      }
+    ],
+    "dialogs": [
+      [
+        "delete-subscription",
+        "confirm",
+        "Excluir esta assinatura e todo o histórico vinculado?",
+        false
+      ],
+      [
+        "delete-subscription",
+        "confirm",
+        "Excluir esta assinatura e todo o histórico vinculado?",
+        true
+      ]
+    ],
+    "requests": "db7c909f79ef357eadee4efd54a5055a2028f355a7676ee290ed0075bb6d8dce",
+    "result": null
+  },
+  "pt-BR-refund": {
+    "states": [
+      {
+        "name": "en-cancellation",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=refunds",
+        "focus": [
+          "TEXTAREA",
+          "",
+          "request",
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "01f31c538b2749b8ff2a796616186242c4ef485004792fe4c82d16e37dc90042"
+      },
+      {
+        "name": "en-refund",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=refunds",
+        "focus": [
+          "TEXTAREA",
+          "",
+          "request",
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "b8e64e06cd356d671b25778a07c57c0020d56dda81a2b18583913a522f9a4777"
+      },
+      {
+        "name": "en-dispute",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=refunds",
+        "focus": [
+          "TEXTAREA",
+          "",
+          "request",
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "5bbd5919795edc99cbfbc2473c61c640176d521560072974859a1cf12194c288"
+      },
+      {
+        "name": "en-followUp",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=refunds",
+        "focus": [
+          "TEXTAREA",
+          "",
+          "request",
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "a665bebe2dacc80274092b5ad9e7ace767aa5dcf36c0b91994e86e3582b7832d"
+      },
+      {
+        "name": "en-reconsideration",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=refunds",
+        "focus": [
+          "TEXTAREA",
+          "",
+          "request",
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "19a72597bc578fee22c87408e41153763cc284fb380e80b4a4d488bfe42b63b9"
+      },
+      {
+        "name": "pt-BR-cancellation",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=refunds",
+        "focus": [
+          "TEXTAREA",
+          "",
+          "request",
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "7cd98b7548ed69d6109a24430fe4384e15506a7dfa2a28390dc8d3376c72e990"
+      },
+      {
+        "name": "pt-BR-refund",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=refunds",
+        "focus": [
+          "TEXTAREA",
+          "",
+          "request",
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "bd904f49a7604347ae3871c9fe49ea35684bc472d10efc51ff375ae9bd4422a8"
+      },
+      {
+        "name": "pt-BR-dispute",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=refunds",
+        "focus": [
+          "TEXTAREA",
+          "",
+          "request",
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "eb65bdee42d9d44f61f9293399c637a357231e1ef94a7d7718a8a0aef33abbc3"
+      },
+      {
+        "name": "pt-BR-followUp",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=refunds",
+        "focus": [
+          "TEXTAREA",
+          "",
+          "request",
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "8306ad1e31822e47e281283d82b332bcdf6dd972611dde8d404ddc705b4de9c3"
+      },
+      {
+        "name": "pt-BR-reconsideration",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=refunds",
+        "focus": [
+          "TEXTAREA",
+          "",
+          "request",
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "daa77b43a91548a321119cf61ea7d10e7b8d6dd5164eefa1d1f96f4f6e9b78c0"
+      },
+      {
+        "name": "case-400",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=refunds",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "c29f1a4585d2a862717ae5d0061d930ae1828680c28bb4af0e623f7a07cad4c6"
+      },
+      {
+        "name": "case-409",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=refunds",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "4991d549c440bf540a21404e04dd95cd3015fa7eaf505ccec17e9dc3608c1748"
+      },
+      {
+        "name": "case-503",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=refunds",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "c29f1a4585d2a862717ae5d0061d930ae1828680c28bb4af0e623f7a07cad4c6"
+      },
+      {
+        "name": "case-saved",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=refunds",
+        "focus": [
+          "A",
+          "",
+          null,
+          "refunds",
+          null
+        ],
+        "message": "Registro salvo.",
+        "dom": "50955fd115af21041f9c6ce1d360b6f8a2c897104e514c2a7a32f6cca30fa3d9"
+      }
+    ],
+    "dialogs": [],
+    "requests": "b94f8ade9ab70b2778e42b2f55a9e17c58a5b8c213fd1ad2c2ac7b136923a159",
+    "result": null
+  },
+  "pt-BR-editCase": {
+    "states": [
+      {
+        "name": "change-400",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=refunds",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "d4edfaefd54a409bca05a3921ce1faded4c5c313fe1eecd92bfd93effc60732d"
+      },
+      {
+        "name": "change-409",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=refunds",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "a84ea9ba8591fd73eae478e0b915c46db51cdf895034b6fdbf05d0b3356a8a46"
+      },
+      {
+        "name": "change-503",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=refunds",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "d4edfaefd54a409bca05a3921ce1faded4c5c313fe1eecd92bfd93effc60732d"
+      },
+      {
+        "name": "change-saved",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=refunds",
+        "focus": [
+          "A",
+          "",
+          null,
+          "refunds",
+          null
+        ],
+        "message": "Registro salvo.",
+        "dom": "37d9ddd57a0432a8dbe8b30441abd3fb6940782dc56772768fabed8c5f75d4f3"
+      }
+    ],
+    "dialogs": [],
+    "requests": "74833032d6502048c60f6e098703054c7e18ab472457eacbbc04ff3f9199e7b2",
+    "result": null
+  },
+  "pt-BR-ledger": {
+    "states": [
+      {
+        "name": "ledger-400",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=subscriptions",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "6d7b7c49959993f2ba1eb33f5b81b98411543e8da83aa9b2266f3144260ca781"
+      },
+      {
+        "name": "ledger-409",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=subscriptions",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "fe1411c9756f3fc20b2c56ac47516aae1549890aac2716342a91cf46066bba87"
+      },
+      {
+        "name": "ledger-503",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=subscriptions",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "6d7b7c49959993f2ba1eb33f5b81b98411543e8da83aa9b2266f3144260ca781"
+      },
+      {
+        "name": "ledger-saved",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=subscriptions",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "Registro salvo.",
+        "dom": "aadf70f6216c496573513b2f430047f7256eee1483c8fdb97fb8631eceaa3593"
+      }
+    ],
+    "dialogs": [],
+    "requests": "357e3a2aa036151b8059b4d69dce3969afeb77c141318d9abed592b6404db9b9",
+    "result": null
+  },
+  "pt-BR-settings": {
+    "states": [
+      {
+        "name": "preferences-400",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=settings",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "Não foi possível salvar. Confira os campos.",
+        "dom": "91f3ec93688ee06b97c35c9121b44b36bdc1e6be2cd2e7b0473f6b0c7efdc1c5"
+      },
+      {
+        "name": "preferences-409",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=settings",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "O registro mudou. Atualize a página antes de salvar.",
+        "dom": "6fe12e0ff2155c6480e51f3028bcda829a1d7933a05315296fd3c5d57e820cb8"
+      },
+      {
+        "name": "preferences-503",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=settings",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "Não foi possível salvar. Confira os campos.",
+        "dom": "91f3ec93688ee06b97c35c9121b44b36bdc1e6be2cd2e7b0473f6b0c7efdc1c5"
+      },
+      {
+        "name": "preferences-saved",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=settings",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "Registro salvo.",
+        "dom": "2ac43e78b1f5ff2bb7fd427ce249a0e163bfd1cfb30dcb673fc912407c7a3425"
+      },
+      {
+        "name": "erased",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=subscriptions",
+        "focus": [
+          "A",
+          "",
+          null,
+          "subscriptions",
+          null
+        ],
+        "message": "Registro salvo.",
+        "dom": "c29b647749ffe55fa930bcb4fc62f7b84a3db56fd3dc9011bf7488cfc04e122a"
+      }
+    ],
+    "dialogs": [
+      [
+        "erase",
+        "confirm",
+        "Excluir definitivamente suas assinaturas, alertas, cobranças e casos?",
+        false
+      ],
+      [
+        "erase",
+        "confirm",
+        "Excluir definitivamente suas assinaturas, alertas, cobranças e casos?",
+        true
+      ]
+    ],
+    "requests": "dba73a2c9e93a9334b8c56d6af62204b7502279ac27ad386b307e4c862d59965",
+    "result": null
+  },
+  "pt-BR-inbox": {
+    "states": [
+      {
+        "name": "staged",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=inbox",
+        "focus": [
+          "INPUT",
+          "",
+          "name",
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "1a5b1972d861875b9d4faacfc2f1f91d3e588c70a2e56d180b2a35400ffeb5ac"
+      },
+      {
+        "name": "restarted",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=inbox",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "Registro salvo.",
+        "dom": "d0e12ae4be532bf5308cbb70cec57ae5ca95e83263a3914c2447066b6bfe3c54"
+      }
+    ],
+    "dialogs": [],
+    "requests": "a51ae75aae0b491fac735d2a233cb8b77af8df1c2bd3ef560e8b33cc527312ce",
+    "result": null
+  },
+  "pt-BR-unsupported": {
+    "states": [
+      {
+        "name": "unsupported",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=settings",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "70eb6996e7bca776d782013e3d83302f9923b0c8abc6a36ceea66cad2302085f"
+      }
+    ],
+    "dialogs": [],
+    "requests": "1dea51eb42de527f62203b86d1ee482986ea1c69b4339dcd41563aaace9bef35",
+    "result": null
+  },
+  "pt-BR-push": {
+    "states": [
+      {
+        "name": "denied",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=settings",
+        "focus": [
+          "BUTTON",
+          "",
+          null,
+          null,
+          "push-enable"
+        ],
+        "message": "Não foi possível salvar. Confira os campos.",
+        "dom": "fa88fe176759a48ef99b20257f3980e9390543d12eb6cec4f8df2a9a266959fb"
+      }
+    ],
+    "dialogs": [],
+    "requests": "fc8660780b7bba46d4c7b34692c3403f6a9df1ae5353c33edc7a4da25f1abd16",
+    "result": null
+  },
+  "pt-BR-alerts": {
+    "states": [
+      {
+        "name": "alert",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "f2d56fbbe887b0648ae10e1c3bef53f68e094e56f7ca935243faeaa529a24f55"
+      }
+    ],
+    "dialogs": [],
+    "requests": "b1cf4e36de9c0b91b242948aa1cfdb596ba2268906c14602b5d13aef28cfffb7",
+    "result": null
+  },
+  "pt-BR-inert": {
+    "states": [
+      {
+        "name": "text",
+        "language": "pt-BR",
+        "title": "Controle de assinaturas · Praxis",
+        "url": "?tab=subscriptions",
+        "focus": [
+          "BUTTON",
+          "",
+          null,
+          null,
+          "close-dialog"
+        ],
+        "message": "",
+        "dom": "e3bdc970173e6add3fb29033beec5e8a16e88b9e5a6698cf23875b92e6d81c45"
+      }
+    ],
+    "dialogs": [],
+    "requests": "1dea51eb42de527f62203b86d1ee482986ea1c69b4339dcd41563aaace9bef35",
+    "result": null
+  },
+  "en-dictionary": {
+    "states": [
+      {
+        "name": "catalog",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=refunds",
+        "focus": [
+          "SELECT",
+          "",
+          "subscriptionId",
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "e7c02a16eb47adc843de9da0baf7dc1ce8df2e622509cd758d0bcab2edfe5857"
+      }
+    ],
+    "dialogs": [],
+    "requests": "1dea51eb42de527f62203b86d1ee482986ea1c69b4339dcd41563aaace9bef35",
+    "result": null
+  },
+  "en-tabs": {
+    "states": [
+      {
+        "name": "overview",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en",
+        "focus": [
+          "A",
+          "",
+          null,
+          "overview",
+          null
+        ],
+        "message": "",
+        "dom": "043fb6609c6596f4b1f12987bf012b78eb9280d5fd57055868b05075709cdc94"
+      },
+      {
+        "name": "subscriptions",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=subscriptions",
+        "focus": [
+          "A",
+          "",
+          null,
+          "subscriptions",
+          null
+        ],
+        "message": "",
+        "dom": "b7a8921fc5500b1345564b43de268c4fb23355a16479344e601ea985374d4174"
+      },
+      {
+        "name": "timeline",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=timeline",
+        "focus": [
+          "A",
+          "",
+          null,
+          "timeline",
+          null
+        ],
+        "message": "",
+        "dom": "c90d6fe0e672f48e8d33ec36f5c828385e9fcc7a9f624bfbf822892e6d64b4b9"
+      },
+      {
+        "name": "inbox",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=inbox",
+        "focus": [
+          "A",
+          "",
+          null,
+          "inbox",
+          null
+        ],
+        "message": "",
+        "dom": "d7a89284442b69f137e9598fdd772f19b4f67a3e6d56122b9321c70cf2781803"
+      },
+      {
+        "name": "refunds",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=refunds",
+        "focus": [
+          "A",
+          "",
+          null,
+          "refunds",
+          null
+        ],
+        "message": "",
+        "dom": "dc2ee588e0d8c559961e8a2448b437ca77ec7cc3ddc388a6b405806daaba114f"
+      },
+      {
+        "name": "settings",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=settings",
+        "focus": [
+          "A",
+          "",
+          null,
+          "settings",
+          null
+        ],
+        "message": "",
+        "dom": "5b0660395a578600255f13c8d08d28b4eaee1940b66feaf8fb1ff60612568538"
+      },
+      {
+        "name": "back",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=refunds",
+        "focus": [
+          "A",
+          "",
+          null,
+          "refunds",
+          null
+        ],
+        "message": "",
+        "dom": "dc2ee588e0d8c559961e8a2448b437ca77ec7cc3ddc388a6b405806daaba114f"
+      },
+      {
+        "name": "forward",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=settings",
+        "focus": [
+          "A",
+          "",
+          null,
+          "settings",
+          null
+        ],
+        "message": "",
+        "dom": "5b0660395a578600255f13c8d08d28b4eaee1940b66feaf8fb1ff60612568538"
+      }
+    ],
+    "dialogs": [],
+    "requests": "dec60c3b7f326933d606932322759e8034fc2362a940285b5d312e5854ff51f4",
+    "result": null
+  },
+  "en-deep": {
+    "states": [
+      {
+        "name": "overview",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=overview",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "043fb6609c6596f4b1f12987bf012b78eb9280d5fd57055868b05075709cdc94"
+      },
+      {
+        "name": "subscriptions",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=subscriptions",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "b7a8921fc5500b1345564b43de268c4fb23355a16479344e601ea985374d4174"
+      },
+      {
+        "name": "timeline",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=timeline",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "c90d6fe0e672f48e8d33ec36f5c828385e9fcc7a9f624bfbf822892e6d64b4b9"
+      },
+      {
+        "name": "inbox",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=inbox",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "d7a89284442b69f137e9598fdd772f19b4f67a3e6d56122b9321c70cf2781803"
+      },
+      {
+        "name": "refunds",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=refunds",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "dc2ee588e0d8c559961e8a2448b437ca77ec7cc3ddc388a6b405806daaba114f"
+      },
+      {
+        "name": "settings",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=settings",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "5b0660395a578600255f13c8d08d28b4eaee1940b66feaf8fb1ff60612568538"
+      },
+      {
+        "name": "unknown",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=unknown",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "043fb6609c6596f4b1f12987bf012b78eb9280d5fd57055868b05075709cdc94"
+      }
+    ],
+    "dialogs": [],
+    "requests": "1dea51eb42de527f62203b86d1ee482986ea1c69b4339dcd41563aaace9bef35",
+    "result": null
+  },
+  "en-retry": {
+    "states": [
+      {
+        "name": "error",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=overview",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "85bff72914cc3b49419d981910e4c0ab629f3a0e0bed4cb712c68ba97e0b2e2e"
+      },
+      {
+        "name": "retried",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=overview",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "043fb6609c6596f4b1f12987bf012b78eb9280d5fd57055868b05075709cdc94"
+      }
+    ],
+    "dialogs": [],
+    "requests": "9d22cca26bd7039af582f20ecbb252ad4e0629e46e70d70b071c552d5a350fdf",
+    "result": null
+  },
+  "en-search": {
+    "states": [
+      {
+        "name": "match-cRiAcAo",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=subscriptions",
+        "focus": [
+          "INPUT",
+          "watch-search",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "898a2e2822c252729a3102e06a2068b018557e814b4086df356ee43834d83d0b"
+      },
+      {
+        "name": "match-CLOUD---sample",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=subscriptions",
+        "focus": [
+          "INPUT",
+          "watch-search",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "5d305abba279f9a1b3edaa16f0025c5660c3a8553d4f6cc4edc08c806d8da255"
+      },
+      {
+        "name": "match-absent",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=subscriptions",
+        "focus": [
+          "INPUT",
+          "watch-search",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "5c0b821fbcc00113ecd0b88bdd4d16f0fa5ff1f4781198973f7a3988415cf099"
+      },
+      {
+        "name": "match-",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=subscriptions",
+        "focus": [
+          "INPUT",
+          "watch-search",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "b7a8921fc5500b1345564b43de268c4fb23355a16479344e601ea985374d4174"
+      },
+      {
+        "name": "detail",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=subscriptions",
+        "focus": [
+          "BUTTON",
+          "",
+          null,
+          null,
+          "close-dialog"
+        ],
+        "message": "",
+        "dom": "23ca0919182b011097ac957847103f1435a1a4f6ce16e45c7fd13bd0dacaa8af"
+      },
+      {
+        "name": "edit-400",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=subscriptions",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "bae28ba0f05df03f7d7a05d502e42a5a4c06752feb4d00abeab1881a9b0aab7e"
+      },
+      {
+        "name": "edit-409",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=subscriptions",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "0be27e479eddbd4d3bfde4c2164e3da3545e911730c661cf8309f78151730a90"
+      },
+      {
+        "name": "edit-503",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=subscriptions",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "bae28ba0f05df03f7d7a05d502e42a5a4c06752feb4d00abeab1881a9b0aab7e"
+      },
+      {
+        "name": "edit-saved",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=subscriptions",
+        "focus": [
+          "A",
+          "",
+          null,
+          "subscriptions",
+          null
+        ],
+        "message": "Record saved.",
+        "dom": "d6a5026687d2345742aff9d45ceb222a5587fe0a0298f936dc2341d90a4b6831"
+      }
+    ],
+    "dialogs": [],
+    "requests": "84a19cdf5384e0644d609728ece02c5bfd4f7cbad8f144f663dd836dcedfe9e6",
+    "result": null
+  },
+  "en-calendar": {
+    "states": [
+      {
+        "name": "leap",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=timeline",
+        "focus": [
+          "BUTTON",
+          "",
+          null,
+          null,
+          "calendar-day"
+        ],
+        "message": "",
+        "dom": "c4296e3e3eb2d3fb448b0267a98a429db4c4d9f7bedd76c25a174b6c056f5032"
+      },
+      {
+        "name": "january",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=timeline",
+        "focus": [
+          "BUTTON",
+          "",
+          null,
+          null,
+          "previous-month"
+        ],
+        "message": "",
+        "dom": "5b43895ce481743b6282371eba71a21d5400b74518079d3226474a5d72446fe5"
+      },
+      {
+        "name": "today",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=timeline",
+        "focus": [
+          "BUTTON",
+          "",
+          null,
+          null,
+          "calendar-today"
+        ],
+        "message": "",
+        "dom": "15004e9d803cbe79eba6796856e8cc09fa6bd3d813fd76f5e19dca0d91554eae"
+      }
+    ],
+    "dialogs": [],
+    "requests": "1dea51eb42de527f62203b86d1ee482986ea1c69b4339dcd41563aaace9bef35",
+    "result": null
+  },
+  "en-subscription": {
+    "states": [
+      {
+        "name": "create-400",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=subscriptions",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "7840d639891f3e2cb940442fc02432037a236b42807491236542a9bdd31d670b"
+      },
+      {
+        "name": "create-409",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=subscriptions",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "4f440430feab0d42342524709257c54b45603100da0ab57ccef569edb0b1fab0"
+      },
+      {
+        "name": "create-503",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=subscriptions",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "7840d639891f3e2cb940442fc02432037a236b42807491236542a9bdd31d670b"
+      },
+      {
+        "name": "create-saved",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=subscriptions",
+        "focus": [
+          "A",
+          "",
+          null,
+          "subscriptions",
+          null
+        ],
+        "message": "Record saved.",
+        "dom": "22cb025e7cafa026302dd1acb192a12efb3b6bba3aebedf29e36b0f603c44934"
+      },
+      {
+        "name": "kept",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=subscriptions",
+        "focus": [
+          "BUTTON",
+          "",
+          null,
+          null,
+          "delete-subscription"
+        ],
+        "message": "Record saved.",
+        "dom": "a36a6d43160d587616fe15bbb31d52700b371fc0cceea7dd87b65cdc4e55deb2"
+      }
+    ],
+    "dialogs": [
+      [
+        "delete-subscription",
+        "confirm",
+        "Delete this subscription and its linked history?",
+        false
+      ],
+      [
+        "delete-subscription",
+        "confirm",
+        "Delete this subscription and its linked history?",
+        true
+      ]
+    ],
+    "requests": "db7c909f79ef357eadee4efd54a5055a2028f355a7676ee290ed0075bb6d8dce",
+    "result": null
+  },
+  "en-refund": {
+    "states": [
+      {
+        "name": "en-cancellation",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=refunds",
+        "focus": [
+          "TEXTAREA",
+          "",
+          "request",
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "e471e23e069bb15ad62c655f7ef876919d71c485219d173f3eb41bc555cb67b5"
+      },
+      {
+        "name": "en-refund",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=refunds",
+        "focus": [
+          "TEXTAREA",
+          "",
+          "request",
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "48c9636b0aa4c75cc33792255499f1a8daabb648e3c563c29d2193f149b09424"
+      },
+      {
+        "name": "en-dispute",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=refunds",
+        "focus": [
+          "TEXTAREA",
+          "",
+          "request",
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "aed22f9428576b67538c850cef275b5d8ecf6f642cb0bf88eca3306916444589"
+      },
+      {
+        "name": "en-followUp",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=refunds",
+        "focus": [
+          "TEXTAREA",
+          "",
+          "request",
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "3105e1fdc1f2f76cf4deaf5f9888eaf1322fe33034d0bf3eef7bcfb0cbd1c20e"
+      },
+      {
+        "name": "en-reconsideration",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=refunds",
+        "focus": [
+          "TEXTAREA",
+          "",
+          "request",
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "d4265c2d0b0d59d05dbe5ba36f25e7eacdfadaa26f1077f2c18f0dff922e6bc0"
+      },
+      {
+        "name": "pt-BR-cancellation",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=refunds",
+        "focus": [
+          "TEXTAREA",
+          "",
+          "request",
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "4746001f9b1327361a1c3f41b76639aca9ef6691c4bd1fa53cc4c9ba19d5c5ac"
+      },
+      {
+        "name": "pt-BR-refund",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=refunds",
+        "focus": [
+          "TEXTAREA",
+          "",
+          "request",
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "0f74cb030c69cf3cbcbbd7698a09d847413d5858cf62df4ddf8089e1325ca82d"
+      },
+      {
+        "name": "pt-BR-dispute",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=refunds",
+        "focus": [
+          "TEXTAREA",
+          "",
+          "request",
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "04cdd6ad473b82f4f7e33b60273b0a5a9373305c114e3a3fb9579632dfff84e5"
+      },
+      {
+        "name": "pt-BR-followUp",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=refunds",
+        "focus": [
+          "TEXTAREA",
+          "",
+          "request",
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "7423515490110e2ae9897c3d9e570ff3ddf44a9d467df8a9baa541c492829596"
+      },
+      {
+        "name": "pt-BR-reconsideration",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=refunds",
+        "focus": [
+          "TEXTAREA",
+          "",
+          "request",
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "c1dfe8f8caa93b59d7ea14417d4ac2db4ebc9dab7834f3234f50b9c0200eb43f"
+      },
+      {
+        "name": "case-400",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=refunds",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "7d3c9f83750ebbf3c144dd620c0486c7a2fe2c923931e4fcadb53121173c4e59"
+      },
+      {
+        "name": "case-409",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=refunds",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "6fff35b5c65c59627af98fe8382ea55729106f4739b31d61565bd67bd0857d4d"
+      },
+      {
+        "name": "case-503",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=refunds",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "7d3c9f83750ebbf3c144dd620c0486c7a2fe2c923931e4fcadb53121173c4e59"
+      },
+      {
+        "name": "case-saved",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=refunds",
+        "focus": [
+          "A",
+          "",
+          null,
+          "refunds",
+          null
+        ],
+        "message": "Record saved.",
+        "dom": "bf396938c80f78aa0f2c21d474104c0f6e1b38c408675474bf03469826b106ad"
+      }
+    ],
+    "dialogs": [],
+    "requests": "b94f8ade9ab70b2778e42b2f55a9e17c58a5b8c213fd1ad2c2ac7b136923a159",
+    "result": null
+  },
+  "en-editCase": {
+    "states": [
+      {
+        "name": "change-400",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=refunds",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "2815bf6d9a1de38119b0c4f26e2c82ab954735805b866e2cf9b0194556b53b32"
+      },
+      {
+        "name": "change-409",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=refunds",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "22c7d82cc6a6f7d8aba62d03eccb288799f38beaf3d199686f1c39eec56e84c0"
+      },
+      {
+        "name": "change-503",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=refunds",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "2815bf6d9a1de38119b0c4f26e2c82ab954735805b866e2cf9b0194556b53b32"
+      },
+      {
+        "name": "change-saved",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=refunds",
+        "focus": [
+          "A",
+          "",
+          null,
+          "refunds",
+          null
+        ],
+        "message": "Record saved.",
+        "dom": "2504e891cf0d2667b33a814457dea694dfc8882b208b4c028f1fd6162663700a"
+      }
+    ],
+    "dialogs": [],
+    "requests": "74833032d6502048c60f6e098703054c7e18ab472457eacbbc04ff3f9199e7b2",
+    "result": null
+  },
+  "en-ledger": {
+    "states": [
+      {
+        "name": "ledger-400",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=subscriptions",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "c1959208a308300054f92f6d4ef9367693bdf1cd491b53ca752ade9b93c8944d"
+      },
+      {
+        "name": "ledger-409",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=subscriptions",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "cd0d4514a7b0ad32e0a31fa4e0fb140e9280d3e714e2938081a60fdfcdce7a1a"
+      },
+      {
+        "name": "ledger-503",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=subscriptions",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "c1959208a308300054f92f6d4ef9367693bdf1cd491b53ca752ade9b93c8944d"
+      },
+      {
+        "name": "ledger-saved",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=subscriptions",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "Record saved.",
+        "dom": "d7e2c3c1117bf7e41ba1f9e3977724e0d5f80a665447145355be35e58813c0e7"
+      }
+    ],
+    "dialogs": [],
+    "requests": "357e3a2aa036151b8059b4d69dce3969afeb77c141318d9abed592b6404db9b9",
+    "result": null
+  },
+  "en-settings": {
+    "states": [
+      {
+        "name": "preferences-400",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=settings",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "Could not save. Check the fields.",
+        "dom": "b4634a6f5d1e296769ab83a300d6cd4d75b775282344d51c820179c1d83c5a22"
+      },
+      {
+        "name": "preferences-409",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=settings",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "The record changed. Refresh before saving.",
+        "dom": "ed4f666a0d9b30a340bb86229b4313e13f2fdaee72e930b1a851b66366005da8"
+      },
+      {
+        "name": "preferences-503",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=settings",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "Could not save. Check the fields.",
+        "dom": "b4634a6f5d1e296769ab83a300d6cd4d75b775282344d51c820179c1d83c5a22"
+      },
+      {
+        "name": "preferences-saved",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=settings",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "Record saved.",
+        "dom": "8339d29fd72dce36b4981e0333c3252ece650b2544128eef211c3d0259fec2b1"
+      },
+      {
+        "name": "erased",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=subscriptions",
+        "focus": [
+          "A",
+          "",
+          null,
+          "subscriptions",
+          null
+        ],
+        "message": "Record saved.",
+        "dom": "aeb39cc8a5a1338745eb48605c6de758dffdd268478efaf2ac241bdba17115d5"
+      }
+    ],
+    "dialogs": [
+      [
+        "erase",
+        "confirm",
+        "Permanently erase your subscriptions, alerts, charges, and cases?",
+        false
+      ],
+      [
+        "erase",
+        "confirm",
+        "Permanently erase your subscriptions, alerts, charges, and cases?",
+        true
+      ]
+    ],
+    "requests": "dba73a2c9e93a9334b8c56d6af62204b7502279ac27ad386b307e4c862d59965",
+    "result": null
+  },
+  "en-inbox": {
+    "states": [
+      {
+        "name": "staged",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=inbox",
+        "focus": [
+          "INPUT",
+          "",
+          "name",
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "40ecd9ce8317bef5be7743896a7d1d97834de062353c80a260b1ac0237d2a12f"
+      },
+      {
+        "name": "restarted",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=inbox",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "Record saved.",
+        "dom": "0cd4f67f916dac4b30c9b59f6e4a91ec2a84bf2a7bdc8ea48e489800ec0e5d09"
+      }
+    ],
+    "dialogs": [],
+    "requests": "a51ae75aae0b491fac735d2a233cb8b77af8df1c2bd3ef560e8b33cc527312ce",
+    "result": null
+  },
+  "en-unsupported": {
+    "states": [
+      {
+        "name": "unsupported",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=settings",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "f8753608e89ace19f1d964b7eb29fd0fd5df5ae44e1a6e8f320fb02405441845"
+      }
+    ],
+    "dialogs": [],
+    "requests": "1dea51eb42de527f62203b86d1ee482986ea1c69b4339dcd41563aaace9bef35",
+    "result": null
+  },
+  "en-push": {
+    "states": [
+      {
+        "name": "denied",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=settings",
+        "focus": [
+          "BUTTON",
+          "",
+          null,
+          null,
+          "push-enable"
+        ],
+        "message": "Could not save. Check the fields.",
+        "dom": "280f36dc158b5dcb063f2e7883dd015d91d4a210de6424df7757e47bdb04edde"
+      }
+    ],
+    "dialogs": [],
+    "requests": "fc8660780b7bba46d4c7b34692c3403f6a9df1ae5353c33edc7a4da25f1abd16",
+    "result": null
+  },
+  "en-alerts": {
+    "states": [
+      {
+        "name": "alert",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "ba8d28be0b5d4cc899a3dde95577bf07c8e2d9f2cfbcde5522cbc7c8c429fe35"
+      }
+    ],
+    "dialogs": [],
+    "requests": "b1cf4e36de9c0b91b242948aa1cfdb596ba2268906c14602b5d13aef28cfffb7",
+    "result": null
+  },
+  "en-inert": {
+    "states": [
+      {
+        "name": "text",
+        "language": "en",
+        "title": "Subscription Watchdog · Praxis",
+        "url": "?lang=en&tab=subscriptions",
+        "focus": [
+          "BUTTON",
+          "",
+          null,
+          null,
+          "close-dialog"
+        ],
+        "message": "",
+        "dom": "8e3cde8ff2b5fbbba0fdf27159f8a4f3b3694cf640f56e520db1d64314e13535"
+      }
+    ],
+    "dialogs": [],
+    "requests": "1dea51eb42de527f62203b86d1ee482986ea1c69b4339dcd41563aaace9bef35",
+    "result": null
+  },
+  "it-dictionary": {
+    "states": [
+      {
+        "name": "catalog",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=refunds",
+        "focus": [
+          "SELECT",
+          "",
+          "subscriptionId",
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "4c5aea9900ca60e702d581a8dfbf7042f19d0510c5e6cf880b9d1536b6364d1e"
+      }
+    ],
+    "dialogs": [],
+    "requests": "1dea51eb42de527f62203b86d1ee482986ea1c69b4339dcd41563aaace9bef35",
+    "result": null
+  },
+  "it-tabs": {
+    "states": [
+      {
+        "name": "overview",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it",
+        "focus": [
+          "A",
+          "",
+          null,
+          "overview",
+          null
+        ],
+        "message": "",
+        "dom": "11ae57f6234b7e73ece428e4f57d4733017fc4337e56624e0953601a33516632"
+      },
+      {
+        "name": "subscriptions",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=subscriptions",
+        "focus": [
+          "A",
+          "",
+          null,
+          "subscriptions",
+          null
+        ],
+        "message": "",
+        "dom": "888e11aba37caadc13e5925a340493719bfda5ecfa2ea43fb0a38d7f4ca67dae"
+      },
+      {
+        "name": "timeline",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=timeline",
+        "focus": [
+          "A",
+          "",
+          null,
+          "timeline",
+          null
+        ],
+        "message": "",
+        "dom": "49ce58452e1db47efa10712a486864292e9a9853ef118792b5f3266daafcc184"
+      },
+      {
+        "name": "inbox",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=inbox",
+        "focus": [
+          "A",
+          "",
+          null,
+          "inbox",
+          null
+        ],
+        "message": "",
+        "dom": "c532f5d6e0ae1f1a9213e86808d6a54e504ca26783c5f98af5daf8c705fd30e3"
+      },
+      {
+        "name": "refunds",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=refunds",
+        "focus": [
+          "A",
+          "",
+          null,
+          "refunds",
+          null
+        ],
+        "message": "",
+        "dom": "d7baf11d80d0e457837955864825153dbcc966580b59c2051e16b8fe307510db"
+      },
+      {
+        "name": "settings",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=settings",
+        "focus": [
+          "A",
+          "",
+          null,
+          "settings",
+          null
+        ],
+        "message": "",
+        "dom": "a0c3c6e497dc4cac5dbc658d83d51fccfd2d7878c6f8a86ce48122b28af2dfbc"
+      },
+      {
+        "name": "back",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=refunds",
+        "focus": [
+          "A",
+          "",
+          null,
+          "refunds",
+          null
+        ],
+        "message": "",
+        "dom": "d7baf11d80d0e457837955864825153dbcc966580b59c2051e16b8fe307510db"
+      },
+      {
+        "name": "forward",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=settings",
+        "focus": [
+          "A",
+          "",
+          null,
+          "settings",
+          null
+        ],
+        "message": "",
+        "dom": "a0c3c6e497dc4cac5dbc658d83d51fccfd2d7878c6f8a86ce48122b28af2dfbc"
+      }
+    ],
+    "dialogs": [],
+    "requests": "dec60c3b7f326933d606932322759e8034fc2362a940285b5d312e5854ff51f4",
+    "result": null
+  },
+  "it-deep": {
+    "states": [
+      {
+        "name": "overview",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=overview",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "11ae57f6234b7e73ece428e4f57d4733017fc4337e56624e0953601a33516632"
+      },
+      {
+        "name": "subscriptions",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=subscriptions",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "888e11aba37caadc13e5925a340493719bfda5ecfa2ea43fb0a38d7f4ca67dae"
+      },
+      {
+        "name": "timeline",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=timeline",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "49ce58452e1db47efa10712a486864292e9a9853ef118792b5f3266daafcc184"
+      },
+      {
+        "name": "inbox",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=inbox",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "c532f5d6e0ae1f1a9213e86808d6a54e504ca26783c5f98af5daf8c705fd30e3"
+      },
+      {
+        "name": "refunds",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=refunds",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "d7baf11d80d0e457837955864825153dbcc966580b59c2051e16b8fe307510db"
+      },
+      {
+        "name": "settings",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=settings",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "a0c3c6e497dc4cac5dbc658d83d51fccfd2d7878c6f8a86ce48122b28af2dfbc"
+      },
+      {
+        "name": "unknown",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=unknown",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "11ae57f6234b7e73ece428e4f57d4733017fc4337e56624e0953601a33516632"
+      }
+    ],
+    "dialogs": [],
+    "requests": "1dea51eb42de527f62203b86d1ee482986ea1c69b4339dcd41563aaace9bef35",
+    "result": null
+  },
+  "it-retry": {
+    "states": [
+      {
+        "name": "error",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=overview",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "3de80d1f72e957822d0e62278a374087629ffc08e5263109080803c6e25a6d48"
+      },
+      {
+        "name": "retried",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=overview",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "11ae57f6234b7e73ece428e4f57d4733017fc4337e56624e0953601a33516632"
+      }
+    ],
+    "dialogs": [],
+    "requests": "9d22cca26bd7039af582f20ecbb252ad4e0629e46e70d70b071c552d5a350fdf",
+    "result": null
+  },
+  "it-search": {
+    "states": [
+      {
+        "name": "match-cRiAcAo",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=subscriptions",
+        "focus": [
+          "INPUT",
+          "watch-search",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "7ec95218be7c247d19691b74e171a611d57a215b1cbfaf3341969082860b2c59"
+      },
+      {
+        "name": "match-CLOUD---sample",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=subscriptions",
+        "focus": [
+          "INPUT",
+          "watch-search",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "a1cead9c7450a09956d32551f5e57c160ca1f1fdda35fc9be726107a4c14d55d"
+      },
+      {
+        "name": "match-absent",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=subscriptions",
+        "focus": [
+          "INPUT",
+          "watch-search",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "5af5e5895f06d2e80589027d1acb85c50f5421c200940d2a549eb9b4c13a5938"
+      },
+      {
+        "name": "match-",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=subscriptions",
+        "focus": [
+          "INPUT",
+          "watch-search",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "888e11aba37caadc13e5925a340493719bfda5ecfa2ea43fb0a38d7f4ca67dae"
+      },
+      {
+        "name": "detail",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=subscriptions",
+        "focus": [
+          "BUTTON",
+          "",
+          null,
+          null,
+          "close-dialog"
+        ],
+        "message": "",
+        "dom": "2540a5bcccf9c3e25da4bdf814153bcc8b04b84ec0da19cafef1ccfc5c652dbf"
+      },
+      {
+        "name": "edit-400",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=subscriptions",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "21cef3aa768ae7aac22dcbc0f21d2faf821886b5809191022e7425765e12f282"
+      },
+      {
+        "name": "edit-409",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=subscriptions",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "7a1808c049219dbb9948b361d6d73be94868a4aa8b5892cd5f8e616ace67a85e"
+      },
+      {
+        "name": "edit-503",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=subscriptions",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "21cef3aa768ae7aac22dcbc0f21d2faf821886b5809191022e7425765e12f282"
+      },
+      {
+        "name": "edit-saved",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=subscriptions",
+        "focus": [
+          "A",
+          "",
+          null,
+          "subscriptions",
+          null
+        ],
+        "message": "Record salvato.",
+        "dom": "22eb89bfcc72860f47d42258e8c11be88fd91a54b00b54a9e432be6e1cbc65a0"
+      }
+    ],
+    "dialogs": [],
+    "requests": "84a19cdf5384e0644d609728ece02c5bfd4f7cbad8f144f663dd836dcedfe9e6",
+    "result": null
+  },
+  "it-calendar": {
+    "states": [
+      {
+        "name": "leap",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=timeline",
+        "focus": [
+          "BUTTON",
+          "",
+          null,
+          null,
+          "calendar-day"
+        ],
+        "message": "",
+        "dom": "e1f6fabb5c472bab36ef9860a06e211d2ce7f8369a67d30db554d4644ef96f42"
+      },
+      {
+        "name": "january",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=timeline",
+        "focus": [
+          "BUTTON",
+          "",
+          null,
+          null,
+          "previous-month"
+        ],
+        "message": "",
+        "dom": "41718aee170e328e01257d733d74335a0e23919240c44541c19a9592638d4457"
+      },
+      {
+        "name": "today",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=timeline",
+        "focus": [
+          "BUTTON",
+          "",
+          null,
+          null,
+          "calendar-today"
+        ],
+        "message": "",
+        "dom": "ff25ada98fb3b5ea5669c9ce98c5be86936e44536a87a39c3ba7715dd6c9c0f6"
+      }
+    ],
+    "dialogs": [],
+    "requests": "1dea51eb42de527f62203b86d1ee482986ea1c69b4339dcd41563aaace9bef35",
+    "result": null
+  },
+  "it-subscription": {
+    "states": [
+      {
+        "name": "create-400",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=subscriptions",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "2ee5d98f00d987d02556bb711fe140f264a258e419ecfa714730657af2702033"
+      },
+      {
+        "name": "create-409",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=subscriptions",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "08ad50f32c97c8714d0340b82d128c1659b735dfabd68e58dfb71c6f288c9b4e"
+      },
+      {
+        "name": "create-503",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=subscriptions",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "2ee5d98f00d987d02556bb711fe140f264a258e419ecfa714730657af2702033"
+      },
+      {
+        "name": "create-saved",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=subscriptions",
+        "focus": [
+          "A",
+          "",
+          null,
+          "subscriptions",
+          null
+        ],
+        "message": "Record salvato.",
+        "dom": "d12436e3cf9cb3e35fc1bad37969559bcf79f33f6092abdae707bda7430a07eb"
+      },
+      {
+        "name": "kept",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=subscriptions",
+        "focus": [
+          "BUTTON",
+          "",
+          null,
+          null,
+          "delete-subscription"
+        ],
+        "message": "Record salvato.",
+        "dom": "befe505091db12e3f5e6b758ab2ce1ed7569484f95b20adfd418ff222b3bbcbb"
+      }
+    ],
+    "dialogs": [
+      [
+        "delete-subscription",
+        "confirm",
+        "Eliminare questo abbonamento e il suo storico?",
+        false
+      ],
+      [
+        "delete-subscription",
+        "confirm",
+        "Eliminare questo abbonamento e il suo storico?",
+        true
+      ]
+    ],
+    "requests": "db7c909f79ef357eadee4efd54a5055a2028f355a7676ee290ed0075bb6d8dce",
+    "result": null
+  },
+  "it-refund": {
+    "states": [
+      {
+        "name": "en-cancellation",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=refunds",
+        "focus": [
+          "TEXTAREA",
+          "",
+          "request",
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "14bc9674247ad0e8487dd2b8c98676135bcdfba5f6c176edf582b378dbf46479"
+      },
+      {
+        "name": "en-refund",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=refunds",
+        "focus": [
+          "TEXTAREA",
+          "",
+          "request",
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "a36874559605a86da9cd6820df8d6f0e3aae5e0e108eec85e592beda1ba34cb2"
+      },
+      {
+        "name": "en-dispute",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=refunds",
+        "focus": [
+          "TEXTAREA",
+          "",
+          "request",
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "4cc92016a9b5bf00b4020a347e3aaeceb741a68bfb6157926cf6aeb8186e4339"
+      },
+      {
+        "name": "en-followUp",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=refunds",
+        "focus": [
+          "TEXTAREA",
+          "",
+          "request",
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "026bb392ca7469ee6ee4b9c35e1440b3535eafa3fa79ccaeab308de7488dca0d"
+      },
+      {
+        "name": "en-reconsideration",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=refunds",
+        "focus": [
+          "TEXTAREA",
+          "",
+          "request",
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "205df799e9db904fcb33530ad4f09bdc7f619656ed9708480258b2d0c27d7e14"
+      },
+      {
+        "name": "pt-BR-cancellation",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=refunds",
+        "focus": [
+          "TEXTAREA",
+          "",
+          "request",
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "b6f8c866c34ab080723fc4609104055f4e55e5b932c55de2f8b82e9ca3917f43"
+      },
+      {
+        "name": "pt-BR-refund",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=refunds",
+        "focus": [
+          "TEXTAREA",
+          "",
+          "request",
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "131f8a6b2e60a9d2a394a0855e1fc536657d11569f14001ea18f2798d34a6c1b"
+      },
+      {
+        "name": "pt-BR-dispute",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=refunds",
+        "focus": [
+          "TEXTAREA",
+          "",
+          "request",
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "c31b11d227ab7b1069f33c3dfe1d438c9840a6f1f935c1a717c19a0abadeb9cc"
+      },
+      {
+        "name": "pt-BR-followUp",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=refunds",
+        "focus": [
+          "TEXTAREA",
+          "",
+          "request",
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "047eac9a3fb45551cd9d31ed798ecc3690c94fb081217e2a42c06bbda62f8483"
+      },
+      {
+        "name": "pt-BR-reconsideration",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=refunds",
+        "focus": [
+          "TEXTAREA",
+          "",
+          "request",
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "7ab18f9f35a28864cf857619019fa37aaae304b8b2e72c7c5ea6be90077c2c84"
+      },
+      {
+        "name": "case-400",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=refunds",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "97ffabe1f1b49b1c0d19dfadc417accca08b516f358cd37c828388cb062d3dd5"
+      },
+      {
+        "name": "case-409",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=refunds",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "8b8c352aa154678b6431803f0ab3fc4f7dfc1a4568862ea0655d8cf1e6f61044"
+      },
+      {
+        "name": "case-503",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=refunds",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "97ffabe1f1b49b1c0d19dfadc417accca08b516f358cd37c828388cb062d3dd5"
+      },
+      {
+        "name": "case-saved",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=refunds",
+        "focus": [
+          "A",
+          "",
+          null,
+          "refunds",
+          null
+        ],
+        "message": "Record salvato.",
+        "dom": "17d352176ce6b1c47c90cd08dee8b714f8e23a85f888f64ddc36faff4d24f9f2"
+      }
+    ],
+    "dialogs": [],
+    "requests": "b94f8ade9ab70b2778e42b2f55a9e17c58a5b8c213fd1ad2c2ac7b136923a159",
+    "result": null
+  },
+  "it-editCase": {
+    "states": [
+      {
+        "name": "change-400",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=refunds",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "359eecea041170867fa6ed8d269d9e1817952cf571181bf3cf7c1f3f530b13d1"
+      },
+      {
+        "name": "change-409",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=refunds",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "8070ac7c335ab212b887b5204e9b9bf479ee68d4bd722f385712ccde05617abc"
+      },
+      {
+        "name": "change-503",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=refunds",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "359eecea041170867fa6ed8d269d9e1817952cf571181bf3cf7c1f3f530b13d1"
+      },
+      {
+        "name": "change-saved",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=refunds",
+        "focus": [
+          "A",
+          "",
+          null,
+          "refunds",
+          null
+        ],
+        "message": "Record salvato.",
+        "dom": "c285f7195c7e553d1a1212ebeda263dbfa1361ba718311efcbf73b2820ea4ed4"
+      }
+    ],
+    "dialogs": [],
+    "requests": "74833032d6502048c60f6e098703054c7e18ab472457eacbbc04ff3f9199e7b2",
+    "result": null
+  },
+  "it-ledger": {
+    "states": [
+      {
+        "name": "ledger-400",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=subscriptions",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "82afc8a9adaa056ece5eb8ca0670a9c34377ea04eccf39a9b1c1a4a539c8c2f3"
+      },
+      {
+        "name": "ledger-409",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=subscriptions",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "236a22ae3f19d135bab3ddf3d56c09a905c6bb6ea5a233f642ecd5a5908723b3"
+      },
+      {
+        "name": "ledger-503",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=subscriptions",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "82afc8a9adaa056ece5eb8ca0670a9c34377ea04eccf39a9b1c1a4a539c8c2f3"
+      },
+      {
+        "name": "ledger-saved",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=subscriptions",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "Record salvato.",
+        "dom": "2380891ffd8638ffbb7c448522775892b705df7c79dab6671736d53f3a633ca3"
+      }
+    ],
+    "dialogs": [],
+    "requests": "357e3a2aa036151b8059b4d69dce3969afeb77c141318d9abed592b6404db9b9",
+    "result": null
+  },
+  "it-settings": {
+    "states": [
+      {
+        "name": "preferences-400",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=settings",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "Impossibile salvare. Controlla i campi.",
+        "dom": "a3bb3336744e0697c5e705ea9862e642bdb1c8a1de94b8bc981d46f9ef775a61"
+      },
+      {
+        "name": "preferences-409",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=settings",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "Il record è cambiato. Ricarica prima di salvare.",
+        "dom": "5e0237f0a3e8022bb102bb43c39cf4fdcabaeec549926247ad92d36c6c8b7b04"
+      },
+      {
+        "name": "preferences-503",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=settings",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "Impossibile salvare. Controlla i campi.",
+        "dom": "a3bb3336744e0697c5e705ea9862e642bdb1c8a1de94b8bc981d46f9ef775a61"
+      },
+      {
+        "name": "preferences-saved",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=settings",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "Record salvato.",
+        "dom": "1797d47fb7deae3b5d821f5482616ca37c8f54ede1629436304ead46d8e56bd4"
+      },
+      {
+        "name": "erased",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=subscriptions",
+        "focus": [
+          "A",
+          "",
+          null,
+          "subscriptions",
+          null
+        ],
+        "message": "Record salvato.",
+        "dom": "430ccb849b5700c1c1ea78678faffcd260066f6592b71fa87416cbe2c07c67e8"
+      }
+    ],
+    "dialogs": [
+      [
+        "erase",
+        "confirm",
+        "Eliminare definitivamente abbonamenti, avvisi, addebiti e casi?",
+        false
+      ],
+      [
+        "erase",
+        "confirm",
+        "Eliminare definitivamente abbonamenti, avvisi, addebiti e casi?",
+        true
+      ]
+    ],
+    "requests": "dba73a2c9e93a9334b8c56d6af62204b7502279ac27ad386b307e4c862d59965",
+    "result": null
+  },
+  "it-inbox": {
+    "states": [
+      {
+        "name": "staged",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=inbox",
+        "focus": [
+          "INPUT",
+          "",
+          "name",
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "09e2ba26f24c24c0353b75ce0e6c29f314e7359d93ac32099c9d029204f4e644"
+      },
+      {
+        "name": "restarted",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=inbox",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "Record salvato.",
+        "dom": "d9bf9dd5e4fc03244bfb0da42fe5e644688b5e3d4c86c0b312c9bde72829e420"
+      }
+    ],
+    "dialogs": [],
+    "requests": "a51ae75aae0b491fac735d2a233cb8b77af8df1c2bd3ef560e8b33cc527312ce",
+    "result": null
+  },
+  "it-unsupported": {
+    "states": [
+      {
+        "name": "unsupported",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=settings",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "dc347e7a8cc0e3da4d71313ba68b95a3d391aaa5f8b5bb5b5ded1c296d2ecb10"
+      }
+    ],
+    "dialogs": [],
+    "requests": "1dea51eb42de527f62203b86d1ee482986ea1c69b4339dcd41563aaace9bef35",
+    "result": null
+  },
+  "it-push": {
+    "states": [
+      {
+        "name": "denied",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=settings",
+        "focus": [
+          "BUTTON",
+          "",
+          null,
+          null,
+          "push-enable"
+        ],
+        "message": "Impossibile salvare. Controlla i campi.",
+        "dom": "97f51af798836da0f0b24dea628705acc07473436dfe1cc1d5fe14587636ece9"
+      }
+    ],
+    "dialogs": [],
+    "requests": "fc8660780b7bba46d4c7b34692c3403f6a9df1ae5353c33edc7a4da25f1abd16",
+    "result": null
+  },
+  "it-alerts": {
+    "states": [
+      {
+        "name": "alert",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it",
+        "focus": [
+          "BODY",
+          "",
+          null,
+          null,
+          null
+        ],
+        "message": "",
+        "dom": "317e6ba27938335ffd0f06d288120d7d36e537e28b474ab0dd707232566f2aaa"
+      }
+    ],
+    "dialogs": [],
+    "requests": "b1cf4e36de9c0b91b242948aa1cfdb596ba2268906c14602b5d13aef28cfffb7",
+    "result": null
+  },
+  "it-inert": {
+    "states": [
+      {
+        "name": "text",
+        "language": "it",
+        "title": "Controllo abbonamenti · Praxis",
+        "url": "?lang=it&tab=subscriptions",
+        "focus": [
+          "BUTTON",
+          "",
+          null,
+          null,
+          "close-dialog"
+        ],
+        "message": "",
+        "dom": "8b3c504d71c4b25d679dbeae1cfcb643b524215da5ba7c3c1b75f3104dd76525"
+      }
+    ],
+    "dialogs": [],
+    "requests": "1dea51eb42de527f62203b86d1ee482986ea1c69b4339dcd41563aaace9bef35",
+    "result": null
+  }
+}

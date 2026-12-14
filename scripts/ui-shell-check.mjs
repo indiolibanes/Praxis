@@ -44,11 +44,13 @@ export async function verifyRoute(page, name, controls, assets, requests, before
   assert.deepEqual(assets.filter(path => path === 'GET /assets/personal-radar.js'),
     radar ? ['GET /assets/personal-radar.js'] : [], name + ' Radar route');
   assert.deepEqual(assets.filter(path => path.startsWith('GET /assets/radar-')), [], name + ' premature extraction');
-  const migrated = application || resume || radar || ['overview', 'history', 'career', 'knowledge', 'documents', 'integrations', 'opportunities', 'opportunity', 'handled', 'handoff', 'accounts'].includes(name);
+  const watchdog = name === 'subscriptions' || name.startsWith('watch-');
+  assert.deepEqual(assets.filter(path => path === 'GET /assets/subscriptions.js'),
+    watchdog ? ['GET /assets/subscriptions.js'] : [], name + ' Watchdog route');
+  const migrated = watchdog || application || resume || radar || ['overview', 'history', 'career', 'knowledge', 'documents', 'integrations', 'opportunities', 'opportunity', 'handled', 'handoff', 'accounts'].includes(name);
   assert.deepEqual(assets.filter(path => path === 'GET /assets/applications.js'),
     application ? ['GET /assets/applications.js'] : [], name + ' application chunk');
-  const entry = ['mail', 'webmail'].includes(name) ? 'mail' :
-    name === 'subscriptions' || name.startsWith('watch-') ? 'watchdog' : 'praxis';
+  const entry = ['mail', 'webmail'].includes(name) ? 'mail' : 'praxis';
   assert.deepEqual(assets.filter(path => path === 'GET /assets/opportunities.js'),
     ['opportunities', 'opportunity', 'handled'].includes(name) ? ['GET /assets/opportunities.js'] : [], name + ' opportunity chunk');
   assert.deepEqual(assets.filter(path => path === 'GET /assets/handoff.js'),

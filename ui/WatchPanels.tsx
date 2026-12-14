@@ -93,7 +93,7 @@ function events(rows: EventRow[], state: WatchData) {
   if (!rows.length) return empty('noTimeline');
   return <ol className="watch-list watch-events">{rows.map(({ item, on, kind, days, amount }, i) => <li key={i}>
     <time dateTime={on} aria-label={dateText(on, state)}>{short.format(utc(on))}</time>
-    <div className="watch-event-service">{mark(item)}<div><strong>{item.name}</strong><p>{label(kind)} · {relative(days)}</p></div></div>
+    <div className="watch-event-service">{mark(item)}<div><strong>{item.name}</strong><p>{label(kind) + ' · ' + relative(days)}</p></div></div>
     {amount && <strong className="watch-event-amount">{formatMoney(amount)}</strong>}
     {action('open', 'open-subscription', item.id)}
   </li>)}</ol>;
@@ -256,7 +256,7 @@ export function panels(state: WatchData, panel: PanelState, link: (key: string, 
       <div className="watch-next-date"><time dateTime={next.on}>{dateText(next.on, state)}</time><strong>{relative(next.days)}</strong></div>
       <div className="watch-next-service"><h3 id="watch-next-title">{label('nextEvent')}</h3>
         <div className="watch-card-title">{mark(next.item)}<div><strong>{next.item.name}</strong>
-          <p>{label(next.kind)}{next.amount ? ' · ' + formatMoney(next.amount) : ''}</p></div></div></div>
+          <p>{label(next.kind) + (next.amount ? ' · ' + formatMoney(next.amount) : '')}</p></div></div></div>
       <div className="watch-next-action">{action('open', 'open-subscription', next.item.id)}</div></section>}
     <div className="watch-metrics watch-finance-metrics">{metrics.map(([key, total]) =>
       <article key={key}><p>{label(key)}</p><strong>{totalValue(total)}</strong>{note(total)}</article>)}</div>
@@ -264,7 +264,7 @@ export function panels(state: WatchData, panel: PanelState, link: (key: string, 
       <section><h3>{label('alerts')}</h3>{alerts.length ? <ul className="watch-list">{alerts.map((item, i) =>
         <li key={i} className="watch-alert" data-severity={item.severity}>
           <div><span className="watch-severity">{label(item.severity)}</span><h4>{name(item.subscription_id)}</h4>
-            <p>{label(item.kind === 'trial' ? 'trialEnd' : 'renewal')} · {dateText(item.due_on, state)}</p></div>
+            <p>{label(item.kind === 'trial' ? 'trialEnd' : 'renewal') + ' · ' + dateText(item.due_on, state)}</p></div>
           <div className="watch-actions">{action('snooze', 'snoozed', i)}{action('resolve', 'resolved', i)}{action('dismiss', 'dismissed', i)}</div>
         </li>)}</ul> : empty('noAlerts')}
         {!!pending && link('inbox', label('inbox') + ' · ' + pending)}</section>

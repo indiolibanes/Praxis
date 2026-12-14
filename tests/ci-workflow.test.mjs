@@ -81,5 +81,12 @@ test('CI runs every profile scenario against the migrated Accounts route', () =>
 
 test('CI verifies all migrated Radar scenarios after the profile suite', () => {
   const run = parse(workflow).jobs.test.steps.find(step => step.run?.includes('node scripts/ui-check.mjs')).run;
-  assert.match(run.trim(), /ui-profile-check\.mjs --verify --migrated --routes accounts,resume\s+PRAXIS_TEST_CHROMIUM=.* node scripts\/ui-radar-check\.mjs --verify --migrated$/);
+  assert.match(run.trim(), /ui-profile-check\.mjs --verify --migrated --routes accounts,resume\s+PRAXIS_TEST_CHROMIUM=.* node scripts\/ui-radar-check\.mjs --verify --migrated\s+PRAXIS_TEST_CHROMIUM=.* node scripts\/ui-watchdog-check\.mjs --verify --migrated$/);
+});
+
+test('CI checks every Watchdog language and scenario after Radar', () => {
+  const run = parse(workflow).jobs.test.steps.find(step => step.run?.includes('node scripts/ui-check.mjs')).run;
+  const commands = run.split('\n').filter(line => line.includes('node scripts/ui-watchdog-check.mjs'));
+  assert.equal(commands.length, 1);
+  assert.ok(commands[0].endsWith('node scripts/ui-watchdog-check.mjs --verify --migrated'));
 });

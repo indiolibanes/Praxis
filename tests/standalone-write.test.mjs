@@ -329,3 +329,88 @@ test('Radar rejects non-pilot role values before any storage write', async t => 
     }
   }
 });
+
+test('Watchdog isolates records through the real gate and preserves career data', async t => {
+  const { db, call, expect, a } = await fixture(t);
+  const { readFileSync } = await import('node:fs');
+  for (const migration of ['0010_webmail', '0011_watchdog', '0012_watchdog_mail', '0013_watchdog_notifications']) {
+    db.sql.exec(readFileSync(new URL('../migrations/' + migration + '.sql', import.meta.url), 'utf8'));
+  }
+  const { createApplication } = await import('../src/applications.mjs');
+  const prefix = '/api/praxis-watchdog/v1/';
+  const vapid = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const subscriber = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const encode = buffer => Buffer.from(buffer).toString('base64url');
+  const bindings = {
+    PRAXIS_WATCHDOG_ENABLED: 'true', PRAXIS_WATCHDOG_PUSH: 'true',
+    PRAXIS_WATCHDOG_PUSH_KEY: Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('hex'),
+    PRAXIS_WATCHDOG_VAPID_PUBLIC: encode(await crypto.subtle.exportKey('raw', vapid.publicKey)),
+    PRAXIS_WATCHDOG_VAPID_PRIVATE: (await crypto.subtle.exportKey('jwk', vapid.privateKey)).d,
+    PRAXIS_WATCHDOG_VAPID_SUBJECT: 'mailto:fixture@example.test',
+  };
+  const device = { endpoint: 'https://fcm.googleapis.com/fcm/send/synthetic-local-only', expirationTime: null,
+    keys: { p256dh: encode(await crypto.subtle.exportKey('raw', subscriber.publicKey)), auth: encode(new Uint8Array(16)) } };
+  const people = [[owner, OWNER_ACCOUNT], [memberA, a.id]];
+  const evidence = 'a'.repeat(64);
+  for (const [email, id] of people) {
+    await createApplication(db, id, 'synthetic', 'existing-' + id, {
+      role: 'Example', company: 'Example', status: 'submitted', job_url: 'https://example.test/job',
+    });
+    await expect(email, resume, json({ revision: 0, resume: { headline: 'Synthetic' } }));
+    if (email === memberA) await expect(email, profile, json({ ...pilotProfile, revision: 0 }));
+    db.sql.prepare('INSERT INTO praxis_watchdog_evidence(account_id,id,content_key,data,created_at,updated_at) VALUES(?,?,?,?,?,?)')
+      .run(id, evidence, evidence, JSON.stringify({ kind: 'renewal' }), '2026-06-15', '2026-06-15');
+  }
+  const career = () => JSON.stringify(['applications', 'companies', 'application_events', 'praxis_accounts',
+    'praxis_resumes', 'praxis_radar_profiles'].map(name => db.sql.prepare('SELECT * FROM ' + name).all()));
+  const protectedRows = career();
+  const tables = db.sql.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'praxis_watchdog_%'").all()
+    .map(row => row.name).filter(name => db.sql.prepare('PRAGMA table_info(' + name + ')').all().some(row => row.name === 'account_id'));
+  const snapshot = id => JSON.stringify(tables.map(name => db.sql.prepare('SELECT * FROM ' + name + ' WHERE account_id=?').all(id)));
+  const id = 'shared_fixture_id';
+  async function operation(email, path, method = 'GET', body, status = 200) {
+    const [, other] = people.find(([user]) => user !== email);
+    const before = snapshot(other);
+    const response = await expect(email, prefix + path, { bindings, ...(body && json(body)), method }, status);
+    assert.equal(snapshot(other), before);
+    assert.equal(career(), protectedRows);
+    return response.json();
+  }
+  const amount = { currency: 'BRL', minor: 1200 };
+  for (const [email, account] of people) {
+    await operation(email, 'subscriptions', 'POST', { id, data: { name: account, status: 'active', amount } }, 201);
+    await operation(email, 'cases', 'POST', { id, subscriptionId: id, data: { kind: 'refund', status: 'recorded' } }, 201);
+    await operation(email, 'ledger', 'POST', { id, subscriptionId: id, data: { kind: 'charge', occurredAt: '2026-06-01', amount } }, 201);
+    const { revision, timeZone, offsets, retentionDays, digest } = await operation(email, 'settings');
+    await operation(email, 'settings', 'PUT', { revision, data: { timeZone, offsets, retentionDays, digest } });
+    await operation(email, 'evidence/' + evidence, 'PATCH', { state: 'reviewed' });
+    await operation(email, 'push', 'PUT', device);
+    const records = await operation(email, 'data');
+    assert.deepEqual(records.subscriptions.map(item => item.name), [account]);
+    for (const table of ['cases', 'ledger', 'settings', 'evidence', 'push_devices']) assert.equal(records[table].length, 1, table);
+  }
+  const erase = { ...json({ confirm: 'erase_watchdog_data' }), method: 'DELETE', bindings };
+  async function denied(email, options, expected) {
+    const before = people.map(([, key]) => snapshot(key));
+    const { response } = await call(email, prefix + 'data', options);
+    if (expected) assert.equal(response.status, expected);
+    assert.ok([401, 403, 404, 405, 503].includes(response.status), String(response.status));
+    assert.deepEqual(people.map(([, key]) => snapshot(key)), before);
+  }
+  await denied(memberA, { ...erase, bindings: { PRAXIS_WATCHDOG_ENABLED: 'false' } });
+  await denied(memberA, { ...erase, host: 'https://preview.example.test' });
+  await denied('unknown@example.test', erase);
+  for (const [email] of people) {
+    await operation(email, 'push', 'DELETE', { endpoint: device.endpoint });
+    await operation(email, 'data', 'DELETE', { confirm: 'erase_watchdog_data' });
+    assert.equal((await operation(email, 'data')).subscriptions.length, 0);
+  }
+  await operation(memberA, 'subscriptions', 'POST', { id, data: { name: 'Keep', status: 'active' } }, 201);
+  await expect(owner, '/api/praxis/v1/accounts/' + a.id, { ...json({ status: 'disabled' }), method: 'PATCH' });
+  await denied(memberA, erase);
+  const prepare = db.prepare.bind(db);
+  // Reader is not representable in standalone SQL. Substitute only the identity lookup.
+  t.mock.method(db, 'prepare', sql => sql === 'SELECT * FROM praxis_accounts WHERE email=?'
+    ? { bind: () => ({ first: async () => ({ ...a, role: 'reader', status: 'active' }) }) } : prepare(sql));
+  await denied(memberA, erase, 405);
+});
