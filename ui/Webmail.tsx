@@ -231,6 +231,12 @@ export function Webmail() {
   const ready = phase === 'ready',
     offline = phase === 'offline',
     waiting = reading && !('from' in reading) && !reading.error;
+  const focusList = useRef(false);
+  useLayoutEffect(() => {
+    if (!focusList.current) return;
+    focusList.current = false;
+    shell.current?.querySelector<HTMLElement>('.mail-row')?.focus();
+  });
   useLayoutEffect(() => {
     if (reading && !waiting)
       shell.current
@@ -415,8 +421,9 @@ export function Webmail() {
                 className="mail-button mail-back"
                 onClick={() => {
                   resetReader();
+                  // The list is hidden on narrow screens while a message is open: focus it after React commits it.
+                  focusList.current = true;
                   render();
-                  shell.current?.querySelector<HTMLElement>('.mail-row')?.focus();
                 }}
               >
                 {'← ' + s.back}
