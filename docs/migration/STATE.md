@@ -2,7 +2,7 @@
 
 Stage: 8 — `feat/react-watchdog`
 
-Status: S8-R04 verifier change awaiting independent review
+Status: Stage 8 reviewed (Astra, S8-R04: READY WITH CONDITIONS); waiting for the owner's V-2 decision and merge
 
 Last good commit: 6ea7097 (S8-R02: each Watchdog phrase is one text node; the verifier compares text nodes unjoined)
 
@@ -10,7 +10,7 @@ Done: React Watchdog, three-language browser checks, isolation, visual and perfo
 
 Stage 7 merged as [PR #42](https://github.com/indiolibanes/Praxis/pull/42) at 714b60b. Independent review READY. [PR Test](https://github.com/indiolibanes/Praxis/actions/runs/49152003304) and [main Test](https://github.com/indiolibanes/Praxis/actions/runs/49163831204) passed.
 
-Next action: Astra reviews S8-R04 (Astra's proposal, adopted and extended by Opus), then the owner decides V-2 and the merge. No merge or Stage 9 work.
+Next action: the owner decides V-2 and the merge. The S8-R04 supplement is not part of Stage 8; a refined version is a Stage 9 prerequisite that Astra reviews independently. No Stage 9 work before the owner's go-ahead.
 
 Open owner decisions:
 
