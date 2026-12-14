@@ -1,0 +1,46 @@
+name: S9 paired synthetic evidence
+on:
+  push:
+    branches: [chore/s9-paired-evidence-8322e7f]
+permissions:
+  contents: read
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [mail, baseline, perf]
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Compare fixed Stage 9 and Stage 8 commits
+        env:
+          TASK: ${{ matrix.task }}
+        run: |
+          set -eu
+          for tree in base head; do
+            sha=e641ca7fe033801ab664b89737116f3c7d4f10259c414219f23944567e02bc05
+            if [ "$tree" = head ]; then sha=8322e7f185382d1952558451e82248d02d810ca9ce9f1ad2c78ea0c4b43e4c06; fi
+            git clone --no-checkout https://github.com/indiolibanes/Praxis.git "$tree"
+            (cd "$tree" && git checkout --detach "$sha" && test "$(git rev-parse HEAD)" = "$sha" && npm ci --no-audit --no-fund && npm install --no-save --no-audit --no-fund playwright-core@1.56.1 && npm run build)
+          done
+          mkdir results
+          export PRAXIS_TEST_CHROMIUM="$(command -v google-chrome)"
+          cd head
+          case "$TASK" in
+            mail) node scripts/ui-webmail-check.mjs --verify --base ../base --output ../results/mail ;;
+            baseline)
+              for tree in base head; do
+                (cd "../$tree" && node scripts/ui-check.mjs && cp -R dist/ui-baseline "../results/$tree")
+              done ;;
+            perf) node scripts/ui-webmail-perf.mjs ../base . ../results/perf empty,list,reader ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paired-${{ matrix.task }}
+          path: results/
+          retention-days: 7
