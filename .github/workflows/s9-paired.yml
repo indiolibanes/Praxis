@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        task: [mail, baseline, perf]
+        task: [reader, hostile, baseline]
     steps:
       - uses: actions/setup-node@v4
         with:
@@ -30,17 +30,18 @@ jobs:
           mkdir results
           export PRAXIS_TEST_CHROMIUM="$(command -v google-chrome)"
           cd head
-          case "$TASK" in
-            mail) node scripts/ui-webmail-check.mjs --verify --base ../base --output ../results/mail ;;
-            baseline)
-              for tree in base head; do
-                (cd "../$tree" && node scripts/ui-check.mjs && cp -R dist/ui-baseline "../results/$tree")
-              done ;;
-            perf) node scripts/ui-webmail-perf.mjs ../base . ../results/perf empty,list,reader ;;
-          esac
+          if [ "$TASK" = baseline ]; then
+            for tree in head base; do
+              (cd "../$tree" && node scripts/ui-check.mjs && cp -R dist/ui-baseline "../results/$tree")
+            done
+          else
+            for i in 1 2 3; do
+              node scripts/ui-webmail-check.mjs --verify --base ../base --output "../results/$i" --scenario "$TASK" --locale pt-BR
+            done
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: paired-${{ matrix.task }}
+          name: control-${{ matrix.task }}
           path: results/
           retention-days: 7
