@@ -115,6 +115,15 @@ async function exercise(origin, tree, locale, group) {
     };
   }, group === 'compose');
   await page.addInitScript(() => {
+    // Count send requests when they start, so "no send" does not depend on a fixed wait (S9-R02).
+    window.sendStarts = 0;
+    const fetch = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      if ((init?.method || 'GET') === 'POST' && String(input.url || input).endsWith('/send')) window.sendStarts++;
+      return fetch(input, init);
+    };
+  });
+  await page.addInitScript(() => {
     window.violations = [];
     document.addEventListener('securitypolicyviolation', (e) => window.violations.push(e.violatedDirective));
   });
@@ -419,13 +428,18 @@ async function exercise(origin, tree, locale, group) {
           {
             // Legacy keyboard activation sends. Only exercise Enter on the new route.
             await confirm.press(tree === 'head' ? 'Enter' : 'Shift');
-            await page.waitForTimeout(80);
           }
+          assert.equal(await page.evaluate(() => window.sendStarts), 0, 'send before confirmation');
           assert.equal(sends.length, 0, 'send before confirmation');
-          await confirm.evaluate((button) => {
-            button.click();
-            button.click();
-          });
+          assert.equal(
+            await confirm.evaluate((button) => {
+              button.click();
+              button.click();
+              return window.sendStarts;
+            }),
+            1,
+            'one send per review',
+          );
           if (group === 'success') await wait('.mail-status:not(:empty)');
           else await wait('dialog .mail-error:not(:empty)');
           await page.waitForTimeout(100);
