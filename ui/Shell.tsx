@@ -11,7 +11,6 @@ import { memo, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { Boundary } from './Boundary';
 import { Install } from './Install';
-import { LegacyMount } from './LegacyMount';
 
 // Hydrate the static fallback, including its formatting text nodes.
 const line = (spaces: number) => '\n' + ' '.repeat(spaces);
@@ -81,16 +80,18 @@ const Navigation = memo(function Navigation({ watch, mail }: { mail: string | un
 });
 
 const params = new URLSearchParams(location.search);
-const view = params.get('view') || 'overview';
+const requested = params.get('view') || 'overview';
+// Unrecognized views have always opened the overview.
+const view = ['history', 'knowledge', 'documents', 'integrations', 'applications', 'opportunities',
+  'handoff', 'accounts', 'resume', 'radar', 'mail'].includes(requested) ? requested : 'overview';
 const selected = params.get('app');
 // Self-service writes follow the role, not the global readOnly flag: an owner or member edits their own profile,
 // photo and résumé; a reader or an unknown role gets no write control (owner decision, stage 6).
 const writer = (session: { roles: { praxis?: string } }) => session.roles.praxis === 'owner' || session.roles.praxis === 'member';
 const subscriptions = location.pathname === '/subscriptions';
 const webmail = location.pathname === "/webmail" || (location.pathname === "/" && view === "mail");
-const migrated = webmail || subscriptions || location.pathname === '/' && ['overview', 'history', 'knowledge', 'documents', 'integrations', 'applications', 'opportunities', 'handoff', 'accounts', 'resume', 'radar'].includes(view);
 
-const radar = migrated && view === 'radar';
+const radar = view === 'radar';
 type RadarModule = typeof import('./Radar');
 
 interface Session {
@@ -127,7 +128,6 @@ function Shell({ host }: { host: HTMLElement }) {
   const denied = radar && page && !page.radarPage;
   const notice = denied ? 'O Radar Pessoal está disponível para contas convidadas no piloto.' : '';
   useLayoutEffect(() => {
-    if (!migrated) return;
     if (webmail) {
       import('./Webmail').then(module => {
         document.documentElement.dataset.mailView = 'true';
@@ -211,7 +211,6 @@ function Shell({ host }: { host: HTMLElement }) {
       {line(6)}<section data-praxis-results="" lang={mail?.lang} className={page?.radarPage ? 'praxis-radar' : undefined} aria-label="Conteúdo da Praxis">
         {mail && <Boundary fail={fail}><mail.Webmail /></Boundary>}
         {watch && <Boundary fail={fail}><watch.Watchdog /></Boundary>}
-        {!migrated && <LegacyMount host={host} />}
         {page && <Boundary fail={fail}>
           {denied && <a href="/" rel="noreferrer">Voltar para a Praxis</a>}
           {page.radarPage && <page.radarPage.module.Radar data={page.radarPage.data} email={page.session.account!.email!} />}

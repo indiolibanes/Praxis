@@ -1,3 +1,4 @@
+import { checkBaseline } from './ui-baseline.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -14,12 +15,9 @@ const { values } = parseArgs({ options: {
   head: { type: 'string', default: '.' },
   output: { type: 'string', default: 'dist/applications-scenarios' },
   verify: { type: 'boolean' },
-  migrated: { type: 'boolean' },
-  'base-migrated': { type: 'boolean' },
-  // A base built after Stage 5 serves Opportunities from its own chunk (audit S6-R02).
-  'base-opportunities': { type: 'boolean' },
   scenario: { type: 'string' },
 } });
+checkBaseline(values.base);
 const scenarios = Object.entries(cases).filter(([name]) => !values.scenario || name === values.scenario);
 assert.ok(scenarios.length, 'No matching scenario');
 assert.ok(values.base || values.verify, 'Use --verify or supply --base <built checkout>');
@@ -59,7 +57,7 @@ function normalized(value) {
       if (!ids.has(id)) ids.set(id, 'uuid-' + ids.size);
       return ids.get(id);
     },
-  ));
+ ));
 }
 
 function stateOfDocument() {
@@ -93,7 +91,7 @@ function stateOfDocument() {
   };
 }
 
-async function record(browser, origin, name, scenario, migrated, opportunityEntry) {
+async function record(browser, origin, name, scenario) {
   const page = await browser.newPage({
     viewport: { width: 1200, height: 900 }, locale: 'pt-BR', timezoneId: 'America/Campo_Grande',
     serviceWorkers: 'block', reducedMotion: name === 'entrance-motion' ? 'no-preference' : 'reduce',
@@ -177,13 +175,13 @@ async function record(browser, origin, name, scenario, migrated, opportunityEntr
     const unity = assets.filter(path => path === '/assets/praxis.js');
     const apps = assets.filter(path => path === '/assets/applications.js');
     if (name === 'opportunities') {
-      assert.equal(unity.length, opportunityEntry ? 0 : 2, 'The list and detail do not load the legacy entry after Stage 5');
-      assert.equal(assets.filter(path => path === '/assets/opportunities.js').length, opportunityEntry ? 2 : 0);
+      assert.equal(unity.length, 0, 'The list and detail do not load the legacy entry after Stage 5');
+      assert.equal(assets.filter(path => path === '/assets/opportunities.js').length, 2);
       assert.equal(apps.length, 0);
     } else {
       const sessionCount = requests.filter(req => req.path === api + 'session').length;
-      assert.equal(unity.length, migrated ? 0 : sessionCount, name + ' legacy entry');
-      assert.equal(apps.length, migrated ? sessionCount : 0, name + ' application entry');
+      assert.equal(unity.length, 0, name + ' legacy entry');
+      assert.equal(apps.length, sessionCount, name + ' application entry');
     }
   } catch (error) {
     throw new Error(name + ': ' + error.message, { cause: error });
@@ -195,12 +193,12 @@ async function record(browser, origin, name, scenario, migrated, opportunityEntr
   return { observed: normalized({ checkpoints, requests, dialogs, errors }), assets: [...new Set(assets)].sort() };
 }
 
-async function collect(browser, checkout, label, migrated, opportunityEntry) {
+async function collect(browser, checkout, label) {
   const result = {};
   await withPreview(checkout, async origin => {
     for (const [name, scenario] of scenarios) {
       try {
-        result[name] = await record(browser, origin, name, scenario, migrated, opportunityEntry);
+        result[name] = await record(browser, origin, name, scenario);
       } catch (error) {
         await writeFile(output + '/' + label + '-failure.txt', error.stack + '\n' + error.cause?.stack + '\n');
         throw error;
@@ -213,8 +211,8 @@ async function collect(browser, checkout, label, migrated, opportunityEntry) {
 
 const browser = await chromium.launch({ executablePath: process.env.PRAXIS_TEST_CHROMIUM || 'google-chrome' });
 try {
-  const base = values.base ? await collect(browser, values.base, 'base', Boolean(values['base-migrated']), Boolean(values['base-opportunities'])) : null;
-  const head = await collect(browser, values.head, 'head', Boolean(values.migrated), true);
+  const base = values.base ? await collect(browser, values.base, 'base') : null;
+  const head = await collect(browser, values.head, 'head');
   if (base) {
     const differences = Object.keys(base).filter(name => {
       try { assert.deepEqual(head[name].observed, base[name].observed); return false; }

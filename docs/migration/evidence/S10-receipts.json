@@ -1,0 +1,174 @@
+[
+  {
+    "run_id": 49388428167,
+    "artifact_id": 16808905541,
+    "name": "ui-baseline",
+    "file": "raw/praxis-s10-ci-ui-baseline.zip",
+    "sha256": "c22697736cad6ba74a9b42ddde495122a79aa485971c2702416864d449bf1255",
+    "size_bytes": 10763250,
+    "head": "5d825a20815d53efe4b7e376e06da149e03c40f66d6ad8d497e8e14fcf3f8d9e",
+    "verified": true
+  },
+  {
+    "run_id": 49388805943,
+    "artifact_id": 16809316017,
+    "name": "evidence",
+    "file": "raw/praxis-s10-paired-suites.zip",
+    "sha256": "20e37716281a11a42781debd714f08d21e4b49c3e39011c815daa2f7af46e200",
+    "size_bytes": 127217476,
+    "head": "2372347a371b9e2385e675b98416858c66f7147907f47d1ef13248c3fc3da83f",
+    "candidate": "5d825a20815d53efe4b7e376e06da149e03c40f66d6ad8d497e8e14fcf3f8d9e",
+    "baseline": "e91616eb09a4d9f30cdcb4e1e65b10109d7c922219316442a0c6b300537af0d8",
+    "verified": true
+  },
+  {
+    "run_id": 49392029325,
+    "artifact_id": 16809312142,
+    "name": "closure-layout",
+    "file": "raw/praxis-s10-closure-layout.zip",
+    "sha256": "7834e4c4d98859613de944b91b40ed0c858b38202ec53e669ef2a1a6fc209e6e",
+    "size_bytes": 79254,
+    "head": "0478c6e053a1983d52a5e68beb10990cb33cd6dd8f6176179f29b4fb9b4d52a8",
+    "verified": true
+  },
+  {
+    "run_id": 49392029325,
+    "artifact_id": 16808738966,
+    "name": "closure-static",
+    "file": "raw/praxis-s10-closure-static.zip",
+    "sha256": "7763c6f4a06f50fc01fea8b935d0c17bbaaf00560efe32b1b18c1dc18d8baefe",
+    "size_bytes": 5779,
+    "head": "0478c6e053a1983d52a5e68beb10990cb33cd6dd8f6176179f29b4fb9b4d52a8",
+    "verified": true
+  },
+  {
+    "run_id": 49392029325,
+    "artifact_id": 16807789507,
+    "name": "closure-text",
+    "file": "raw/praxis-s10-closure-text.zip",
+    "sha256": "b64a160b0d9372381b163723abd2a10be79c74f679760e311774b1e5855efc54",
+    "size_bytes": 6250,
+    "head": "0478c6e053a1983d52a5e68beb10990cb33cd6dd8f6176179f29b4fb9b4d52a8",
+    "verified": true
+  },
+  {
+    "run_id": 49392029325,
+    "artifact_id": 16807089808,
+    "name": "closure-send",
+    "file": "raw/praxis-s10-closure-send.zip",
+    "sha256": "a0d8e41a82517f3bbe87c6e334010a3c81a4b44b060ccc16306e19bad930686f",
+    "size_bytes": 4420,
+    "head": "0478c6e053a1983d52a5e68beb10990cb33cd6dd8f6176179f29b4fb9b4d52a8",
+    "verified": true
+  },
+  {
+    "run_id": 49392029325,
+    "artifact_id": 16809691323,
+    "name": "closure-browser",
+    "file": "raw/praxis-s10-closure-browser.zip",
+    "sha256": "729a6e2080aa9759f1fbc65893dace9b5a4b6de21bb770a3d8ccdf5d263bfd65",
+    "size_bytes": 4691,
+    "head": "0478c6e053a1983d52a5e68beb10990cb33cd6dd8f6176179f29b4fb9b4d52a8",
+    "verified": true
+  },
+  {
+    "run_id": 49392029325,
+    "artifact_id": 16809277009,
+    "name": "closure-reader",
+    "file": "raw/praxis-s10-closure-reader.zip",
+    "sha256": "020d32f37c2cb82f5206b71c1ad2d0bf9cc22f99b8d592b23eeac5375fce4d08",
+    "size_bytes": 467,
+    "head": "0478c6e053a1983d52a5e68beb10990cb33cd6dd8f6176179f29b4fb9b4d52a8",
+    "verified": true
+  },
+  {
+    "run_id": 49393599220,
+    "artifact_id": 16809064074,
+    "name": "closure-reader",
+    "file": "raw/praxis-s10-reader-replay.zip",
+    "sha256": "8d7b9c8ae34627c927c8c315d65cc9ddae5379278fc46462172458f9c62fb6e3",
+    "size_bytes": 159881050,
+    "head": "10a7be1f05a164dea8ec473145b78da3832253595245e3d4ffad7b269f0af004",
+    "verified": true
+  },
+  {
+    "run_id": 49388582648,
+    "artifact_id": 16809818766,
+    "name": "evidence",
+    "file": "raw/praxis-s10-full-ui-pairs.zip",
+    "sha256": "35c942ac33ca4bf215608eca6e644e5edc1cd6c60dd22db5be7091c8607f76f2",
+    "size_bytes": 258343111,
+    "head": "6c01bd529dd0407191627f593557a7480bac99b34a4d0843f6feb39f20cd46ea",
+    "verified": true
+  },
+  {
+    "run_id": 49396344195,
+    "artifact_id": 16811925705,
+    "name": "native-probe-smoke",
+    "file": "raw/praxis-s10-native-probe-smoke.zip",
+    "sha256": "52a2c0960720579cc9245ecb59171b69b460f66040e48cd387c1c7d957e8bacb",
+    "size_bytes": 1199784,
+    "head": "9b790f1847e09fd023d4b598d1ddefd0b7be8853c1fa80bf3f34c1e659b7a0fd",
+    "verified": true
+  },
+  {
+    "run_id": 49396723568,
+    "artifact_id": 16812891210,
+    "name": "native-probe-shard-0",
+    "file": "raw/praxis-s10-native-probe-shard-0.zip",
+    "sha256": "8ef0548c4f4e18c581008f1e651e26d6a372a6ba2dcaf3d045a43257f220e749",
+    "size_bytes": 1262278,
+    "head": "54a19ebe5a91658aed2facdd0acc5f2ff5f417bec4721dcc0bae1df8830bc81f",
+    "verified": true
+  },
+  {
+    "run_id": 49396723568,
+    "artifact_id": 16813020872,
+    "name": "native-probe-shard-1",
+    "file": "raw/praxis-s10-native-probe-shard-1.zip",
+    "sha256": "a8ca947d02267cb6514d93d7f16e0fb3b00e2e0b5e02d80e23dc446398472cf5",
+    "size_bytes": 1290826,
+    "head": "54a19ebe5a91658aed2facdd0acc5f2ff5f417bec4721dcc0bae1df8830bc81f",
+    "verified": true
+  },
+  {
+    "run_id": 49396723568,
+    "artifact_id": 16812027564,
+    "name": "native-probe-shard-2",
+    "file": "raw/praxis-s10-native-probe-shard-2.zip",
+    "sha256": "6d19494e17a76b69519d826f6847ca359e27f42146344ed0a83a685561b21bd9",
+    "size_bytes": 1819850,
+    "head": "54a19ebe5a91658aed2facdd0acc5f2ff5f417bec4721dcc0bae1df8830bc81f",
+    "verified": true
+  },
+  {
+    "run_id": 49396723568,
+    "artifact_id": 16812682132,
+    "name": "native-probe-shard-3",
+    "file": "raw/praxis-s10-native-probe-shard-3.zip",
+    "sha256": "343fb25f1f212369ec133b50f4c6ed3df5a638a786cbd48313d5dcb796f4265b",
+    "size_bytes": 1587238,
+    "head": "54a19ebe5a91658aed2facdd0acc5f2ff5f417bec4721dcc0bae1df8830bc81f",
+    "verified": true
+  },
+  {
+    "run_id": 49396723568,
+    "artifact_id": 16810418663,
+    "name": "native-probe-shard-4",
+    "file": "raw/praxis-s10-native-probe-shard-4.zip",
+    "sha256": "9a1f2b643264c943f0ba9ee324924ee72ad09c8d413822e27fc42d9706c2134d",
+    "size_bytes": 2378175,
+    "head": "54a19ebe5a91658aed2facdd0acc5f2ff5f417bec4721dcc0bae1df8830bc81f",
+    "verified": true
+  },
+  {
+    "run_id": 49396723568,
+    "artifact_id": 16811057794,
+    "name": "native-probe-shard-5",
+    "file": "raw/praxis-s10-native-probe-shard-5.zip",
+    "sha256": "956e32ab2eb50a3fdc59eeae9f46936ecce641c8ccdd36f1c6d90d949789311a",
+    "size_bytes": 1823491,
+    "head": "54a19ebe5a91658aed2facdd0acc5f2ff5f417bec4721dcc0bae1df8830bc81f",
+    "verified": true
+  }
+]

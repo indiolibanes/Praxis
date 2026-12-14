@@ -4,16 +4,7 @@ import { resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
 const site = resolve(root, 'web/praxis');
-const source = resolve(root, 'web/share/src');
 const output = resolve(site, 'dist');
-const adapters = {
-  name: 'standalone-praxis-adapters',
-  setup(build) {
-    build.onResolve({ filter: /^\.\/share-http\.js$/ }, () => ({ path: resolve(site, 'http.js') }));
-    build.onResolve({ filter: /^\.\/vault-collections\.js$/ }, () => ({ path: resolve(site, 'session.js') }));
-    build.onResolve({ filter: /indeed\.svg\?inline$/ }, () => ({ path: resolve(site, 'indeed.svg') }));
-  },
-};
 // The pure matcher returns integer percentages. Serve their widths in the stylesheet.
 const matchWidths = Array.from({ length: 101 }, (_, score) =>
   `.praxis-match__fill[data-score="${score}"]{width:${score}%}`).join('\n');
@@ -54,16 +45,7 @@ const fixedReactImports = {
 await mkdir(resolve(output, 'assets'), { recursive: true });
 await Promise.all([
   build({
-    entryPoints: [resolve(source, 'scripts/praxis-career.js')],
-    bundle: true,
-    format: 'esm',
-    outfile: resolve(output, 'assets/praxis.js'),
-    plugins: [adapters],
-    loader: { '.svg': 'dataurl' },
-  }),
-  build({
     entryPoints: {
-      radar: resolve(site, 'radar.js'),
       'radar-extract': resolve(root, 'ui/radar-extract.ts'),
     },
     bundle: true,
@@ -72,18 +54,6 @@ await Promise.all([
     outdir: resolve(output, 'assets'),
     chunkNames: 'radar-[hash]',
     entryNames: '[name]',
-  }),
-  build({
-    entryPoints: [resolve(site, 'mail.js')],
-    bundle: true,
-    format: 'esm',
-    outfile: resolve(output, 'assets/mail.js'),
-  }),
-  build({
-    entryPoints: [resolve(site, 'watchdog.js')],
-    bundle: true,
-    format: 'esm',
-    outfile: resolve(output, 'assets/watchdog.js'),
   }),
   copyFile(resolve(root, 'node_modules/pdfjs-dist/build/pdf.worker.min.mjs'), resolve(output, 'assets/radar-pdf.mjs')),
   copyFile(resolve(site, 'radar.webmanifest'), resolve(output, 'assets/radar.webmanifest')),

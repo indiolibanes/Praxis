@@ -28,7 +28,7 @@ test('the strict project keeps its strictness and does not silently widen', asyn
 
 test('React uses pinned official declarations and nothing suppresses a diagnostic', async () => {
   const files = (await readdir(ui, { recursive: true })).filter(name => /\.(d\.ts|ts|tsx)$/.test(name));
-  assert.ok(!files.includes('react.d.ts') && files.includes('LegacyMount.tsx'));
+  assert.ok(!files.includes('react.d.ts') && files.includes('Documents.tsx'));
   const { devDependencies } = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
   for (const name of ['@types/react', '@types/react-dom']) {
     assert.match(devDependencies[name], /^19\.\d+\.\d+$/);
@@ -47,20 +47,20 @@ test('React uses pinned official declarations and nothing suppresses a diagnosti
 test('the compiler rejects the mistakes a React bridge is most likely to contain', async () => {
   const directory = await mkdtemp(join(root, 'praxis-types-'));
   try {
-    const mount = relative(directory, join(ui, 'LegacyMount')).replaceAll('\\', '/');
+    const mount = relative(directory, join(ui, 'Documents')).replaceAll('\\', '/');
     const handoff = relative(directory, join(root, 'shared/praxis-handoff-core.mjs')).replaceAll('\\', '/');
     const cases = {
       // Must compile: it proves a failure below comes from the planted mistake and not from the setup.
       'ok.tsx': [0, `import { useLayoutEffect } from 'react';
 import { createRoot } from 'react-dom/client';
-import { LegacyMount } from '${mount}';
+import { Documents } from '${mount}';
 export function Probe() { useLayoutEffect(() => () => undefined, []); return null; }
-createRoot(document.body).render(<LegacyMount host={document.body} />);`],
+createRoot(document.body).render(<Documents section={document.body} />);`],
       'official.tsx': [0, `import { StrictMode, useState } from 'react';
 export function Probe() { const [n] = useState(1); return <StrictMode><div>{n}</div></StrictMode>; }`],
       'bad-jsx.tsx': ['TS2322', `export const a = <div tabIndex="wrong" />;`],
-      'missing-prop.tsx': ['TS2741', `import { LegacyMount } from '${mount}';\nexport const a = <LegacyMount />;`],
-      'null-host.tsx': ['TS2322', `import { LegacyMount } from '${mount}';\nexport const a = <LegacyMount host={null} />;`],
+      'missing-prop.tsx': ['TS2741', `import { Documents } from '${mount}';\nexport const a = <Documents />;`],
+      'null-section.tsx': ['TS2322', `import { Documents } from '${mount}';\nexport const a = <Documents section={null} />;`],
       'bad-container.tsx': ['TS2345', `import { createRoot } from 'react-dom/client';\ncreateRoot('not an element');`],
       'bad-effect.tsx': ['TS2322', `import { useLayoutEffect } from 'react';\nexport function P() { useLayoutEffect(() => 5, []); return null; }`],
       'bad-component.tsx': ['TS2786', `function Bad() { return { invalid: true }; }\nexport const a = <Bad />;`],

@@ -50,10 +50,8 @@ export async function verifyRoute(page, name, controls, assets, requests, before
   const mail = ['mail','webmail'].includes(name);
   assert.deepEqual(assets.filter(path => path === 'GET /assets/webmail-view.js'),
     mail ? ['GET /assets/webmail-view.js'] : [], name + ' Webmail route');
-  const migrated = mail || watchdog || application || resume || radar || ['overview', 'history', 'career', 'knowledge', 'documents', 'integrations', 'opportunities', 'opportunity', 'handled', 'handoff', 'accounts'].includes(name);
   assert.deepEqual(assets.filter(path => path === 'GET /assets/applications.js'),
     application ? ['GET /assets/applications.js'] : [], name + ' application chunk');
-  const entry = ['mail', 'webmail'].includes(name) ? 'mail' : 'praxis';
   assert.deepEqual(assets.filter(path => path === 'GET /assets/opportunities.js'),
     ['opportunities', 'opportunity', 'handled'].includes(name) ? ['GET /assets/opportunities.js'] : [], name + ' opportunity chunk');
   assert.deepEqual(assets.filter(path => path === 'GET /assets/handoff.js'),
@@ -63,8 +61,7 @@ export async function verifyRoute(page, name, controls, assets, requests, before
   assert.deepEqual(assets.filter(path => path === 'GET /assets/resume.js'),
     resume ? ['GET /assets/resume.js'] : [], name + ' résumé chunk');
   const modules = assets.filter(path => /^GET \/assets\/(praxis|watchdog|mail|radar|integration)\.js$/.test(path));
-  assert.deepEqual(modules, migrated ? [] :
-    ['GET /assets/' + entry + '.js'], name);
+  assert.deepEqual(modules, [], name);
   assert.equal(requests.filter(path => path === 'GET /api/praxis/v1/session').length, 1, name);
   assert.deepEqual(controls.keys.map(([key, open, focus]) => [key, open, focus?.[0]]), [
     ['Enter', true, 'SUMMARY'], ['Tab', true, 'A'], ['Escape', false, 'SUMMARY'],
