@@ -5,7 +5,16 @@ import { adjacentMonth } from '../web/praxis/watchdog-finance.mjs';
 import { action, empty, panels, type PanelState, type WatchData } from './WatchPanels';
 
 export { label, lang };
+import { fillDraft, readCase, readLedger, readSettings, readSubscription } from '../web/praxis/watchdog-forms.mjs';
+import { editorFields, settingsFields, type Editor } from './WatchForms';
+
 const base = '/api/praxis-watchdog/v1/';
+const mutate = (path: string, method: string, body: unknown) => requestPraxis(base + path, {
+  method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+});
+function errorText(error: unknown) {
+  return label((error as { code?: string })?.code === 'revision_conflict' ? 'conflict' : 'saveError');
+}
 const views = ['overview', 'subscriptions', 'timeline', 'inbox', 'refunds', 'settings'];
 function currentTab() {
   const key = new URLSearchParams(location.search).get('tab') ?? '';
@@ -87,12 +96,75 @@ export function Watchdog() {
         }
       }}>{text}</a>;
   }
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [editor, setEditor] = useState<Editor>();
+  const [generation, setGeneration] = useState(0);
+  const [message, setMessage] = useState('');
+  function open(next: Editor) {
+    setMessage('');
+    setEditor(next);
+    setGeneration(n => n + 1);
+  }
+  useLayoutEffect(() => {
+    if (!editor || !dialog.current) return;
+    if (!dialog.current.open) dialog.current.showModal();
+    if (editor.type !== 'detail') dialog.current.querySelector<HTMLElement>('input,select')?.focus();
+  }, [generation]);
+  async function save(form: HTMLFormElement) {
+    if (!data) return;
+    const button = form.querySelector<HTMLButtonElement>('button:not([type]),button[type=submit]')!;
+    if (button.disabled) return;
+    button.disabled = true;
+    const current = editor;
+    const feedback = dialog.current?.open ? dialog.current.querySelector('[data-editor-status]') : null;
+    try {
+      const values = new FormData(form);
+      if (form.hasAttribute('data-settings')) {
+        await mutate('settings', 'PUT', { revision: data.settings.revision, data: readSettings(values) });
+      } else {
+        if (!current || current.type === 'detail') return;
+        const { type, id, item } = current;
+        const kind = type === 'subscription' ? 'subscriptions' : type === 'case' ? 'cases' : 'ledger';
+        const payload = type === 'subscription' ? await readSubscription(values, item)
+          : type === 'case' ? readCase(values, item) : readLedger(values);
+        if (item) await mutate(kind + '/' + id, 'PUT', { revision: item.revision, data: payload });
+        else await mutate(kind, 'POST', { id, data: payload, ...(type === 'subscription' ? {} :
+          { subscriptionId: type === 'ledger' ? current.subscriptionId : values.get('subscriptionId') }) });
+        dialog.current?.close();
+        setEditor(undefined);
+      }
+      await refresh();
+      if (current?.type === 'subscription') {
+        setPanel(previous => ({ ...previous, query: '' }));
+        select('subscriptions');
+      } else if (current?.type === 'case') select('refunds');
+      setStatus(label('saved'));
+    } catch (error) {
+      (feedback?.isConnected ? setMessage : setStatus)(errorText(error));
+    } finally { button.disabled = false; }
+  }
   function click(event: MouseEvent<HTMLDivElement>) {
+    if ((event.target as Element).closest('[data-dialog-action="draft"]') && data && editor?.type === 'case') {
+      try { fillDraft(dialog.current!.querySelector('form'), data.subscriptions, editor.item); }
+      catch { setMessage(label('saveError')); }
+      return;
+    }
     const control = (event.target as Element).closest<HTMLButtonElement>('[data-watch-action]');
     if (!control || control.disabled) return;
     const { watchAction: name, id = '' } = control.dataset;
     if (name === 'retry') return void load();
     if (!data || !name) return;
+    const item = data.subscriptions.find(row => row.id === id);
+    if (name === 'close-dialog') return dialog.current?.close();
+    if (name === 'open-subscription' && item) return open({ type: 'detail', item });
+    if (name === 'add-subscription' || name === 'edit-subscription') {
+      return open({ type: 'subscription', item, id: item?.id ?? crypto.randomUUID() });
+    }
+    if (name === 'add-case' || name === 'edit-case') {
+      const claim = data.cases.find(row => row.id === id);
+      return open({ type: 'case', item: claim, id: claim?.id ?? crypto.randomUUID() });
+    }
+    if (name === 'add-ledger') return open({ type: 'ledger', id: crypto.randomUUID(), subscriptionId: id });
     const month = data.summary.today.slice(0, 7);
     const target = '[data-watch-action="' + name + '"][data-id="' + id + '"]';
     if (name === 'calendar-day') replace({ selected: panel.selected === id ? null : id }, target);
@@ -104,8 +176,12 @@ export function Watchdog() {
   const busy = !failed && !data;
   let content: ReactNode = <div className="watch-skeleton" aria-hidden="true"><i /><i /><i /></div>;
   if (failed) content = empty('loadError', action('retry', 'retry'));
-  else if (data) content = panels(data, panel, link, null);
+  else if (data) content = panels(data, panel, link, settingsFields(data.settings));
   return <div className="watchdog" ref={root} onClick={click}
+    onSubmit={event => {
+      event.preventDefault();
+      if (event.target instanceof HTMLFormElement) void save(event.target);
+    }}
     onInput={event => {
       const input = event.target;
       if (input instanceof HTMLInputElement && input.id === 'watch-search') {
@@ -124,5 +200,8 @@ export function Watchdog() {
     <nav className="watch-tabs" aria-label={label('title')}>{views.map(key => link(key, label(key), false))}</nav>
     <p className="watch-status" data-watch-status="" role="status">{status}</p>
     <section key={version} data-watch-panel="" className="watch-panel" aria-busy={busy}>{content}</section>
+    <dialog ref={dialog} className="watch-dialog" aria-labelledby="watch-dialog-title">
+      <div key={generation} data-watch-editor="">{data && editor && editorFields(editor, data, message)}</div>
+    </dialog>
   </div>;
 }
