@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { label, lang } from '../web/praxis/watchdog-copy.mjs';
 import { requestPraxis } from '../web/praxis/http.js';
+import { evidenceDraft, matchService } from '../web/praxis/watchdog-inbox.mjs';
 import { adjacentMonth } from '../web/praxis/watchdog-finance.mjs';
 import { action, empty, panels, type PanelState, type WatchData } from './WatchPanels';
 
@@ -143,6 +144,53 @@ export function Watchdog() {
       (feedback?.isConnected ? setMessage : setStatus)(errorText(error));
     } finally { button.disabled = false; }
   }
+  async function command(name: string, id: string, control: HTMLButtonElement) {
+    if (!data) return;
+    if (name === 'evidence-draft') {
+      const evidence = data.evidence.find(row => row.id === id);
+      if (!evidence) return;
+      const item = matchService(data.subscriptions, evidence.senderDomain) ?? undefined;
+      return open({ type: 'subscription', id: item?.id ?? crypto.randomUUID(), item, draft: evidenceDraft(evidence, item) });
+    }
+    control.disabled = true;
+    try {
+      if (name.startsWith('source-')) {
+        const source = panel.sources!.items[Number(id)]!;
+        const result = await mutate('mail-sources', 'PUT', {
+          mode: source.mode, mailboxId: source.mailbox_id, enabled: name !== 'source-disable', restart: name === 'source-restart',
+          lookbackDays: Number(control.closest('li')?.querySelector('input')?.value ?? 30),
+        });
+        setPanel(previous => ({ ...previous, sources: { ...panel.sources!, items: result.items } }));
+      } else if (name.startsWith('evidence-')) {
+        await mutate('evidence/' + id, 'PATCH', { state: name.slice('evidence-'.length) });
+      } else if (['snoozed', 'resolved', 'dismissed'].includes(name)) {
+        const row = data.alerts[Number(id)]!;
+        await mutate('alerts', 'PATCH', {
+          action: name, subscriptionId: row.subscription_id, kind: row.kind, dueOn: row.due_on, offsetDays: row.offset_days,
+          until: name === 'snoozed' ? new Date(Date.now() + 3600000).toISOString() : null,
+        });
+      } else if (name === 'erase' && confirm(label('eraseConfirm'))) {
+        await mutate('data', 'DELETE', { confirm: 'erase_watchdog_data' });
+      } else if (name === 'delete-subscription' && confirm(label('deleteConfirm'))) {
+        const item = data.subscriptions.find(row => row.id === id)!;
+        await mutate('subscriptions/' + id, 'DELETE', { revision: item.revision });
+        dialog.current?.close();
+      } else if (name === 'export') {
+        const records = await requestPraxis(base + 'data');
+        const url = URL.createObjectURL(new Blob([JSON.stringify(records, null, 2)], { type: 'application/json' }));
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = 'praxis-subscriptions.json';
+        anchor.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        return;
+      } else return;
+      await refresh();
+      setStatus(label('saved'));
+    } catch (error) {
+      (dialog.current?.open ? setMessage : setStatus)(errorText(error));
+    } finally { control.disabled = false; }
+  }
   function click(event: MouseEvent<HTMLDivElement>) {
     if ((event.target as Element).closest('[data-dialog-action="draft"]') && data && editor?.type === 'case') {
       try { fillDraft(dialog.current!.querySelector('form'), data.subscriptions, editor.item); }
@@ -171,7 +219,7 @@ export function Watchdog() {
     else if (name === 'calendar-today') replace({ month, selected: data.summary.today }, target);
     else if (name === 'previous-month' || name === 'next-month') {
       replace({ month: adjacentMonth(panel.month ?? month, name === 'next-month' ? 1 : -1), selected: null }, target);
-    }
+    } else void command(name, id, control);
   }
   const busy = !failed && !data;
   let content: ReactNode = <div className="watch-skeleton" aria-hidden="true"><i /><i /><i /></div>;
