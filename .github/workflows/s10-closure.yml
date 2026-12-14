@@ -1,0 +1,59 @@
+name: Stage 10 closure counterexamples
+on:
+  push:
+    branches: [chore/s10-closure-evidence]
+permissions:
+  contents: read
+jobs:
+  qualification:
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [static, browser, text, send, layout, reader]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check out the exact evidence commit
+        run: |
+          set -eu
+          git clone --quiet --no-checkout https://github.com/indiolibanes/Praxis.git work
+          cd work
+          git checkout --detach "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          npm ci --no-audit --no-fund
+          npm install --no-save --no-audit --no-fund playwright-core@1.56.1
+          npm run build
+          mkdir -p ../results
+          git rev-parse HEAD > ../results/evidence-head.txt
+          google-chrome --version > ../results/browser.txt
+          node --version > ../results/node.txt
+      - name: Run counterexamples or diagnostic observations
+        env:
+          QUALIFICATION_TASK: ${{ matrix.task }}
+        run: |
+          set -eu
+          export PRAXIS_TEST_CHROMIUM="$(command -v google-chrome)"
+          cd work
+          if test "$QUALIFICATION_TASK" = layout; then
+            node scripts/s10-layout-diagnostics.mjs ../results/layout
+          elif test "$QUALIFICATION_TASK" = reader; then
+            git worktree add --detach ../base e91616eb09a4d9f30cdcb4e1e65b10109d7c922219316442a0c6b300537af0d8
+            (cd ../base && npm ci --no-audit --no-fund && npm install --no-save --no-audit --no-fund playwright-core@1.56.1 && npm run build)
+            for round in $(seq 1 12); do
+              if test $((round % 2)) = 1; then trees='base work'; else trees='work base'; fi
+              for tree in $trees; do
+                (cd "../$tree" && node scripts/ui-webmail-check.mjs --verify --locale en --scenario reader --output "../results/reader-$round-$tree")
+              done
+            done
+          else
+            node scripts/s10-closure-mutations.mjs "$QUALIFICATION_TASK" ../results
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: closure-${{ matrix.task }}
+          path: results/
+          retention-days: 14
