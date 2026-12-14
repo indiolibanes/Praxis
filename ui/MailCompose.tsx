@@ -1,0 +1,284 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+import {
+  attachmentName,
+  maxMailFileBytes,
+  maxMailFiles,
+  maxMailFilesBytes,
+  rasterImageType,
+} from '../src/mail-attachments.mjs';
+import { escapeMailHtml, mailNodes, mailPlainText, maxMailHtml, serializeMail } from '../src/mail-html.mjs';
+import { s, rich, lang, api, code, explain, type Draft, type Account, type FilePart } from './mail-copy';
+import { renderMailContent } from './mail-content';
+type Props = { sender: Account; draft: Draft };
+const label = (file: FilePart) =>
+  file.name + ' · ' + new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(file.size / 1024) + ' KiB';
+const fileData = (file: File) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).slice(String(reader.result).indexOf(',') + 1));
+    reader.onerror = reader.onabort = reject;
+    reader.readAsDataURL(file);
+  });
+export function Composer({ sender, draft, review }: Props & { review: (d: Draft) => void }) {
+  const body = useRef<HTMLTextAreaElement>(null),
+    to = useRef<HTMLInputElement>(null),
+    subject = useRef<HTMLInputElement>(null);
+  const [htmlMode, mode] = useState(draft.html !== undefined),
+    [files, change] = useState(draft.files ?? []),
+    [status, error] = useState(''),
+    [busy, lock] = useState(false);
+  function update(next: boolean) {
+    const field = body.current!;
+    if ((field.maxLength === maxMailHtml) !== next)
+      field.value = next
+        ? escapeMailHtml(field.value).replace(/\n/g, '<br>\n')
+        : mailPlainText(mailNodes(field.value)).slice(0, 24000);
+    mode(next);
+  }
+  function insert(before: string, after = '') {
+    const field = body.current!,
+      start = field.selectionStart,
+      end = field.selectionEnd;
+    field.setRangeText(
+      before + (after ? field.value.slice(start, end) || rich.placeholder : '') + after,
+      start,
+      end,
+      'end',
+    );
+    field.focus();
+  }
+  async function upload(input: HTMLInputElement, inline: boolean) {
+    const selected = Array.from(input.files ?? []);
+    input.value = '';
+    if (!selected.length || busy) return;
+    lock(true);
+    error('');
+    try {
+      if (
+        [...files, ...selected].reduce((n, f) => n + f.size, 0) > maxMailFilesBytes ||
+        files.length + selected.length > maxMailFiles ||
+        selected.some((f) => !f.size || f.size > maxMailFileBytes)
+      )
+        throw Error();
+      const next: FilePart[] = [];
+      for (const file of selected) {
+        const imageType = inline ? rasterImageType(new Uint8Array(await file.slice(0, 12).arrayBuffer())) : null;
+        if (inline && !imageType) throw Error();
+        const cid = inline ? crypto.randomUUID() + '@praxis.invalid' : undefined;
+        next.push({
+          name: attachmentName(file.name),
+          size: file.size,
+          cid,
+          imageType,
+          data: await fileData(file),
+        });
+      }
+      if (!input.isConnected) return;
+      if (inline) {
+        update(true);
+        const file = next[0]!;
+        insert('<img src="cid:' + file.cid + '" alt="' + escapeMailHtml(file.name) + '">');
+      }
+      change((prev) => [...prev, ...next]);
+    } catch {
+      error(rich.invalidFile);
+    } finally {
+      lock(false);
+    }
+  }
+  return (
+    <>
+      <p>{s.from + ' · ' + sender.email}</p>
+      <form
+        className="mail-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (busy) return;
+          const value = body.current!.value;
+          if (htmlMode && value.length > maxMailHtml) return error(s.invalid);
+          const nodes = htmlMode
+            ? mailNodes(value, { outgoingCids: new Set(files.map((f) => f.cid).filter(Boolean)) })
+            : [];
+          const html = htmlMode ? serializeMail(nodes) : undefined,
+            text = htmlMode ? mailPlainText(nodes).slice(0, 24000) : value;
+          if ((!text.trim() && !files.length) || (html?.length ?? 0) > maxMailHtml || text.length > 24000)
+            return error(s.invalid);
+          review({
+            to: to.current!.value,
+            subject: subject.current!.value,
+            text,
+            html,
+            files,
+            inReplyTo: draft.inReplyTo,
+          });
+        }}
+      >
+        <label className="mail-field">
+          {s.recipient}
+          <input ref={to} type="email" required maxLength={254} defaultValue={draft.to} />
+        </label>
+        <label className="mail-field">
+          {s.subject}
+          <input ref={subject} maxLength={200} defaultValue={draft.subject.slice(0, 200)} />
+        </label>
+        <label className="mail-field">
+          {rich.format}
+          <select
+            aria-label={rich.format}
+            value={htmlMode ? 'html' : 'plain'}
+            onChange={(e) => update(e.target.value === 'html')}
+          >
+            <option value="plain">{rich.plain}</option>
+            <option value="html">{rich.html}</option>
+          </select>
+        </label>
+        <div className="mail-actions mail-format-tools" hidden={!htmlMode}>
+          {Object.entries({ strong: rich.bold, em: rich.italic, u: rich.underline }).map(([tag, text]) => (
+            <button
+              type="button"
+              key={tag}
+              className="mail-button"
+              onClick={() => insert('<' + tag + '>', '</' + tag + '>')}
+            >
+              {text}
+            </button>
+          ))}
+          <small>{rich.htmlHint}</small>
+        </div>
+        <label className="mail-field">
+          {s.body}
+          <textarea
+            ref={body}
+            rows={9}
+            defaultValue={draft.html ?? draft.text ?? ''}
+            maxLength={htmlMode ? maxMailHtml : 24000}
+          />
+        </label>
+        <div className="mail-upload">
+          <label className="mail-field">
+            {rich.addFiles}
+            <input type="file" multiple disabled={busy} onChange={(e) => upload(e.currentTarget, false)} />
+          </label>
+          <label className="mail-field">
+            {rich.addImage}
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/gif,image/webp"
+              disabled={busy}
+              onChange={(e) => upload(e.currentTarget, true)}
+            />
+          </label>
+          <small>{rich.fileLimits}</small>
+          <ul className="mail-file-list">
+            {files.map((f, i) => (
+              <li key={i}>
+                <span>{label(f)}</span>
+                <button
+                  type="button"
+                  className="mail-button"
+                  aria-label={rich.remove + ' ' + f.name}
+                  onClick={() => change(files.filter((_, j) => i !== j))}
+                >
+                  {rich.remove}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <p className="mail-error" role="status">
+          {status}
+        </p>
+        <button type="submit" className="mail-button mail-primary" disabled={busy}>
+          {s.review}
+        </button>
+      </form>
+    </>
+  );
+}
+export function Review({
+  sender,
+  draft,
+  edit,
+  close,
+  notice,
+}: Props & { edit: () => void; close: () => void; notice: (message: string, error?: boolean) => void }) {
+  const [requestId] = useState(() => crypto.randomUUID());
+  const claimed = useRef(false),
+    preview = useRef<HTMLDivElement>(null);
+  const [status, report] = useState(''),
+    [locked, lock] = useState(false);
+  const { files = [], ...payload } = draft;
+  useLayoutEffect(() => {
+    if (draft.html)
+      renderMailContent(preview.current!, draft.html, {
+        inline: (id) => {
+          const file = files.find((f) => f.cid === id);
+          return file ? 'data:' + file.imageType + ';base64,' + file.data : null;
+        },
+      });
+  }, [draft]);
+  async function confirm(button: HTMLButtonElement) {
+    if (claimed.current || !button.isConnected) return;
+    claimed.current = true;
+    lock(true);
+    report(s.loading);
+    const attachments = files.map(({ name, data, cid }) => ({ name, data, cid }));
+    try {
+      const result = await api('accounts/' + sender.id + '/send', 'POST', {
+        ...payload,
+        ...(files.length ? { attachments } : {}),
+        requestId,
+        confirmed: true,
+      });
+      if (button.isConnected) close();
+      notice(result.sentCopy ? s.sentStatus : s.noCopy);
+    } catch (e) {
+      if (['mail_invalid', 'mail_send_rejected', 'mail_rich_unavailable', 'rate_limited'].includes(code(e))) {
+        lock(false);
+        report(explain(e));
+      } else {
+        report(s.sendUncertain);
+        notice(s.sendUncertain, true);
+      }
+    }
+  }
+  return (
+    <>
+      <p>{s.from + ' · ' + sender.email}</p>
+      <p>{s.to + ' · ' + draft.to}</p>
+      <strong>{draft.subject || s.noSubject}</strong>
+      <div ref={preview} className={'mail-body-text mail-review-text' + (draft.html ? ' mail-rich-content' : '')}>
+        {draft.html ? null : draft.text}
+      </div>
+      {!!files.length && (
+        <>
+          <h4>{s.attachments}</h4>
+          <ul className="mail-file-list">
+            {files.map((f, i) => (
+              <li key={i}>{label(f)}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      <div className="mail-actions">
+        <button type="button" className="mail-button" disabled={locked} onClick={edit}>
+          {s.edit}
+        </button>
+        <button
+          type="button"
+          className="mail-button mail-primary"
+          disabled={claimed.current}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.preventDefault();
+          }}
+          onClick={(e) => confirm(e.currentTarget)}
+        >
+          {s.send}
+        </button>
+      </div>
+      <p className="mail-error" role="status">
+        {status}
+      </p>
+    </>
+  );
+}

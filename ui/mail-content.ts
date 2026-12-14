@@ -1,0 +1,59 @@
+import { mailNodes } from '../src/mail-html.mjs';
+
+// Construct elements without handing message markup to the browser parser.
+type Part =
+  | { text: string }
+  | { tag: string; attrs: Record<string, string>; styling: Record<string, string>; children: Part[] };
+export function renderMailContent(
+  parent: HTMLElement,
+  html: string,
+  { inline, external = false }: { inline: (cid: string) => string | null | undefined; external?: boolean },
+) {
+  const nodes = mailNodes(html);
+  let blocked = false;
+  let images = 0;
+  function append(target: HTMLElement | DocumentFragment, entries: Part[]) {
+    for (const node of entries) {
+      if ('text' in node) {
+        target.append(document.createTextNode(node.text));
+        continue;
+      }
+      const element = document.createElement(node.tag);
+      for (const [key, value] of Object.entries(node.attrs)) {
+        if (key !== 'src') element.setAttribute(key, value);
+      }
+      if (node.tag === 'a' && node.attrs.href) {
+        (element as HTMLAnchorElement).target = '_blank';
+        (element as HTMLAnchorElement).rel = 'noopener noreferrer';
+        (element as HTMLAnchorElement).referrerPolicy = 'no-referrer';
+      }
+      if (node.tag === 'img') {
+        if (++images > 16) continue;
+        const source = node.attrs.src!;
+        const embedded = source.startsWith('cid:');
+        if (!embedded && !external) blocked = true;
+        const src = embedded
+          ? inline(source.slice(4))
+          : external && new URL(source).origin !== location.origin
+            ? source
+            : null;
+        if (!src) {
+          if (node.attrs.alt) target.append(document.createTextNode(node.attrs.alt));
+          continue;
+        }
+        const image = element as HTMLImageElement;
+        image.referrerPolicy = 'no-referrer';
+        image.loading = 'lazy';
+        image.decoding = 'async';
+        image.src = src;
+      }
+      for (const [key, value] of Object.entries(node.styling)) element.style.setProperty(key, value);
+      append(element, node.children);
+      target.append(element);
+    }
+  }
+  const fragment = document.createDocumentFragment();
+  append(fragment, nodes);
+  parent.replaceChildren(fragment);
+  return { blocked, rendered: parent.hasChildNodes() };
+}
