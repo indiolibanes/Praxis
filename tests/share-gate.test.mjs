@@ -110,19 +110,26 @@ test('the structured resume write is restricted to the standalone self-service P
   }
 });
 
-test('webmail writes require an active standalone account, same origin and feature flag', async () => {
+test('webmail writes require an active standalone account, same origin and feature flag', async t => {
   const db = d1();
   const path = '/api/praxis-mail/v2/accounts/12345678-1234-4234-8234-123456789abc/send';
   const bindings = { PRAXIS_WEBMAIL_ENABLED:'true' };
   const run = options => guardShare(standalone({ db, path, method:'POST', bindings, ...options }), verified, standaloneOptions);
   assert.equal((await run()).status,200);
-  await inviteAccount(db,'acct_owner',{email:'member@example.test'});
+  const {account} = await inviteAccount(db,'acct_owner',{email:'member@example.test'});
   assert.equal((await run({email:'member@example.test'})).status,200);
   assert.equal((await run({email:'stranger@example.test'})).status,403);
   assert.equal((await run({browserOrigin:prod})).status,403);
   assert.equal((await run({host:'https://praxis.pages.dev'})).status,403);
   assert.equal((await run({bindings:{PRAXIS_WEBMAIL_ENABLED:'false'}})).status,405);
   assert.equal((await run({path:path.replace('/v2/','/v1/')})).status,405);
+  await setAccountStatus(db,account.id,{status:'disabled'});
+  assert.equal((await run({email:'member@example.test'})).status,403);
+  // Substitute only the identity lookup, since standalone SQL cannot create a reader.
+  const prepare=db.prepare.bind(db);
+  t.mock.method(db,'prepare',sql=>sql==='SELECT * FROM praxis_accounts WHERE email=?'
+    ? {bind:()=>({first:async()=>({...account,role:'reader',status:'active'})})} : prepare(sql));
+  assert.equal((await run({email:'member@example.test'})).status,405,'forged Webmail reader write');
 });
 
 test('manual ingestion requires the standalone host, owner, dedicated audience and same origin', async () => {

@@ -7,6 +7,10 @@ import { createHash } from 'node:crypto';
 test('React components never interpret strings as HTML', () => {
   for (const file of readdirSync('ui', { recursive: true })) {
     if (/\.[cm]?[jt]sx?$/.test(file)) {
+      if (/mail|^Shell\.tsx$/i.test(file)) {
+        assert.doesNotMatch(readFileSync(join('ui', file), 'utf8'),
+          /\b(?:DOMParser|srcdoc|iframe|contenteditable)\b/i, file);
+      }
       assert.doesNotMatch(readFileSync(join('ui', file), 'utf8'),
         /\b(?:innerHTML|outerHTML|insertAdjacentHTML|dangerouslySetInnerHTML)\b/, file);
     }

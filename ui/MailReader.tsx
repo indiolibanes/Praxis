@@ -1,0 +1,104 @@
+import { useLayoutEffect, useState, useRef } from 'react';
+import { renderMailContent } from './mail-content';
+import { s, rich, lang, type Message, type Draft } from './mail-copy';
+const dates = new Intl.DateTimeFormat(lang, { dateStyle: 'medium' });
+export function date(value: string) {
+  const d = new Date(value);
+  return value && Number.isFinite(d.getTime()) ? dates.format(d) : '';
+}
+const addr = (entries: Message['from']) =>
+  entries.map((item) => (item.name ? item.name + ' <' + item.address + '>' : item.address)).join(', ');
+export function MailReader({
+  message: m,
+  url,
+  compose,
+  toggle,
+}: {
+  message: Message;
+  url: (suffix: string) => string;
+  compose: (d: Draft) => void;
+  toggle: (button: HTMLButtonElement) => void;
+}) {
+  const body = useRef<HTMLDivElement>(null);
+  const [formatted, format] = useState(true),
+    [external, allow] = useState(false),
+    [blocked, block] = useState(false);
+  const reply = (m.replyTo?.[0] || m.from[0])?.address;
+  const html = m.html && !m.oversized;
+  useLayoutEffect(() => {
+    const el = body.current!;
+    if (html && formatted) {
+      const ids = new Map<string, string | null>();
+      for (const f of m.attachments)
+        if (f.cid && f.imageType) ids.set(f.cid, ids.has(f.cid) ? null : url('/images/' + f.index));
+      const display = renderMailContent(el, m.html, { inline: (id) => ids.get(id), external });
+      block(display.blocked);
+      if (display.rendered) return;
+    }
+    el.textContent = m.oversized ? s.oversized : m.text;
+  }, [m, formatted, external]);
+  return (
+    <>
+      <h3 className="mail-message-title" tabIndex={-1}>
+        {m.subject || s.noSubject}
+      </h3>
+      <div className="mail-meta">
+        <p>{s.from + ' · ' + (addr(m.from) || s.unknown)}</p>
+        <p>{s.to + ' · ' + addr(m.to)}</p>
+        <p>{date(m.date)}</p>
+      </div>
+      <div className="mail-actions mail-message-actions">
+        {reply && (
+          <button
+            className="mail-button"
+            type="button"
+            onClick={() =>
+              compose({
+                to: reply,
+                subject: /^re:/i.test(m.subject) ? m.subject : 'Re: ' + m.subject,
+                inReplyTo: m.messageId,
+              })
+            }
+          >
+            {s.reply}
+          </button>
+        )}
+        <button className="mail-button" type="button" onClick={(e) => toggle(e.currentTarget)}>
+          {m.unread ? s.read : s.unread}
+        </button>
+      </div>
+      {html && (
+        <div className="mail-image-controls">
+          <button className="mail-button" type="button" onClick={() => format(!formatted)}>
+            {formatted ? rich.showText : rich.showHtml}
+          </button>
+          <div className="mail-external-images" hidden={!formatted || !blocked}>
+            <p>{rich.externalHint}</p>
+            <button type="button" className="mail-button" onClick={() => allow(true)}>
+              {rich.showImages}
+            </button>
+          </div>
+        </div>
+      )}
+      <div ref={body} className={'mail-body-text' + (html && formatted ? ' mail-rich-content' : '')} />
+      {m.truncated && <p className="mail-placeholder">{s.partial}</p>}
+      {!!m.attachments.length && (
+        <>
+          <h4>{s.attachments}</h4>
+          <div className="mail-actions">
+            {m.attachments.map((f) => (
+              <a
+                key={f.index}
+                className="mail-button mail-attachment"
+                href={url('/attachments/' + f.index)}
+                download=""
+              >
+                {'↓ ' + (f.name || s.noAttachments)}
+              </a>
+            ))}
+          </div>
+        </>
+      )}
+    </>
+  );
+}

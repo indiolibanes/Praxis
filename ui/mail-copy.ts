@@ -1,0 +1,156 @@
+import { providerNames } from '../src/mail-providers.mjs';
+import { messages, requestPraxis } from '../web/praxis/http.js';
+export const base = '/api/praxis-mail/v2/';
+const copy = {
+  'pt-BR': {
+    heading:'Correio', new:'Escrever', add:'Adicionar conta', manage:'Gerenciar contas', accounts:'Contas', folders:'Pastas',
+    inbox:'Caixa de entrada', sent:'Enviados', drafts:'Rascunhos', junk:'Spam', trash:'Lixeira', archive:'Arquivo',
+    emptyAccounts:'Conecte sua primeira conta', accountsHint:'Reúna contas de diferentes provedores.',
+    offlineAccounts:'Seu correio, em um só lugar', offlineHint:'O cadastro de contas ainda está desativado neste ambiente.',
+    viewProviders:'Ver provedores', availableProviders:'Provedores de e-mail', manualHint:'Purelymail, Fastmail, Atomic e outros provedores com IMAP e SMTP autorizados.',
+    emptyFolder:'Nenhuma mensagem nesta pasta.', emptyReader:'Selecione uma mensagem para ler.', refresh:'Atualizar',
+    back:'Voltar às mensagens', more:'Mensagens anteriores', noSubject:'Sem assunto', unknown:'Remetente desconhecido',
+    loading:'Carregando…', from:'De', to:'Para', subject:'Assunto', body:'Mensagem', reply:'Responder', unread:'Marcar como não lida',
+    read:'Marcar como lida', close:'Cancelar', connect:'Conectar', label:'Nome da conta (opcional)', password:'Senha de aplicativo',
+    address:'Endereço de e-mail', disconnect:'Desconectar', disconnectTitle:'Desconectar esta conta?',
+    disconnectHint:'A conexão e a senha salvas serão removidas da Praxis. As mensagens ficam no seu provedor.',
+    compose:'Nova mensagem', review:'Revisar envio', edit:'Voltar à edição', send:'Confirmar envio',
+    recipient:'Endereço do destinatário', sentStatus:'Mensagem enviada.', noCopy:'Mensagem enviada. A cópia em Enviados ficou sem confirmação.',
+    sendRejected:'O servidor SMTP recusou o envio. Confira os dados antes de tentar novamente.',
+    sendUncertain:'O envio ficou sem confirmação. Confira a caixa Enviados antes de tentar de novo.',
+    attachments:'Anexos', oversized:'Esta mensagem excede 8 MB. Abra-a no webmail do seu provedor.',
+    credentials:'O provedor recusou as credenciais. Confira os usuários de IMAP e SMTP e suas senhas.',
+    unavailable:'O Correio está indisponível. Tente novamente em instantes.',
+    folderChanged:'A pasta mudou no servidor. Atualize a lista.',
+    invalid:'Confira os dados preenchidos.', limit:'Você atingiu o limite de contas conectadas.', duplicate:'Esta conta já está conectada.',
+    loadError:'Não foi possível carregar as mensagens.', settings:'Contas conectadas', count:'contas', noAttachments:'Arquivo',
+    provider:'Provedor', custom:'Outro provedor (IMAP/SMTP)',
+    imapHost:'Servidor IMAP', smtpHost:'Servidor SMTP', imapPort:'Segurança IMAP', smtpPort:'Segurança SMTP',
+    loginOptions:'Opções de login', imapUser:'Usuário IMAP (opcional)', smtpUser:'Usuário SMTP (opcional)',
+    smtpPassword:'Senha SMTP diferente (opcional)', defaultLogin:'Por padrão, os dois servidores usam o endereço e a senha informados acima.',
+    serverSavesSent:'Meu provedor salva a cópia em Enviados', gmailHint:'Requer uma conta Google que permita senhas de aplicativo.',
+    icloudHint:'A conexão do iCloud Mail fica para uma próxima etapa.', outlookHint:'O login Microsoft (OAuth2) ainda está indisponível na Praxis.',
+    privateServer:'Os servidores IMAP e SMTP precisam ser públicos e autorizados para a Praxis.',
+    serverUnavailable:'Não foi possível localizar ou conectar ao servidor. Confira os dados do provedor.',
+    partial:'Texto longo. A prévia foi abreviada.',
+  },
+  en: {
+    heading:'Mail', new:'Compose', add:'Add account', manage:'Manage accounts', accounts:'Accounts', folders:'Folders',
+    inbox:'Inbox', sent:'Sent', drafts:'Drafts', junk:'Spam', trash:'Trash', archive:'Archive',
+    emptyAccounts:'Connect your first account', accountsHint:'Bring together accounts from different providers.',
+    offlineAccounts:'Your mail in one place', offlineHint:'Account setup is currently disabled in this environment.',
+    viewProviders:'View providers', availableProviders:'Email providers', manualHint:'Purelymail, Fastmail, Atomic and other providers with approved IMAP and SMTP servers.',
+    emptyFolder:'No messages in this folder.', emptyReader:'Select a message to read it.', refresh:'Refresh',
+    back:'Back to messages', more:'Older messages', noSubject:'No subject', unknown:'Unknown sender',
+    loading:'Loading…', from:'From', to:'To', subject:'Subject', body:'Message', reply:'Reply', unread:'Mark unread',
+    read:'Mark read', close:'Cancel', connect:'Connect', label:'Account name (optional)', password:'App password',
+    address:'Email address', disconnect:'Disconnect', disconnectTitle:'Disconnect this account?',
+    disconnectHint:'Praxis will remove the saved connection and password. Your messages stay with your provider.',
+    compose:'New message', review:'Review send', edit:'Back to editing', send:'Confirm send',
+    recipient:'Recipient address', sentStatus:'Message sent.', noCopy:'Message sent. The copy in Sent could not be confirmed.',
+    sendRejected:'The SMTP server rejected the send. Review the details before trying again.',
+    sendUncertain:'Delivery could not be confirmed. Check your Sent folder before trying again.',
+    attachments:'Attachments', oversized:'This message exceeds 8 MB. Open it in your provider’s webmail.',
+    credentials:'The provider rejected the credentials. Check the IMAP and SMTP usernames and passwords.',
+    unavailable:'Mail is unavailable. Try again in a moment.', folderChanged:'The folder changed on the server. Refresh the list.',
+    invalid:'Check the values you entered.', limit:'You reached the connected account limit.', duplicate:'This account is already connected.',
+    loadError:'Could not load the messages.', settings:'Connected accounts', count:'accounts', noAttachments:'File',
+    provider:'Provider', custom:'Other provider (IMAP/SMTP)',
+    imapHost:'IMAP server', smtpHost:'SMTP server', imapPort:'IMAP security', smtpPort:'SMTP security',
+    loginOptions:'Login options', imapUser:'IMAP username (optional)', smtpUser:'SMTP username (optional)',
+    smtpPassword:'Separate SMTP password (optional)', defaultLogin:'Both servers use the email address and password above by default.',
+    serverSavesSent:'My provider saves a copy in Sent', gmailHint:'Requires a Google Account that supports app passwords.',
+    icloudHint:'iCloud Mail connection is planned for a later release.', outlookHint:'Microsoft sign-in (OAuth2) is currently unavailable in Praxis.',
+    privateServer:'Use approved public IMAP and SMTP servers.',
+    serverUnavailable:'Could not reach the server. Check your provider’s settings.',
+    partial:'This long message preview was shortened.',
+  },
+  it: {
+    heading:'Posta', new:'Scrivi', add:'Aggiungi account', manage:'Gestisci account', accounts:'Account', folders:'Cartelle',
+    inbox:'Posta in arrivo', sent:'Inviati', drafts:'Bozze', junk:'Spam', trash:'Cestino', archive:'Archivio',
+    emptyAccounts:'Collega il tuo primo account', accountsHint:'Riunisci fino a cinque account di provider diversi.',
+    offlineAccounts:'Tutta la tua posta in un solo posto', offlineHint:'La configurazione degli account è disattivata in questo ambiente.',
+    viewProviders:'Vedi i provider', availableProviders:'Provider di posta', manualHint:'Purelymail, Fastmail, Atomic e altri provider con server IMAP e SMTP autorizzati.',
+    emptyFolder:'Nessun messaggio in questa cartella.', emptyReader:'Seleziona un messaggio da leggere.', refresh:'Aggiorna',
+    back:'Torna ai messaggi', more:'Messaggi precedenti', noSubject:'Senza oggetto', unknown:'Mittente sconosciuto',
+    loading:'Caricamento…', from:'Da', to:'A', subject:'Oggetto', body:'Messaggio', reply:'Rispondi',
+    unread:'Segna come non letto', read:'Segna come letto', close:'Annulla', connect:'Collega',
+    label:'Nome account (opzionale)', password:'Password per app', address:'Indirizzo e-mail', disconnect:'Scollega',
+    disconnectTitle:'Scollegare questo account?', disconnectHint:'Praxis rimuoverà la connessione e la password salvate. I messaggi restano presso il provider.',
+    compose:'Nuovo messaggio', review:'Controlla invio', edit:'Torna alla modifica', send:'Conferma invio',
+    recipient:'Indirizzo del destinatario', sentStatus:'Messaggio inviato.', noCopy:'Messaggio inviato. Copia in Inviati non confermata.',
+    sendRejected:'Il server SMTP ha rifiutato l’invio. Controlla i dati prima di riprovare.',
+    sendUncertain:'Invio non confermato. Controlla la cartella Inviati prima di riprovare.',
+    attachments:'Allegati', oversized:'Il messaggio supera 8 MB. Aprilo nella webmail del tuo provider.',
+    credentials:'Il provider ha rifiutato le credenziali. Controlla utenti e password di IMAP e SMTP.',
+    unavailable:'Posta non disponibile. Riprova tra poco.', folderChanged:'La cartella è cambiata. Aggiorna l’elenco.',
+    invalid:'Controlla i dati inseriti.', limit:'Puoi collegare al massimo cinque account.', duplicate:'Questo account è già collegato.',
+    loadError:'Impossibile caricare i messaggi.', settings:'Account collegati', count:'account', noAttachments:'File',
+    provider:'Provider', custom:'Altro provider (IMAP/SMTP)',
+    imapHost:'Server IMAP', smtpHost:'Server SMTP', imapPort:'Sicurezza IMAP', smtpPort:'Sicurezza SMTP',
+    loginOptions:'Opzioni di accesso', imapUser:'Utente IMAP (facoltativo)', smtpUser:'Utente SMTP (facoltativo)',
+    smtpPassword:'Password SMTP diversa (facoltativa)', defaultLogin:'Per impostazione predefinita entrambi i server usano indirizzo e password indicati sopra.',
+    serverSavesSent:'Il provider salva una copia in Inviati', gmailHint:'Richiede un Account Google che consenta password per app.',
+    icloudHint:'La connessione a iCloud Mail sarà disponibile in seguito.', outlookHint:'L’accesso Microsoft (OAuth2) non è ancora disponibile in Praxis.',
+    privateServer:'Usa server IMAP e SMTP pubblici autorizzati.',
+    serverUnavailable:'Impossibile contattare il server. Controlla le impostazioni del provider.',
+    partial:'L’anteprima del messaggio è stata accorciata.',
+  },
+};
+
+const language = new URLSearchParams(location.search).get('lang') ?? document.documentElement.lang;
+export const lang = language==='en'||language==='it' ? language : 'pt-BR';
+export const s = copy[lang];
+export const providers = [
+  { id:'gmail', name:providerNames.gmail, hint:s.gmailHint },
+  { id:'icloud', name:providerNames.icloud, hint:s.icloudHint, unavailable:true },
+  { id:'outlook', name:'Outlook', hint:s.outlookHint, unavailable:true },
+  { id:'custom', name:s.custom, hint:s.manualHint },
+];
+const richCopy = {
+  'pt-BR': {
+    format:'Formato da mensagem', plain:'Texto simples', html:'HTML', bold:'Negrito', italic:'Itálico', underline:'Sublinhado',
+    addFiles:'Anexar arquivos', addImage:'Inserir imagem', remove:'Remover', placeholder:'Seu texto',
+    fileLimits:'Até 8 arquivos, 2 MiB por arquivo e 3 MiB no total.', invalidFile:'Confira o tipo e o tamanho dos arquivos.',
+    htmlHint:'Use a barra de formatação ou edite o HTML. A revisão mostra o conteúdo que será enviado.',
+    showImages:'Carregar imagens externas', externalHint:'Carregar imagens externas pode avisar ao remetente que você abriu o e-mail.',
+    showText:'Texto simples', showHtml:'Ver formatado', unavailable:'O envio com formatação e anexos está temporariamente indisponível.',
+  },
+  en: {
+    format:'Message format', plain:'Plain text', html:'HTML', bold:'Bold', italic:'Italic', underline:'Underline',
+    addFiles:'Attach files', addImage:'Insert image', remove:'Remove', placeholder:'Your text',
+    fileLimits:'Up to 8 files, 2 MiB each and 3 MiB total.', invalidFile:'Check the file type and size.',
+    htmlHint:'Use the formatting toolbar or edit the HTML. Review shows what will be sent.',
+    showImages:'Load external images', externalHint:'Loading external images can tell the sender you opened this email.',
+    showText:'Plain text', showHtml:'Show formatted', unavailable:'Sending formatted messages and attachments is temporarily unavailable.',
+  },
+  it: {
+    format:'Formato del messaggio', plain:'Testo semplice', html:'HTML', bold:'Grassetto', italic:'Corsivo', underline:'Sottolineato',
+    addFiles:'Allega file', addImage:'Inserisci immagine', remove:'Rimuovi', placeholder:'Il tuo testo',
+    fileLimits:'Fino a 8 file, 2 MiB ciascuno e 3 MiB in totale.', invalidFile:'Controlla il tipo e la dimensione dei file.',
+    htmlHint:'Usa la barra di formattazione o modifica l’HTML. L’anteprima mostra cosa verrà inviato.',
+    showImages:'Carica immagini esterne', externalHint:'Caricare immagini esterne può avvisare il mittente che hai aperto il messaggio.',
+    showText:'Testo semplice', showHtml:'Mostra formattato', unavailable:'L’invio di messaggi formattati e allegati è temporaneamente non disponibile.',
+  },
+};
+export const rich = richCopy[lang] ?? richCopy['pt-BR'];
+
+const errors = {
+  mail_server_invalid:s.privateServer, mail_server_unavailable:s.serverUnavailable,
+  mail_credentials:s.credentials, mail_unavailable:s.unavailable, mail_invalid:s.invalid, mail_rich_unavailable:rich.unavailable,
+  mail_limit:s.limit, mail_duplicate:s.duplicate, mail_folder_changed:s.folderChanged,
+  mail_send_rejected:s.sendRejected, mail_send_conflict:s.sendUncertain, mail_send_uncertain:s.sendUncertain,
+};
+export const code=(error:unknown)=>String((error as {code?:string})?.code);
+const descriptions:Record<string,string>={...messages,...errors};
+export const explain=(error:unknown)=>descriptions[code(error)]||s.loadError;
+export function api(route:string,method='GET',data?:object){
+ return requestPraxis(base+route,{method,referrerPolicy:'same-origin',...(data?{headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})});
+}
+export type Account={id:string;email:string;label:string;provider:string};
+export type Folder={path:string;specialUse?:string;name:string};
+type Addresses={name:string;address:string}[];
+export type Row={uid:number;from:Addresses;date:string;subject:string;unread:boolean};
+export type Message=Row & {to:Addresses;replyTo?:Addresses;messageId:string;html:string;text:string;oversized:boolean;truncated:boolean;attachments:{cid:string;imageType:string;index:number;name:string}[]};
+export type FilePart={name:string;data:string;size:number;imageType:string|null;cid:string|undefined};
+export type Draft={to:string;subject:string;inReplyTo?:string|undefined;text?:string;html?:string|undefined;files?:FilePart[]};

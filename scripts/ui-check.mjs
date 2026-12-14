@@ -121,7 +121,7 @@ for (const name of builtAssets) {
   sizes[name] = { bytes: file.length, gzip: gzipSync(file).length };
 }
 // A build that silently loses an entry point must fail here, not in production.
-for (const name of ['praxis.js', 'praxis.css', 'standalone.js', 'mail.js', 'watchdog.js', 'subscriptions.js', 'radar.js', 'personal-radar.js', 'radar-extract.js', 'radar-pdf.mjs']) {
+for (const name of ['praxis.js', 'praxis.css', 'standalone.js', 'mail.js', 'webmail-view.js', 'watchdog.js', 'subscriptions.js', 'radar.js', 'personal-radar.js', 'radar-extract.js', 'radar-pdf.mjs']) {
   assert.ok(sizes[name]?.bytes > 0, 'Missing or empty bundle: ' + name);
 }
 assert.ok(Object.keys(sizes).some(name => /^radar-[A-Z0-9]+\.js$/.test(name)), 'Missing hashed radar chunk');
@@ -536,6 +536,8 @@ try {
   // Every expected capture exists, and nothing else is in the output directory.
   const shots = [390, 1200].flatMap(width => expected.map(label => width + '-' + label + '.png'));
   const wanted = [...shots, 'bundles.json', 'manifest.json'].sort();
+  assert.ok(!requestedBy.has('mail.js'), 'Legacy Webmail loaded');
+  assert.deepEqual([...requestedBy.get('webmail-view.js')].sort(), ['mail', 'navigation']);
   assert.ok(!requestedBy.has('watchdog.js'), 'Legacy Watchdog loaded');
   assert.deepEqual([...requestedBy.get('subscriptions.js')].sort(), ['navigation', 'watchdog']);
   // Only the rollback entry's private extractor is allowed to remain idle.

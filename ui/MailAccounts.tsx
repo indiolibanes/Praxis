@@ -1,0 +1,224 @@
+import { useState } from 'react';
+import { mailConnection, providerNames } from '../src/mail-providers.mjs';
+import { s, providers, api, explain, type Account } from './mail-copy';
+export type AccountScreen = { kind: 'providers' | 'manage' | 'add' } | { kind: 'remove'; account: Account };
+type Props = {
+  screen: AccountScreen;
+  accounts: Account[];
+  limit: number;
+  show: (screen: AccountScreen) => void;
+  close: () => void;
+  remove: (account: Account) => void;
+  added: (account: Account) => void;
+};
+function Cards({ select }: { select?: (value: string) => void }) {
+  const Container = select ? 'fieldset' : 'ul',
+    Card = select ? 'label' : 'li';
+  return (
+    <Container className="mail-provider-list">
+      {select && <legend>{s.provider}</legend>}
+      {providers.map(({ id, name, hint, unavailable }) => (
+        <Card className="mail-provider-card" key={id}>
+          {select && (
+            <input
+              type="radio"
+              name="provider"
+              value={id}
+              required={!unavailable}
+              disabled={!!unavailable}
+              aria-label={name}
+              aria-describedby={'mail-provider-hint-' + id}
+              onChange={() => select(id)}
+            />
+          )}
+          <span className="mail-provider-mark" aria-hidden={id === 'custom' || undefined}>
+            {id === 'custom' ? '✉︎' : <img src={'/assets/mail-' + id + '.png'} alt="" width={32} height={32} />}
+          </span>
+          <span className="mail-provider-copy">
+            <strong>{name}</strong>
+            <small id={select ? 'mail-provider-hint-' + id : undefined}>{hint}</small>
+          </span>
+        </Card>
+      ))}
+    </Container>
+  );
+}
+export function AccountsDialog({ screen, accounts, limit, show, close, remove, added }: Props) {
+  const [provider, set] = useState(''),
+    [status, error] = useState(''),
+    [busy, lock] = useState(false);
+  const manual = provider === 'custom',
+    config = provider && !manual ? mailConnection(provider) : null;
+  const feedback = (
+    <p className="mail-error" role="status">
+      {status}
+    </p>
+  );
+  if (screen.kind === 'providers') return <Cards />;
+  if (screen.kind === 'manage')
+    return (
+      <>
+        {accounts.map((a) => (
+          <div className="mail-manage-row" key={a.id}>
+            <div className="mail-account-text">
+              <strong>{a.email}</strong>
+              <small>
+                {providerNames[a.provider as keyof typeof providerNames] ||
+                  (a.provider === 'custom' ? s.custom : providerNames.purelymail)}
+              </small>
+            </div>
+            <button type="button" className="mail-button" onClick={() => show({ kind: 'remove', account: a })}>
+              {s.disconnect}
+            </button>
+          </div>
+        ))}
+        {accounts.length < limit && (
+          <button type="button" className="mail-button mail-primary" onClick={() => show({ kind: 'add' })}>
+            {s.add}
+          </button>
+        )}
+      </>
+    );
+  if (screen.kind === 'remove')
+    return (
+      <>
+        <strong>{screen.account.email}</strong>
+        <p>{s.disconnectHint}</p>
+        {feedback}
+        <button
+          type="button"
+          className="mail-button mail-primary"
+          disabled={busy}
+          onClick={async (e) => {
+            const button = e.currentTarget;
+            lock(true);
+            try {
+              await api('accounts/' + screen.account.id, 'DELETE');
+              if (button.isConnected) close();
+              remove(screen.account);
+            } catch (e) {
+              error(explain(e));
+            } finally {
+              lock(false);
+            }
+          }}
+        >
+          {s.disconnect}
+        </button>
+      </>
+    );
+  return (
+    <>
+      <p>{s.accountsHint}</p>
+      <form
+        className="mail-form"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (!provider || busy) return;
+          const form = e.currentTarget;
+          const [email, name, password, imapHost, smtpHost, sent, imapUser, smtpUser, smtpPassword] = Array.from(
+            form.querySelectorAll<HTMLInputElement>('.mail-credentials input'),
+          );
+          const [imapPort, smtpPort] = Array.from(form.querySelectorAll('select'));
+          const data = {
+            email: email!.value,
+            label: name!.value,
+            provider,
+            password: password!.value,
+            imapUser: imapUser!.value.trim(),
+            smtpUser: smtpUser!.value.trim(),
+            smtpPassword: smtpPassword!.value,
+            ...(manual
+              ? {
+                  imap: { host: imapHost!.value, port: Number(imapPort!.value) },
+                  smtp: { host: smtpHost!.value, port: Number(smtpPort!.value) },
+                  serverSavesSent: sent!.checked,
+                }
+              : {}),
+          };
+          password!.value = smtpPassword!.value = '';
+          lock(true);
+          error(s.loading);
+          try {
+            const a = await api('accounts', 'POST', data);
+            if (form.isConnected) close();
+            added(a);
+          } catch (e) {
+            error(explain(e));
+          } finally {
+            lock(false);
+          }
+        }}
+      >
+        <Cards select={set} />
+        <fieldset className="mail-form mail-credentials" hidden={!provider} disabled={!provider}>
+          <p className="mail-provider-summary" hidden={!config}>
+            {config
+              ? config.imap.host + ':' + config.imap.port + ' · ' + config.smtp.host + ':' + config.smtp.port
+              : ''}
+          </p>
+          <label className="mail-field">
+            {s.address}
+            <input type="email" required maxLength={254} autoComplete="off" />
+          </label>
+          <label className="mail-field">
+            {s.label}
+            <input maxLength={40} />
+          </label>
+          <label className="mail-field">
+            {s.password}
+            <input type="password" required maxLength={256} autoComplete="new-password" />
+          </label>
+          <fieldset className="mail-form mail-servers" hidden={!manual} disabled={!manual}>
+            <label className="mail-field">
+              {s.imapHost}
+              <input required maxLength={253} placeholder="imap.example.com" autoCapitalize="none" />
+            </label>
+            <label className="mail-field">
+              {s.imapPort}
+              <select aria-label={s.imapPort}>
+                <option value="993">TLS · 993</option>
+                <option value="143">STARTTLS · 143</option>
+              </select>
+            </label>
+            <label className="mail-field">
+              {s.smtpHost}
+              <input required maxLength={253} placeholder="smtp.example.com" autoCapitalize="none" />
+            </label>
+            <label className="mail-field">
+              {s.smtpPort}
+              <select aria-label={s.smtpPort}>
+                <option value="465">TLS · 465</option>
+                <option value="587">STARTTLS · 587</option>
+              </select>
+            </label>
+            <label className="mail-check">
+              <input type="checkbox" />
+              {' ' + s.serverSavesSent}
+            </label>
+          </fieldset>
+          <details className="mail-login">
+            <summary>{s.loginOptions}</summary>
+            <p>{s.defaultLogin}</p>
+            <label className="mail-field">
+              {s.imapUser}
+              <input type="text" maxLength={256} autoComplete="off" autoCapitalize="none" />
+            </label>
+            <label className="mail-field">
+              {s.smtpUser}
+              <input type="text" maxLength={256} autoComplete="off" autoCapitalize="none" />
+            </label>
+            <label className="mail-field">
+              {s.smtpPassword}
+              <input type="password" maxLength={256} autoComplete="new-password" />
+            </label>
+          </details>
+          {feedback}
+          <button type="submit" className="mail-button mail-primary" disabled={busy}>
+            {s.connect}
+          </button>
+        </fieldset>
+      </form>
+    </>
+  );
+}
