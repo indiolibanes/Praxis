@@ -1,14 +1,16 @@
 # Migration state
 
-Stage: 10 — legacy cleanup and final audit, `chore/react-cleanup`, PR #45.
+Stage: 10 — complete. React migration, legacy cleanup and final audit.
 
-Status: application implementation and qualification complete, admitted by independent peer review with the audit's explicit limitations. The coordinator must check the exact final documentation head's CI and unchanged application code before performing the authorized merge. The owner authorized completion and merge on 14 December 2026. No production deployment is included. See the [S10 audit](audit/S10.md), [cleanup design](design/S10-cleanup.md) and [closure round](log/S10-R02.md).
+Status: delivered in [PR #45](https://github.com/indiolibanes/Praxis/pull/45), merged on 14 December 2026 at 21:50:08 UTC as `0951896c91007971ac3ae067ef64fd75cb93ed8a3150c0615cc74d0f566283b6`. The owner authorized completion and merge; independent review admitted the application and evidence with the audit's explicit limitations. The final PR head `38905e215622a04c16a724f956d2885d236f196b120b51c497e83cd27862cf69` passed [Test 49399747962](https://github.com/indiolibanes/Praxis/actions/runs/49399747962) before integration. The merge tree is exactly the same qualified tree, `664bfbb41e735c6a44ee7e126b6d460d1b30e5f09b9ff315f1370fa2e4111ec6`. No production deployment was performed. See the [S10 audit](audit/S10.md), [cleanup design](design/S10-cleanup.md) and [closure round](log/S10-R02.md).
+
+The verified merge parents are S9 integration `e91616eb09a4d9f30cdcb4e1e65b10109d7c922219316442a0c6b300537af0d8` and the final PR head above. The merge's additional integration check is [push Test 49401567801](https://github.com/indiolibanes/Praxis/actions/runs/49401567801), whose `head_sha` is the actual `0951896…` delivery commit. Live check conclusions and the final documentary publication are recorded in the release handoff. This state records the actual product delivery SHA.
 
 ## Exact tested code
 
 Application candidate: `5d825a20815d53efe4b7e376e06da149e03c40f66d6ad8d497e8e14fcf3f8d9e`. Intent-only continuation: `4b8d433d55916bb2e203b38528719a3bd4026dbf8923d47170549017b4f9b696`. The closure changes documentation and evidence records only. All paired campaigns use the sole S9 baseline `e91616eb09a4d9f30cdcb4e1e65b10109d7c922219316442a0c6b300537af0d8`.
 
-Normal Test runs [49388428167](https://github.com/indiolibanes/Praxis/actions/runs/49388428167) and [49391003939](https://github.com/indiolibanes/Praxis/actions/runs/49391003939) passed on those respective heads: 176 Node tests, 5 Python tests, strict TypeScript, 11 MCP tests without skips, clean build and every ordinary browser check. A subsequent documentation publication must have its own exact-head CI checked before merge; these earlier runs are not attributed to a later commit.
+Normal Test runs [49388428167](https://github.com/indiolibanes/Praxis/actions/runs/49388428167) and [49391003939](https://github.com/indiolibanes/Praxis/actions/runs/49391003939) passed on those respective heads: 176 Node tests, 5 Python tests, strict TypeScript, 11 MCP tests without skips, clean build and every ordinary browser check. The final qualification-documentation head additionally passed Test 49399747962, with every job step green. Each conclusion applies to its own exact head; earlier runs are not attributed to later commits.
 
 ## Qualification results
 
@@ -20,11 +22,11 @@ The [corrected native probe/timing campaign](https://github.com/indiolibanes/Pra
 
 The [counterexample matrix](https://github.com/indiolibanes/Praxis/actions/runs/49392029325) detects all 14 targeted mutants with passing controls/restorations. Share, services, middleware/CSP, server code, dependencies, CSS, worker and manifest remain unchanged. Clean emitted assets decrease from 33 to 27; 25 surviving assets remain byte-identical within each controlled pair.
 
-## Explicit limitations and next action
+## Retained limitations and continuation
 
 The historical layout probe's `end` assertion still fails on both trees. Concrete geometry and pixel reproduction identify an inherited oracle limitation; this is not called a passing probe and no normalizer or fixture was changed. The original timing attempt [49388879838](https://github.com/indiolibanes/Praxis/actions/runs/49388879838) is invalid because Playwright's fake Performance API makes its measurements unavailable. It is excluded, not repaired by relabeling its result; the replacement campaign preserves native Performance and validates its instrument first.
 
-Next action: the coordinator verifies the exact documentation head's CI and unchanged application code, then merges PR #45 under the owner's authorization. A separate same-stage documentation closure records the real integration SHA and CI after merge. No new stage or production deployment begins automatically.
+Stage 10 has no remaining implementation work. This same-stage documentary closure records the completed delivery and preserves the prior executor and independent reviews. Continue from the actual latest `main` and the portable handoff after verifying their identities; any new phase, product change, owner-decision fix or production deployment needs its own scope. None starts automatically.
 
 Open owner decisions remain **S7 L-1** (a Radar error can be lost), **S8 L-2** (a late Watchdog save can close another draft), and **S9 P-1** (a send rejected after its review closes is not announced; the legacy behaves the same). Real Cloudflare, Access, D1/R2, mail/push providers, Safari, Firefox, physical phones and assistive technology remain outside this synthetic verification.
 
