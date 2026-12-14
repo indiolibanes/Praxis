@@ -1,0 +1,41 @@
+name: Stage 10 synthetic qualification
+on:
+  push:
+    branches: [chore/s10-synthetic-evidence]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Pinned checkouts and serial verification
+        run: |
+          set -eu
+          export PRAXIS_TEST_CHROMIUM="$(command -v google-chrome)"
+          mkdir results
+          checkout() {
+            git clone --quiet --no-checkout https://github.com/indiolibanes/Praxis.git "$1"
+            (cd "$1" && git checkout -q --detach "$2" && test "$(git rev-parse HEAD)" = "$2" && npm ci --no-audit --no-fund && npm install --no-save --no-audit --no-fund playwright-core@1.56.1 && npm run build)
+          }
+          checkout base e91616eb09a4d9f30cdcb4e1e65b10109d7c922219316442a0c6b300537af0d8
+          cd base
+          npm test
+          npm run typecheck
+          (cd mcp/remote && npm ci --no-audit --no-fund && node --test *.test.mjs)
+          node scripts/ui-check.mjs
+          cp -r dist/ui-baseline ../results/
+          node scripts/ui-equivalence.mjs ../results/equivalence --verify
+          for route in applications opportunities profile radar watchdog; do
+            node scripts/ui-$route-check.mjs --verify --migrated
+          done
+          node scripts/ui-webmail-check.mjs --verify
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidence
+          path: results/
+          retention-days: 14
