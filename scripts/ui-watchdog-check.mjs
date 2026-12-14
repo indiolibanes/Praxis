@@ -82,7 +82,9 @@ async function observe(origin, tree, scenario, locale, migrated) {
         nodes: nodes.map(el => [el.tagName, el.className, el.id, el.getAttribute('role'), el.getAttribute('aria-current'),
           el.getAttribute('aria-pressed'), el.getAttribute('aria-label'), el.getAttribute('aria-busy'), el.getAttribute('aria-live'),
           el.getAttribute('href'), el.getAttribute('name'), el.getAttribute('type'), el.disabled ?? null,
-          el.matches('input,textarea,select') ? el.value : null, norm([...el.childNodes].filter(n => n.nodeType === 3).map(n => n.data).join(''))]),
+          el.matches('input,textarea,select') ? el.value : null,
+          // Each text node separately: Chromium shapes a phrase split across nodes differently (S8-R02).
+          [...el.childNodes].filter(n => n.nodeType === 3).map(n => norm(n.data)).filter(Boolean)]),
       };
     });
     assert.equal(state.language, locale);
