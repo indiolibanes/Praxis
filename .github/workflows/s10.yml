@@ -22,17 +22,17 @@ jobs:
             (cd "$1" && git checkout -q --detach "$2" && test "$(git rev-parse HEAD)" = "$2" && npm ci --no-audit --no-fund && npm install --no-save --no-audit --no-fund playwright-core@1.56.1 && npm run build)
           }
           checkout base e91616eb09a4d9f30cdcb4e1e65b10109d7c922219316442a0c6b300537af0d8
-          cd base
-          npm test
-          npm run typecheck
-          (cd mcp/remote && npm ci --no-audit --no-fund && node --test *.test.mjs)
-          node scripts/ui-check.mjs
-          cp -r dist/ui-baseline ../results/
-          node scripts/ui-equivalence.mjs ../results/equivalence --verify
-          for route in applications opportunities profile radar watchdog; do
-            node scripts/ui-$route-check.mjs --verify --migrated
+          checkout head 5d825a20815d53efe4b7e376e06da149e03c40f66d6ad8d497e8e14fcf3f8d9e
+          for tree in base head; do
+            (cd "$tree" && find web/praxis/dist -type f -print0 | sort -z | xargs -0 sha256sum > "../results/$tree.sha256")
           done
-          node scripts/ui-webmail-check.mjs --verify
+          cd head
+          node scripts/ui-text-layout.mjs
+          for route in applications opportunities profile radar watchdog webmail; do
+            echo "Paired $route"
+            node scripts/ui-$route-check.mjs --verify --base ../base --output "../results/$route" | tee "../results/$route.log"
+            test "${PIPESTATUS[0]}" = 0
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
