@@ -10,6 +10,7 @@ import { createMailServer } from '../web/mail/server.mjs';
 import { approvedPairs, createWorkspaceMail, publicAddress } from '../web/mail/workspace.mjs';
 import { mailKey, openMailbox } from '../web/praxis/mail-accounts.mjs';
 import { workspaceMailApi } from '../web/praxis/mail-workspace-api.mjs';
+import { createApplication } from '../src/applications.mjs';
 import { d1 } from './sqlite-d1.mjs';
 
 const token = 'test-only-synthetic-private-mail-token';
@@ -47,6 +48,17 @@ test('webmail connects, lists, reads, writes flags, downloads, sends once and di
   db.sql.exec(`UPDATE praxis_accounts SET status='active',email='owner@example.test' WHERE id='acct_owner';
     INSERT INTO praxis_accounts(id,email,status,role,created_at,updated_at)
     VALUES('acct_other','other@example.test','active','member','test','test');`);
+  db.sql.exec(readFileSync(new URL('../migrations/0011_watchdog.sql',import.meta.url),'utf8'));
+  for (const id of ['acct_owner','acct_other']) {
+    await createApplication(db,id,'preview','mail-isolation-'+id,{ company:'Synthetic',role:'Tester',status:'submitted',job_url:'https://example.test/'+id });
+    db.sql.prepare("INSERT INTO praxis_personal_profiles(account_id,details,revision) VALUES (?, '{}', 1)").run(id);
+    db.sql.prepare("INSERT INTO praxis_resumes VALUES (?, '{}', 1, 'test')").run(id);
+    db.sql.prepare("INSERT INTO praxis_radar_profiles(account_id,settings,updated_at) VALUES (?, '{}', 'test')").run(id);
+    db.sql.prepare("INSERT INTO praxis_watchdog_subscriptions VALUES (?, 'one',1,'{}','test','test','test')").run(id);
+  }
+  const tables = db.sql.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'praxis_webmail_%' ORDER BY name").all();
+  const snapshot = () => JSON.stringify(tables.map(({name}) => [name, db.sql.prepare('SELECT * FROM '+name).all()]));
+  const before = snapshot();
   const env = {
     PRAXIS_DB:db,PRAXIS_WEBMAIL_ENABLED:'true',PRAXIS_WEBMAIL_KEY:'81234567'.repeat(8),
     PRAXIS_MAIL_GATEWAY_TOKEN:token,PRAXIS_MAIL_GATEWAY_URL:'https://mail.example.test/v1/mail',
@@ -106,6 +118,7 @@ test('webmail connects, lists, reads, writes flags, downloads, sends once and di
     const connected = await api('accounts','POST',fixture);
     assert.equal(connected.status,201);
     const box = await connected.json();
+    assert.equal(snapshot(),before,'non-mail data after connection');
     assert.deepEqual(Object.keys(box).sort(),['email','id','label','provider']);
     const stored = db.sql.prepare('SELECT credentials FROM praxis_webmail_mailboxes').get().credentials;
     assert.doesNotMatch(stored,/synthetic|purelymail/);
@@ -185,7 +198,9 @@ test('webmail connects, lists, reads, writes flags, downloads, sends once and di
     assert.equal(mime.attachments.find(file => file.filename === 'preview.png').contentDisposition,'inline');
     assert.ok(calls.some(call => call[0] === 'append' && call[2].equals(delivered[1][1].raw)));
     assert.equal((await api(path,'DELETE',undefined,other)).status,404);
+    assert.equal(snapshot(),before,'non-mail data after sending');
     assert.equal((await api(path,'DELETE')).status,200);
+    assert.equal(snapshot(),before,'non-mail data after removal');
     assert.equal(db.sql.prepare('SELECT count(*) AS count FROM praxis_webmail_mailboxes').get().count,0);
   } finally {
     await new Promise(resolve => server.close(resolve));

@@ -101,6 +101,10 @@ async function record(browser, name, path) {
           new URL(origin + path).searchParams.get('tab') ?? 'overview');
         assert.equal(await page.locator('.watch-panel').getAttribute('aria-busy'), 'false');
       }
+      if (verify && ['webmail', 'mail'].includes(name)) {
+        assert.equal(new URL(page.url()).pathname, '/webmail');
+        assert.equal(await page.locator('.mail-empty').count(), 1);
+      }
       const raw = await page.locator('html').evaluate(el => el.outerHTML);
       const aria = await page.locator('body').ariaSnapshot();
       const before = verify && await page.evaluate(shellState);
