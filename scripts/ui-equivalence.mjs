@@ -7,7 +7,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import { chromium } from 'playwright-core';
 
-import { observeShell, shellState, verifyData, verifyInstall, verifyRoute, verifySessionAndOrder } from './ui-shell-check.mjs';
+import { observeShell, shellState, verifyData, verifyInstall, verifyRoute, verifySessionAndOrder, verifyWatchdogGate } from './ui-shell-check.mjs';
 
 const verify = process.argv.includes('--verify');
 const output = process.argv[2] || 'dist/equivalence';
@@ -96,6 +96,11 @@ async function record(browser, name, path) {
       }
       await page.goto(origin + path, { waitUntil: 'networkidle' });
       await page.evaluate(() => document.fonts.ready);
+      if (verify && path.startsWith('/subscriptions')) {
+        assert.equal(await page.locator('.watch-tabs [aria-current="page"]').getAttribute('data-watch-view'),
+          new URL(origin + path).searchParams.get('tab') ?? 'overview');
+        assert.equal(await page.locator('.watch-panel').getAttribute('aria-busy'), 'false');
+      }
       const raw = await page.locator('html').evaluate(el => el.outerHTML);
       const aria = await page.locator('body').ariaSnapshot();
       const before = verify && await page.evaluate(shellState);
@@ -121,5 +126,6 @@ try {
   if (verify) await preview(true, origin => verifyInstall(browser, origin));
   if (verify) await preview(false, origin => verifyData(browser, origin));
   if (verify) await preview(false, origin => verifySessionAndOrder(browser, origin));
+  if (verify) await preview(false, origin => verifyWatchdogGate(browser, origin));
   console.log(Object.keys(routes).length, 'route dumps');
 } finally { await browser.close(); }

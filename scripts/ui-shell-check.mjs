@@ -44,11 +44,13 @@ export async function verifyRoute(page, name, controls, assets, requests, before
   assert.deepEqual(assets.filter(path => path === 'GET /assets/personal-radar.js'),
     radar ? ['GET /assets/personal-radar.js'] : [], name + ' Radar route');
   assert.deepEqual(assets.filter(path => path.startsWith('GET /assets/radar-')), [], name + ' premature extraction');
-  const migrated = application || resume || radar || ['overview', 'history', 'career', 'knowledge', 'documents', 'integrations', 'opportunities', 'opportunity', 'handled', 'handoff', 'accounts'].includes(name);
+  const watchdog = name === 'subscriptions' || name.startsWith('watch-');
+  assert.deepEqual(assets.filter(path => path === 'GET /assets/subscriptions.js'),
+    watchdog ? ['GET /assets/subscriptions.js'] : [], name + ' Watchdog route');
+  const migrated = watchdog || application || resume || radar || ['overview', 'history', 'career', 'knowledge', 'documents', 'integrations', 'opportunities', 'opportunity', 'handled', 'handoff', 'accounts'].includes(name);
   assert.deepEqual(assets.filter(path => path === 'GET /assets/applications.js'),
     application ? ['GET /assets/applications.js'] : [], name + ' application chunk');
-  const entry = ['mail', 'webmail'].includes(name) ? 'mail' :
-    name === 'subscriptions' || name.startsWith('watch-') ? 'watchdog' : 'praxis';
+  const entry = ['mail', 'webmail'].includes(name) ? 'mail' : 'praxis';
   assert.deepEqual(assets.filter(path => path === 'GET /assets/opportunities.js'),
     ['opportunities', 'opportunity', 'handled'].includes(name) ? ['GET /assets/opportunities.js'] : [], name + ' opportunity chunk');
   assert.deepEqual(assets.filter(path => path === 'GET /assets/handoff.js'),
@@ -252,3 +254,16 @@ export async function verifySessionAndOrder(browser, origin) {
   } finally { await knowledge.page.close(); }
 }
 
+
+// Check after the session settles. An SSR hidden attribute alone cannot prove the gate.
+export async function verifyWatchdogGate(browser, origin) {
+  const { page, errors } = await openWithSession(browser, origin, '/?view=documents', body => {
+    delete body.watchdog;
+  });
+  try {
+    await page.locator('[data-praxis-results] > *').first().waitFor();
+    assert.equal(await page.locator('[data-praxis-watchdog]').evaluate(link => link.hidden), true,
+      'Watchdog must remain hidden without the session flag');
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+}
