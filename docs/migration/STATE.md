@@ -2,7 +2,7 @@
 
 Stage: 8 — `feat/react-watchdog`
 
-Status: S8-R02 correction awaiting independent review
+Status: S8-R03 verifier change awaiting independent review
 
 Last good commit: 6ea7097 (S8-R02: each Watchdog phrase is one text node; the verifier compares text nodes unjoined)
 
@@ -10,11 +10,12 @@ Done: React Watchdog, three-language browser checks, isolation, visual and perfo
 
 Stage 7 merged as [PR #42](https://github.com/indiolibanes/Praxis/pull/42) at 714b60b. Independent review READY. [PR Test](https://github.com/indiolibanes/Praxis/actions/runs/49152003304) and [main Test](https://github.com/indiolibanes/Praxis/actions/runs/49163831204) passed.
 
-Next action: independent review of the S8-R02 head (the correction's author cannot review it), then owner decision. No merge or Stage 9 work.
+Next action: Astra reviews the S8-R03 verifier change (Opus wrote it, extending Astra's patch), then owner decision. No merge or Stage 9 work.
 
 Open owner decisions:
 
 - S7 L-1. A failed removal during extraction can lose its failure message when extraction finishes. Legacy behaves the same. Outside Stage 8.
 - S8 L-2. A Watchdog save that succeeds after the person closed that editor and opened another closes the second editor and discards its input. Legacy behaves the same.
+- S8 V-2. Inbox and refunds captures vary at the tab bar's rounded corners on both trees (at most 46 pixels, max channel delta 2). 18 candidate states were not reproduced exactly on main. See [audit](audit/S8.md).
 
 Tests: 172 Node, 5 Python, 11 offline MCP, 30 route dumps, 207 browser scenarios and 28 detected regressions. See [S8-R01](log/S8-R01.md). After S8-R02, the Watchdog reference was regenerated from built main with unjoined text nodes; 48 of 48 scenarios pass and the paired check matches all 36 screenshots under Chromium 158.0.8127.107. Local synthetic fixtures only. Live services, physical devices and assistive technology unverified.
