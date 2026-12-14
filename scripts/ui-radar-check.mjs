@@ -10,6 +10,7 @@ import { chromium } from 'playwright-core';
 import { uploads, word } from './ui-radar-cases.mjs';
 
 const { values } = parseArgs({ options: {
+  'base-migrated': { type: 'boolean' },
   head: { type: 'string', default: '.' }, base: { type: 'string' },
   verify: { type: 'boolean' }, migrated: { type: 'boolean' }, reference: { type: 'boolean' },
   scenario: { type: 'string' }, output: { type: 'string', default: 'dist/radar-scenarios' },
@@ -339,9 +340,9 @@ async function collect(tree, label, migrated) {
   return result;
 }
 try {
-  const base = values.base ? await collect(values.base, 'base', false) : JSON.parse(await readFile(fixture));
+  const base = values.base ? await collect(values.base, 'base', !!values['base-migrated']) : JSON.parse(await readFile(fixture));
   if (values.reference) {
-    assert.ok(values.base && !values.migrated && !values.scenario);
+    assert.ok(values.base && !values['base-migrated'] && !values.migrated && !values.scenario);
     await writeFile(fixture, JSON.stringify(base, null, 2) + '\n');
   } else {
     const head = await collect(values.head, 'head', !!values.migrated);

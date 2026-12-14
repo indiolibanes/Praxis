@@ -254,3 +254,16 @@ export async function verifySessionAndOrder(browser, origin) {
   } finally { await knowledge.page.close(); }
 }
 
+
+// Check after the session settles. An SSR hidden attribute alone cannot prove the gate.
+export async function verifyWatchdogGate(browser, origin) {
+  const { page, errors } = await openWithSession(browser, origin, '/?view=documents', body => {
+    delete body.watchdog;
+  });
+  try {
+    await page.locator('[data-praxis-results] > *').first().waitFor();
+    assert.equal(await page.locator('[data-praxis-watchdog]').evaluate(link => link.hidden), true,
+      'Watchdog must remain hidden without the session flag');
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+}
