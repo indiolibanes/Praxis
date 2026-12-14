@@ -5,9 +5,13 @@ on:
 permissions:
   contents: read
 jobs:
-  smoke:
+  probes:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/setup-node@v4
         with:
@@ -26,15 +30,17 @@ jobs:
           for tree in base head; do
             (cd "../$tree" && npm ci --no-audit --no-fund && npm run build)
           done
-      - name: Validate native timing on both trees and every mode
+      - name: Collect all 30 paired observations for each assigned route
+        env:
+          SHARD: ${{ matrix.shard }}
         run: |
           set -eu
           export PRAXIS_TEST_CHROMIUM="$(command -v google-chrome)"
           cd work
-          node scripts/s10-route-probes.mjs ../base ../head ../results --smoke
+          node scripts/s10-route-probes.mjs ../base ../head ../results --shard "$SHARD"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: native-probe-smoke
+          name: native-probe-shard-${{ matrix.shard }}
           path: results/
           retention-days: 14
