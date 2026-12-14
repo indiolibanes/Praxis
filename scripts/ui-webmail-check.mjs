@@ -52,12 +52,13 @@ const attack = [
   'a'.repeat(65537),
   '&bad; &#xZZ; &#0; \u202eRTL <a href="https://example.org/">раypal</a><img src="cid:../secret"><img src="https://fixture.example.org/pixel" width="1" height="1">',
 ];
-const groups = ['accounts', 'reader', 'hostile', 'compose', 'success', 'rejected', 'uncertain', 'limited'];
+const groups = ['accounts', 'reader', 'hostile', 'compose', 'success', 'rejected', 'uncertain', 'limited', 'mobile'];
 async function exercise(origin, tree, locale, group) {
   const key = [tree, locale, group].join('-');
   const page = await browser.newPage({
     serviceWorkers: 'block',
-    viewport: { width: 1200, height: 900 },
+    // The mobile journey runs at the narrow layout, where the list and the reader replace each other (S9-R02).
+    viewport: { width: group === 'mobile' ? 390 : 1200, height: 900 },
     timezoneId: 'America/Campo_Grande',
     locale: 'pt-BR',
     reducedMotion: 'reduce',
@@ -339,6 +340,22 @@ async function exercise(origin, tree, locale, group) {
         await L('.mail-account').last().click();
         await wait('.mail-row');
         await record('other');
+      } else if (group === 'mobile') {
+        await record('list');
+        await L('.mail-row').first().click();
+        await wait('.mail-message-title');
+        assert.equal(await L('.mail-back:focus').count(), 1, 'focus moves to Back when a message opens');
+        await record('reader');
+        await click('.mail-back');
+        await wait('.mail-row');
+        assert.equal(await L('.mail-row:focus').count(), 1, 'focus returns to the list after Back');
+        await record('back');
+        await click('.mail-header .mail-primary');
+        await L('dialog input[type=email]:focus').waitFor();
+        await record('compose');
+        await close();
+        assert.equal(await L('.mail-header .mail-primary:focus').count(), 1, 'focus returns to Compose after closing');
+        await record('closed');
       } else if (group === 'hostile') {
         for (const [i, html] of attack.entries()) {
           scenario = { html };
