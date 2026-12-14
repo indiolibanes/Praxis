@@ -225,6 +225,8 @@ async function exercise(origin, tree, locale, group) {
       await writeFile(v.output + '/' + key + '-' + name + '.json', raw);
       await page.screenshot({
         path: v.output + '/' + key + '-' + name + '.png',
+        // Keep Playwright from writing empty style attributes to form controls.
+        caret: 'initial',
         animations: 'disabled',
         fullPage: true,
       });
@@ -274,6 +276,7 @@ async function exercise(origin, tree, locale, group) {
       await click('dialog .mail-primary');
       await L('.mail-account').nth(1).waitFor({ state: 'detached' });
       await wait('.mail-row');
+      await L('.mail-dialog-content').waitFor({state:'detached'});
       await record('remaining');
     } else {
       await wait('.mail-row');
@@ -417,6 +420,7 @@ async function exercise(origin, tree, locale, group) {
             assert.ok(await confirm.isDisabled());
             assert.equal(await L('dialog .mail-actions button').first().isDisabled(), group === 'uncertain');
           }
+          if(group==='success')await L('.mail-dialog-content').waitFor({state:'detached'});
           await record('result');
         }
       }
