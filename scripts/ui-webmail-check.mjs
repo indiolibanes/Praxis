@@ -44,7 +44,7 @@ const attack = [
   'a'.repeat(65537),
   '&bad; &#xZZ; &#0; \u202eRTL <a href="https://example.org/">раypal</a><img src="cid:../secret"><img src="https://fixture.example.org/pixel" width="1" height="1">',
 ];
-const groups = ['accounts', 'reader', 'hostile', 'compose', 'success', 'rejected', 'uncertain', 'limited', 'mobile'];
+const groups = ['accounts', 'reader', 'hostile', 'compose', 'success', 'rejected', 'uncertain', 'limited', 'mobile', 'late-rejected'];
 async function exercise(origin, tree, locale, group) {
   const key = [tree, locale, group].join('-');
   const page = await browser.newPage({
@@ -167,12 +167,12 @@ async function exercise(origin, tree, locale, group) {
     } else if (method === 'PUT') json = { unread: !body.read };
     else if (path.endsWith('/send')) {
       sends.push(body);
-      status = { limited: 429, rejected: 400, uncertain: 503 }[group] || 200;
+      status = { limited: 429, rejected: 400, 'late-rejected': 400, uncertain: 503 }[group] || 200;
       json =
         status === 200
           ? { sentCopy: true }
           : {
-              error: { limited: 'rate_limited', rejected: 'mail_send_rejected', uncertain: 'mail_send_uncertain' }[
+              error: { limited: 'rate_limited', rejected: 'mail_send_rejected', 'late-rejected': 'mail_send_rejected', uncertain: 'mail_send_uncertain' }[
                 group
               ],
             };
@@ -423,6 +423,7 @@ async function exercise(origin, tree, locale, group) {
           }
           assert.equal(await page.evaluate(() => window.sendStarts), 0, 'send before confirmation');
           assert.equal(sends.length, 0, 'send before confirmation');
+          const pending = group === 'late-rejected' ? pause(path => path.endsWith('/send')) : null;
           assert.equal(
             await confirm.evaluate((button) => {
               button.click();
@@ -432,19 +433,28 @@ async function exercise(origin, tree, locale, group) {
             1,
             'one send per review',
           );
-          if (group === 'success') await wait('.mail-status:not(:empty)');
-          else await wait('dialog .mail-error:not(:empty)');
-          await page.waitForTimeout(100);
-          assert.equal(sends.length, 1);
-          assert.equal(sends[0].requestId, id, 'stable review id');
-          assert.ok(sends[0].confirmed === true);
-          assert.match(sends[0].requestId, /^[a-f0-9-]{36}$/);
-          if (group !== 'success') {
-            assert.ok(await confirm.isDisabled());
-            assert.equal(await L('dialog .mail-actions button').first().isDisabled(), group === 'uncertain');
+          if (group === 'late-rejected') {
+            try {
+              await pending.seen;
+              await close();
+            } finally { await pending.resume(); }
+            await wait('.mail-status.mail-error:not(:empty)');
+            assert.equal(sends.length, 1);
+          } else {
+            if (group === 'success') await wait('.mail-status:not(:empty)');
+            else await wait('dialog .mail-error:not(:empty)');
+            await page.waitForTimeout(100);
+            assert.equal(sends.length, 1);
+            assert.equal(sends[0].requestId, id, 'stable review id');
+            assert.ok(sends[0].confirmed === true);
+            assert.match(sends[0].requestId, /^[a-f0-9-]{36}$/);
+            if (group !== 'success') {
+              assert.ok(await confirm.isDisabled());
+              assert.equal(await L('dialog .mail-actions button').first().isDisabled(), group === 'uncertain');
+            }
+            if(group==='success')await L('.mail-dialog-content').waitFor({state:'detached'});
+            await record('result');
           }
-          if(group==='success')await L('.mail-dialog-content').waitFor({state:'detached'});
-          await record('result');
         }
       }
     }
@@ -473,6 +483,10 @@ try {
   for (const lang of v.locale ? [v.locale] : ['pt-BR', 'en', 'it'])
     for (const group of v.scenario ? [v.scenario] : groups) {
       const key = lang + '-' + group;
+      if (group === 'late-rejected') {
+        await preview(v.head, (o) => exercise(o, 'head', lang, group));
+        continue;
+      }
       if (v.base) baseline[key] = await preview(v.base, (o) => exercise(o, 'base', lang, group));
       if (v.verify)
         assert.deepEqual(await preview(v.head, (o) => exercise(o, 'head', lang, group)), baseline[key], key);

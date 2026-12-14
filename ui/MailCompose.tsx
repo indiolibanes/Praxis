@@ -242,8 +242,13 @@ export function Review({
       notice(result.sentCopy ? s.sentStatus : s.noCopy);
     } catch (e) {
       if (['mail_invalid', 'mail_send_rejected', 'mail_rich_unavailable', 'rate_limited'].includes(code(e))) {
-        lock(false);
-        report(explain(e));
+        const message = explain(e);
+        if (button.isConnected && button.closest('dialog')?.open) {
+          lock(false);
+          report(message);
+        } else {
+          notice(message, true);
+        }
       } else {
         report(s.sendUncertain);
         notice(s.sendUncertain, true);
