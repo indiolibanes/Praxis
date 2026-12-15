@@ -62,7 +62,7 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
     assets = [],
     states = {},
     sends = [];
-  let completed;
+  let completed, variant = '';
   let scenario = {},
     hold,
     external = false,
@@ -455,6 +455,7 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
               assert.ok(await L('dialog[open] textarea').isVisible());
               assert.equal(await L('textarea').inputValue(), 'Replacement draft');
               assert.equal(await L('dialog .mail-error').textContent(), '');
+              variant = '-replacement';
             }
           } else {
             if (group === 'success') await wait('.mail-status:not(:empty)');
@@ -466,7 +467,7 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
           assert.ok(sends[0].confirmed === true);
           assert.match(sends[0].requestId, /^[a-f0-9-]{36}$/);
           if (group === 'late-rejected') {
-            completed = locale + '-late-rejected' + (replaceDraft ? '-replacement' : '');
+            completed = locale + '-late-rejected' + variant;
           } else {
             if (group !== 'success') {
               assert.ok(await confirm.isDisabled());
