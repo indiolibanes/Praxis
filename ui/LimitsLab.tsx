@@ -130,7 +130,8 @@ export function LimitsLab({ section }: { section: HTMLElement }) {
       setRows(old => target ? old.filter(row => row.id !== target.id)
         : editing ? old.map(row => row.id === saved.id ? saved : row)
         : [saved, ...old.filter(row => row.id !== saved.id)]);
-      reset();
+      if (target) setDeleting(null);
+      else reset();
       setMessage(target ? t('Registro excluído.', 'Record deleted.', 'Voce eliminata.') : t('Registro salvo.', 'Record saved.', 'Voce salvata.'));
       requestAnimationFrame(focusPlan);
     } catch (error) {
