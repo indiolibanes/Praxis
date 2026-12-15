@@ -322,6 +322,32 @@ scenarios.set('retired', async ({ page, load, field, button, stored, ready, trac
   assert.equal(await page.locator('.praxis-radar p[role=status]').innerText(), 'Currículo removido.');
 });
 
+scenarios.set('failed-removal-during-extraction', async ({ page, load, field, button, stored, ready, trace }) => {
+  await load();
+  const hold = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  await page.route('**/assets/radar-*.js', async route => {
+    started.resolve();
+    await hold.promise;
+    await route.continue();
+  });
+  await page.route('**/v1/resume', route => route.request().method() === 'DELETE'
+    ? route.fulfill({ status: 503, json: { error: 'service_unavailable' } })
+    : route.fallback());
+  try {
+    await field.setInputFiles({ name: 'old.docx', buffer: word('SEP'), mimeType: 'application/octet-stream' });
+    await button('Salvar currículo').click();
+    await started.promise;
+    assert.ok(await field.isDisabled());
+    await button('Remover currículo').click();
+    await page.getByText('O serviço está temporariamente indisponível.').waitFor();
+  } finally { hold.resolve(); }
+  await ready();
+  assert.equal(await stored(), digest(word('SEP')));
+  await button('Usar sugestões').waitFor();
+  assert.equal(await page.locator('.praxis-radar p[role=status]').innerText(), 'O serviço está temporariamente indisponível.');
+});
+
 async function collect(tree, label) {
   const result = {};
   {
@@ -332,6 +358,7 @@ async function collect(tree, label) {
   }
   for (const [name, run] of scenarios) {
     if (values.scenario && name !== values.scenario) continue;
+    if (label === 'base' && name === 'failed-removal-during-extraction') continue;
     console.log(label, name);
     result[name] = await preview(tree, name !== 'owner', origin => record(origin, name, run, label === 'base'));
   }
@@ -343,6 +370,8 @@ async function collect(tree, label) {
 try {
   const base = values.base ? await collect(values.base, 'base') : JSON.parse(await readFile(fixture));
   const head = await collect(values.head, 'head');
+  delete head['failed-removal-during-extraction'];
+  delete base['failed-removal-during-extraction'];
   if (!values.scenario) assert.deepEqual(Object.keys(head), Object.keys(base));
   for (const name in head) assert.deepEqual(head[name], base[name], name);
   console.log(Object.keys(head).length, 'Radar scenarios passed');

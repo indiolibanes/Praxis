@@ -102,7 +102,9 @@ export function Watchdog() {
   const [editor, setEditor] = useState<Editor>();
   const [generation, setGeneration] = useState(0);
   const [message, setMessage] = useState('');
+  const editorEpoch = useRef(0);
   function open(next: Editor) {
+    editorEpoch.current++;
     setMessage('');
     setEditor(next);
     setGeneration(n => n + 1);
@@ -118,6 +120,8 @@ export function Watchdog() {
     if (button.disabled) return;
     button.disabled = true;
     const current = editor;
+    const owner = editorEpoch.current;
+    const ownsEditor = () => editorEpoch.current === owner && form.isConnected && dialog.current?.open;
     const feedback = dialog.current?.open ? dialog.current.querySelector('[data-editor-status]') : null;
     try {
       const values = new FormData(form);
@@ -132,17 +136,23 @@ export function Watchdog() {
         if (item) await mutate(kind + '/' + id, 'PUT', { revision: item.revision, data: payload });
         else await mutate(kind, 'POST', { id, data: payload, ...(type === 'subscription' ? {} :
           { subscriptionId: type === 'ledger' ? current.subscriptionId : values.get('subscriptionId') }) });
-        dialog.current?.close();
-        setEditor(undefined);
+        if (ownsEditor()) {
+          dialog.current?.close();
+          setEditor(undefined);
+        }
       }
       await refresh();
+      if (!form.hasAttribute('data-settings') && owner !== editorEpoch.current) {
+        setStatus(label('saved'));
+        return;
+      }
       if (current?.type === 'subscription') {
         setPanel(previous => ({ ...previous, query: '' }));
         select('subscriptions');
       } else if (current?.type === 'case') select('refunds');
       setStatus(label('saved'));
     } catch (error) {
-      (feedback?.isConnected ? setMessage : setStatus)(errorText(error));
+      (feedback?.isConnected && ownsEditor() ? setMessage : setStatus)(errorText(error));
     } finally { button.disabled = false; }
   }
   async function command(name: string, id: string, control: HTMLButtonElement) {

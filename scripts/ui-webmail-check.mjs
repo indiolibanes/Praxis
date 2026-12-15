@@ -44,9 +44,9 @@ const attack = [
   'a'.repeat(65537),
   '&bad; &#xZZ; &#0; \u202eRTL <a href="https://example.org/">раypal</a><img src="cid:../secret"><img src="https://fixture.example.org/pixel" width="1" height="1">',
 ];
-const groups = ['accounts', 'reader', 'hostile', 'compose', 'success', 'rejected', 'uncertain', 'limited', 'mobile'];
-async function exercise(origin, tree, locale, group) {
-  const key = [tree, locale, group].join('-');
+const groups = ['accounts', 'reader', 'hostile', 'compose', 'success', 'rejected', 'uncertain', 'limited', 'mobile', 'late-rejected'];
+async function exercise(origin, tree, locale, group, replaceDraft = false) {
+  const key = [tree, locale, group].join('-') + (replaceDraft ? '-replacement' : '');
   const page = await browser.newPage({
     serviceWorkers: 'block',
     // The mobile journey runs at the narrow layout, where the list and the reader replace each other (S9-R02).
@@ -167,12 +167,12 @@ async function exercise(origin, tree, locale, group) {
     } else if (method === 'PUT') json = { unread: !body.read };
     else if (path.endsWith('/send')) {
       sends.push(body);
-      status = { limited: 429, rejected: 400, uncertain: 503 }[group] || 200;
+      status = { limited: 429, rejected: 400, 'late-rejected': 400, uncertain: 503 }[group] || 200;
       json =
         status === 200
           ? { sentCopy: true }
           : {
-              error: { limited: 'rate_limited', rejected: 'mail_send_rejected', uncertain: 'mail_send_uncertain' }[
+              error: { limited: 'rate_limited', rejected: 'mail_send_rejected', 'late-rejected': 'mail_send_rejected', uncertain: 'mail_send_uncertain' }[
                 group
               ],
             };
@@ -423,6 +423,7 @@ async function exercise(origin, tree, locale, group) {
           }
           assert.equal(await page.evaluate(() => window.sendStarts), 0, 'send before confirmation');
           assert.equal(sends.length, 0, 'send before confirmation');
+          const pending = group === 'late-rejected' ? pause(path => path.endsWith('/send')) : null;
           assert.equal(
             await confirm.evaluate((button) => {
               button.click();
@@ -432,19 +433,44 @@ async function exercise(origin, tree, locale, group) {
             1,
             'one send per review',
           );
-          if (group === 'success') await wait('.mail-status:not(:empty)');
-          else await wait('dialog .mail-error:not(:empty)');
-          await page.waitForTimeout(100);
+          if (group === 'late-rejected') {
+            try {
+              await pending.seen;
+              await close();
+              if (replaceDraft) {
+                await compose();
+                await L('textarea').fill('Replacement draft');
+              }
+            } finally { await pending.resume(); }
+            await wait('.mail-status.mail-error:not(:empty)');
+            const expected = {
+              'pt-BR': 'O servidor SMTP recusou o envio. Confira os dados antes de tentar novamente.',
+              en: 'The SMTP server rejected the send. Review the details before trying again.',
+              it: 'Il server SMTP ha rifiutato l’invio. Controlla i dati prima di riprovare.',
+            };
+            assert.equal(await L('.mail-status.mail-error').textContent(), expected[locale]);
+            if (replaceDraft) {
+              assert.ok(await L('dialog[open] textarea').isVisible());
+              assert.equal(await L('textarea').inputValue(), 'Replacement draft');
+              assert.equal(await L('dialog .mail-error').textContent(), '');
+            }
+          } else {
+            if (group === 'success') await wait('.mail-status:not(:empty)');
+            else await wait('dialog .mail-error:not(:empty)');
+            await page.waitForTimeout(100);
+          }
           assert.equal(sends.length, 1);
           assert.equal(sends[0].requestId, id, 'stable review id');
           assert.ok(sends[0].confirmed === true);
           assert.match(sends[0].requestId, /^[a-f0-9-]{36}$/);
-          if (group !== 'success') {
-            assert.ok(await confirm.isDisabled());
-            assert.equal(await L('dialog .mail-actions button').first().isDisabled(), group === 'uncertain');
+          if (group !== 'late-rejected') {
+            if (group !== 'success') {
+              assert.ok(await confirm.isDisabled());
+              assert.equal(await L('dialog .mail-actions button').first().isDisabled(), group === 'uncertain');
+            }
+            if(group==='success')await L('.mail-dialog-content').waitFor({state:'detached'});
+            await record('result');
           }
-          if(group==='success')await L('.mail-dialog-content').waitFor({state:'detached'});
-          await record('result');
         }
       }
     }
@@ -473,6 +499,11 @@ try {
   for (const lang of v.locale ? [v.locale] : ['pt-BR', 'en', 'it'])
     for (const group of v.scenario ? [v.scenario] : groups) {
       const key = lang + '-' + group;
+      if (group === 'late-rejected') {
+        await preview(v.head, (o) => exercise(o, 'head', lang, group));
+        await preview(v.head, (o) => exercise(o, 'head', lang, group, true));
+        continue;
+      }
       if (v.base) baseline[key] = await preview(v.base, (o) => exercise(o, 'base', lang, group));
       if (v.verify)
         assert.deepEqual(await preview(v.head, (o) => exercise(o, 'head', lang, group)), baseline[key], key);

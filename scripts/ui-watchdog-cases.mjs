@@ -120,6 +120,46 @@ async function submit(ctx, target, type, form = field) {
   assert.equal(new Set(attempts.map(row => row[3])).size, 1);
   await record(type + '-saved');
 }
+async function checkLateSave(ctx, fail) {
+  const { page, api } = ctx;
+  await visit(ctx, 'subscriptions');
+  await act(page, 'add-subscription');
+  await input(page, 'name').fill('First synthetic draft');
+  const started = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  let captured = false;
+  await page.route('**' + api + 'subscriptions', async route => {
+    if (captured || route.request().method() !== 'POST') return route.fallback();
+    captured = true;
+    started.resolve();
+    await release.promise;
+    if (fail) await route.fulfill({ status: 503, json: { error: 'simulated' } });
+    else await route.continue();
+  });
+  try {
+    await page.locator(modal + ' .watch-primary').click();
+    await started.promise;
+    await page.keyboard.press('Escape');
+    await act(page, 'add-subscription');
+    await input(page, 'name').fill('Second unsaved draft');
+  } finally { release.resolve(); }
+  await page.locator('[data-watch-status]:not(:empty)').waitFor();
+  if (fail) {
+    const expected = {
+      'pt-BR': 'Não foi possível salvar. Confira os campos.',
+      en: 'Could not save. Check the fields.',
+      it: 'Impossibile salvare. Controlla i campi.',
+    };
+    assert.equal(await page.locator('[data-watch-status]').textContent(), expected[ctx.locale]);
+    assert.equal(await page.locator(modal + ' [data-editor-status]').textContent(), '');
+    assert.equal(writes(await ctx.trace()).length, 1);
+  } else {
+    await saved(page, 0);
+  }
+  assert.ok(await page.locator(modal).isVisible(), 'late save must leave the newer editor open');
+  assert.equal(await input(page, 'name').inputValue(), 'Second unsaved draft');
+}
+
 export const cases = {
   async dictionary(ctx) {
     // Exercise even rare copy keys via the existing case picker label lookup.
@@ -217,6 +257,8 @@ export const cases = {
     await act(page, 'calendar-today');
     await record('today');
   },
+  lateSave: ctx => checkLateSave(ctx, false),
+  lateSaveFailure: ctx => checkLateSave(ctx, true),
   async subscription(ctx) {
     const { page, trace, record } = ctx;
     await visit(ctx, 'subscriptions');

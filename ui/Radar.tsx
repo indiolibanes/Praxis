@@ -126,6 +126,7 @@ function ResumeFile({ initial, skills, report }: {
   const writing = removing || phase === 'uploading';
   const uploadDisabled = writing || phase === 'extracting';
   const generation = useRef(0);
+  const removalAttempt = useRef(0);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [used, setUsed] = useState(false);
 
@@ -137,6 +138,7 @@ function ResumeFile({ initial, skills, report }: {
   }
 
   async function remove() {
+    removalAttempt.current++;
     setRemoving(true);
     try {
       await requestPraxis(api + 'resume', { method: 'DELETE' });
@@ -163,6 +165,7 @@ function ResumeFile({ initial, skills, report }: {
       });
       setPhase('extracting');
       const current = ++generation.current;
+      const removalAtStart = removalAttempt.current;
       setSuggestions([]);
       setUsed(false);
       setStored(resume);
@@ -173,7 +176,8 @@ function ResumeFile({ initial, skills, report }: {
         // A successful removal retires the file even if the worker finishes later.
         if (current === generation.current && found.length) {
           setSuggestions(found);
-          report('Currículo salvo. Confira as sugestões extraídas.');
+          if (removalAtStart === removalAttempt.current)
+            report('Currículo salvo. Confira as sugestões extraídas.');
         }
       } catch {
         // The file is already stored. Manual entry remains available.
