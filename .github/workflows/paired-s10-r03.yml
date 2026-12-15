@@ -1,0 +1,44 @@
+name: S10-R03 paired verification
+on:
+  push:
+    branches: [chore/s10-r03-paired-verification]
+permissions:
+  contents: read
+jobs:
+  paired:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build both pins and run affected suites
+        run: |
+          set -eu
+          export PRAXIS_TEST_CHROMIUM="$(command -v google-chrome)"
+          export PRAXIS_COVERAGE_DIR="$PWD/results"
+          mkdir results
+          for tree in base head; do
+            sha=e91616eb09a4d9f30cdcb4e1e65b10109d7c922219316442a0c6b300537af0d8
+            if [ "$tree" = head ]; then sha=317169999fb62ea56515fc9493124802ab59cb0c2256da7d7a34dca9a0dbfeb0; fi
+            git clone --quiet --no-checkout https://github.com/indiolibanes/Praxis.git "$tree"
+            (cd "$tree" && git checkout --detach "$sha" && test "$(git rev-parse HEAD)" = "$sha" && npm ci --no-audit --no-fund && npm install --no-save --no-audit --no-fund playwright-core@1.56.1 && npm run build && test -z "$(git status --porcelain)")
+          done
+          cd head
+          for suite in radar watchdog webmail; do
+            node "scripts/ui-$suite-check.mjs" --verify --base ../base --output "../pairs/$suite"
+          done
+          node scripts/ui-coverage.mjs ../results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paired-coverage
+          path: results/
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paired-observations
+          path: pairs/
+          retention-days: 14
