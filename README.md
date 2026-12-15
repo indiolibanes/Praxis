@@ -53,7 +53,7 @@ the last click is always a person’s.
 | ● | **Personal Radar pilot** | Invited members save a search and a private résumé, browse verified listings, and opt in to a daily digest. See [pilot setup](docs/personal-radar.md). |
 | ● | **Accounts** | One installation, several people. Each account sees only its own records; the owner invites and pauses. See [accounts](docs/accounts.md). |
 | ● | **MCP server** | The same operations for AI clients — applications, the answer bank, Markdown export and Open with Gemini packages — with separate read and write scopes, per account. |
-| ○ | **Mail** | Professional mail over IMAP, full history: classify, link replies to applications, draft answers. Nothing leaves without approval. |
+| ● | [**Mail and applications**](docs/mail-applications.md) | Link replies, record confirmed changes and prepare editable drafts. Links are off by default. Sending requires review. |
 | ○ | **Profile master** | One canonical profile that produces tailored CVs in pt-BR, English and Italian. It never invents experience. |
 | ○ | **Job radar** | Public job feeds scored for engineering, design, animation, QA, writing, screenwriting and other creative roles. |
 | ○ | **Assisted apply** | Builds the package and fills the form, then stops at the submit button. |
