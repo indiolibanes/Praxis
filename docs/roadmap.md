@@ -6,7 +6,7 @@ Each phase is one branch and one reviewed pull request. No phase starts before t
 | --- | --- | --- |
 | 1 | `chore/extract-from-share` | Core, MCP, migrations, tests and the interface mirror live in this repository under the AGPL. |
 | 2 | `feat/open-with-gemini` | Share-sheet target, conversion to one package, secret filter, request templates; copy-and-open in Gemini, Claude or ChatGPT. |
-| 3 | `feat/limits-lab` | Records each hand-off (provider, plan, package size, whether a limit was hit) to compare real-world limits. |
+| 3 | `feat/limits-lab-r02` | [Limits Lab](limits-lab.md) implemented for review, disabled by default. Compare reported outcomes and sizes per provider and plan. |
 | 4 | `feat/mail` | Reads work@, hello@ and contact@ over IMAP (full history), classifies, links replies to applications, drafts answers. Nothing is sent without approval. |
 | 5 | `feat/profile-master` | One canonical profile (JSON Resume) producing ATS CVs per track in pt-BR, en and it. Never invents experience. |
 | 6 | `feat/job-radar` | Public job feeds scored for software engineering, design, animation, QA, writing, scriptwriting, storytelling and creative engineering roles. |

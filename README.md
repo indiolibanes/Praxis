@@ -46,6 +46,7 @@ the last click is always a person’s.
 | | Module | What it does |
 | :-: | :-- | :-- |
 | ● | **Open with Gemini** | Turns files, a folder or a plain request into one clean package for Gemini, Claude or ChatGPT. Secrets are stripped on your device first. |
+| ● | [**Limits Lab**](docs/limits-lab.md) | Compare observed package sizes and reported outcomes by provider and plan. Off by default. |
 | ● | **Applications** | One record per application, an immutable copy of what was really submitted, a full event history, Markdown export. |
 | ● | **Opportunities** | A curated feed of openings with relevance, platform tabs, filters and a one-tap decision. A missing listing is never assumed closed. |
 | ● | **Answers & knowledge** | Versioned answers to the questions every form asks, searchable and reusable. |
@@ -57,7 +58,6 @@ the last click is always a person’s.
 | ○ | **Job radar** | Public job feeds scored for engineering, design, animation, QA, writing, screenwriting and other creative roles. |
 | ○ | **Assisted apply** | Builds the package and fills the form, then stops at the submit button. |
 | ○ | **Paperwork** | A document vault, renewal reminders, deadline tracking, conversion and automation recipes. |
-| ○ | **Limits lab** | Records each hand-off to compare, with real numbers, what each AI provider lets you do. |
 | ○ | **Recreio** | A small playground: XP without punishment, short mini-games, guided breaks. A **Serious mode** switch removes all of it. |
 
 The order, and the reasoning behind it, lives in the [roadmap](docs/roadmap.md): one phase per branch,
@@ -176,7 +176,7 @@ scripts/      maintenance scripts, including the Gemini pull-request reviewer
 
 ## Roadmap
 
-Ten phases, in order, each one reviewed before the next begins. Next up: the **limits lab**, then **mail**. The full plan, with the reasoning, is in [`docs/roadmap.md`](docs/roadmap.md).
+Ten phases, in order, each one reviewed before the next begins. [Limits Lab](docs/limits-lab.md) is implemented for review. The full plan, with the reasoning, is in [`docs/roadmap.md`](docs/roadmap.md).
 
 <br>
 
