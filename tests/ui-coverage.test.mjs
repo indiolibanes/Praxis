@@ -58,3 +58,17 @@ test('a registered case without a completion result cannot satisfy the regressio
     }
   }
 });
+
+test('the Webmail replacement label is earned by the replacement assertions, not by the call argument', () => {
+  // A label derived from the argument would still report the replacement run as complete if its own
+  // assertions stopped executing (S10-R03 audit). The label must be assigned inside that block, after them.
+  const source = readFileSync('scripts/ui-webmail-check.mjs', 'utf8');
+  const completions = source.match(/^\s*completed = .*$/gm) ?? [];
+  assert.equal(completions.length, 1, 'one completion label');
+  assert.doesNotMatch(completions[0], /replaceDraft/, 'completion label independent of the call argument');
+  const last = source.indexOf("assert.equal(await L('dialog .mail-error').textContent(), '');");
+  const earned = source.indexOf("variant = '-replacement';");
+  assert.ok(last > 0 && earned > last, 'replacement label follows the last replacement assertion');
+  assert.equal(source.split("variant = '-replacement';").length, 2, 'one replacement label');
+  assert.doesNotMatch(source.slice(last, earned), /\n\s*\}/, 'replacement label stays inside the replacement block');
+});
