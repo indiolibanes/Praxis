@@ -38,7 +38,10 @@ jobs:
         env:
           PRAXIS_TEST_CHROMIUM: google-chrome
       - name: Build and check the browser interface
+        env:
+          PRAXIS_COVERAGE_DIR: dist/ui-coverage
         run: |
+          mkdir -p "$PRAXIS_COVERAGE_DIR"
           npm install --no-save --no-audit --no-fund playwright-core@1.56.1
           npm run build
           PRAXIS_TEST_CHROMIUM="$(command -v google-chrome)" node scripts/ui-check.mjs
@@ -49,10 +52,19 @@ jobs:
           PRAXIS_TEST_CHROMIUM="$(command -v google-chrome)" node scripts/ui-radar-check.mjs --verify
           PRAXIS_TEST_CHROMIUM="$(command -v google-chrome)" node scripts/ui-watchdog-check.mjs --verify
           PRAXIS_TEST_CHROMIUM="$(command -v google-chrome)" node scripts/ui-webmail-check.mjs --verify
+      - name: Require all browser regression reports
+        run: node scripts/ui-coverage.mjs dist/ui-coverage
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ui-baseline
           path: dist/ui-baseline/
+          if-no-files-found: error
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-coverage
+          path: dist/ui-coverage/
           if-no-files-found: error
           retention-days: 90

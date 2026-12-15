@@ -1,3 +1,4 @@
+import { finish } from './ui-coverage.mjs';
 import { checkBaseline } from './ui-baseline.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -61,6 +62,7 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
     assets = [],
     states = {},
     sends = [];
+  let completed, variant = '';
   let scenario = {},
     hold,
     external = false,
@@ -453,6 +455,7 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
               assert.ok(await L('dialog[open] textarea').isVisible());
               assert.equal(await L('textarea').inputValue(), 'Replacement draft');
               assert.equal(await L('dialog .mail-error').textContent(), '');
+              variant = '-replacement';
             }
           } else {
             if (group === 'success') await wait('.mail-status:not(:empty)');
@@ -463,7 +466,9 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
           assert.equal(sends[0].requestId, id, 'stable review id');
           assert.ok(sends[0].confirmed === true);
           assert.match(sends[0].requestId, /^[a-f0-9-]{36}$/);
-          if (group !== 'late-rejected') {
+          if (group === 'late-rejected') {
+            completed = locale + '-late-rejected' + variant;
+          } else {
             if (group !== 'success') {
               assert.ok(await confirm.isDisabled());
               assert.equal(await L('dialog .mail-actions button').first().isDisabled(), group === 'uncertain');
@@ -480,7 +485,7 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
     assert.ok(!assets.includes('/assets/mail.js'));
     states.requests = hash(JSON.stringify(calls, (k, v) => (k === 'requestId' ? 'uuid' : v)));
     console.log(key, Object.keys(states).length - 1);
-    return states;
+    return group === 'late-rejected' ? completed : states;
   } catch (e) {
     console.error(
       key,
@@ -495,19 +500,25 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
 try {
   await mkdir(v.output, { recursive: true });
   await selfTest(browser);
-  const baseline = v.base ? {} : JSON.parse(await readFile(fixture, 'utf8'));
+  const frozen = JSON.parse(await readFile(fixture, 'utf8'));
+  const completed = [];
+  const baseline = v.base ? {} : frozen;
   for (const lang of v.locale ? [v.locale] : ['pt-BR', 'en', 'it'])
     for (const group of v.scenario ? [v.scenario] : groups) {
       const key = lang + '-' + group;
       if (group === 'late-rejected') {
-        await preview(v.head, (o) => exercise(o, 'head', lang, group));
-        await preview(v.head, (o) => exercise(o, 'head', lang, group, true));
+        completed.push(await preview(v.head, (o) => exercise(o, 'head', lang, group)));
+        completed.push(await preview(v.head, (o) => exercise(o, 'head', lang, group, true)));
         continue;
       }
       if (v.base) baseline[key] = await preview(v.base, (o) => exercise(o, 'base', lang, group));
-      if (v.verify)
-        assert.deepEqual(await preview(v.head, (o) => exercise(o, 'head', lang, group)), baseline[key], key);
+      assert.deepEqual(await preview(v.head, (o) => exercise(o, 'head', lang, group)), baseline[key], key);
+      completed.push(key);
     }
+  await finish('webmail', frozen, completed, key => {
+    const group = key.replace(/^(pt-BR|en|it)-/, '').replace(/-replacement$/, '');
+    return (!v.locale || key.startsWith(v.locale + '-')) && (!v.scenario || group === v.scenario);
+  });
 } finally {
   await browser.close();
 }
