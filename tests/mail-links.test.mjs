@@ -126,3 +126,16 @@ test('closed applications stay closed and missing mailboxes cannot confirm', asy
   assert.equal((await call('POST',event,owner,events)).status,404);
   assert.equal((await call('DELETE',{revision:1,confirmed:true})).status,200);
 });
+
+test('mail events roll back together and allow a confirmed reply without changing status', async t => {
+  const {db,item,call} = await setup(t);
+  await call('POST',item);
+  db.sql.exec("CREATE TRIGGER stop_link BEFORE UPDATE ON praxis_mail_application_links BEGIN SELECT RAISE(ABORT,'synthetic fault'); END");
+  const record = () => call('POST',{...event,status:null},owner,events);
+  assert.equal((await record()).status,503);
+  assert.equal(db.sql.prepare("SELECT revision FROM applications WHERE id=?").get(item.applicationId).revision,1);
+  assert.equal(db.sql.prepare("SELECT count(*) AS n FROM application_events WHERE source='mail'").get().n,0);
+  db.sql.exec('DROP TRIGGER stop_link');
+  assert.equal((await record()).data.status,'submitted');
+  assert.equal(db.sql.prepare("SELECT count(*) AS n FROM application_events WHERE source='mail'").get().n,1);
+});

@@ -81,7 +81,7 @@ test('CI runs every profile scenario against the migrated Accounts route', () =>
 
 test('CI verifies all migrated Radar scenarios after the profile suite', () => {
   const run = parse(workflow).jobs.test.steps.find(step => step.run?.includes('node scripts/ui-check.mjs')).run;
-  assert.match(run.trim(), /ui-profile-check\.mjs --verify\s+PRAXIS_TEST_CHROMIUM=.* node scripts\/ui-radar-check\.mjs --verify\s+PRAXIS_TEST_CHROMIUM=.* node scripts\/ui-watchdog-check\.mjs --verify\s+PRAXIS_TEST_CHROMIUM=.* node scripts\/ui-webmail-check\.mjs --verify\s+PRAXIS_TEST_CHROMIUM=.* node scripts\/ui-limits-check\.mjs --verify$/);
+  assert.match(run.trim(), /ui-profile-check\.mjs --verify\s+PRAXIS_TEST_CHROMIUM=.* node scripts\/ui-radar-check\.mjs --verify\s+PRAXIS_TEST_CHROMIUM=.* node scripts\/ui-watchdog-check\.mjs --verify\s+PRAXIS_TEST_CHROMIUM=.* node scripts\/ui-webmail-check\.mjs --verify\s+PRAXIS_TEST_CHROMIUM=.* node scripts\/ui-limits-check\.mjs --verify\s+PRAXIS_TEST_CHROMIUM=.* node scripts\/ui-mail-links-check\.mjs --verify$/);
 });
 
 test('CI checks every Watchdog language and scenario after Radar', () => {
@@ -109,4 +109,12 @@ test('CI and inventories require the complete Limits Lab matrix and lazy route',
   assert.match(await script('ui-check'), /'limits': \{ headings: \['Laboratório de limites'\]/);
   assert.match(await script('ui-check'), /'handoff.js', 'limits.js', 'accounts.js'/);
   assert.match(await script('ui-shell-check'), /name === 'limits' \? \['GET \/assets\/limits.js'\]/);
+});
+
+test('CI runs the full mail links inventory exactly once', () => {
+  const commands = parse(workflow).jobs.test.steps.flatMap(step => (step.run || '').split('\n'))
+    .filter(line => line.includes('ui-mail-links-check')).map(line => line.trim());
+  assert.deepEqual(commands, [
+    'PRAXIS_TEST_CHROMIUM="$(command -v google-chrome)" node scripts/ui-mail-links-check.mjs --verify',
+  ]);
 });
