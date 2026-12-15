@@ -66,6 +66,19 @@ function Comparison({ rows }: { rows: Entry[] }) {
   </section>;
 }
 
+// A reader can follow the menu link but cannot record handoffs: explain it without any Limits request.
+export function LimitsReadOnly({ section }: { section: HTMLElement }) {
+  useLayoutEffect(() => {
+    document.title = title + ' · Praxis';
+    settle(section);
+  }, [section]);
+  return <div className="limits-lab" lang={lang}>
+    <h2 className="praxis-heading">{title}</h2>
+    <p className="control-hint">{t('Sua conta não está ativa para registrar envios.', 'Your account is not active for recording handoffs.',
+      'Il tuo account non è attivo per registrare gli invii.')}</p>
+  </div>;
+}
+
 export function LimitsLab({ section }: { section: HTMLElement }) {
   const [rows, setRows] = useState<Entry[]>([]);
   const [ready, setReady] = useState(false);

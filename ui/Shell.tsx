@@ -228,7 +228,8 @@ function Shell({ host }: { host: HTMLElement }) {
           {page.opportunities && <page.opportunities.Opportunities selected={params.get('opportunity')}
             history={params.get('history') === '1'} section={page.section} fail={fail} onWritable={setWritable} />}
           {page.handoff && <page.handoff.Handoff section={page.section} />}
-          {page.limits && writer(page.session) && <page.limits.LimitsLab section={page.section} />}
+          {page.limits && (writer(page.session) ? <page.limits.LimitsLab section={page.section} />
+            : <page.limits.LimitsReadOnly section={page.section} />)}
           {page.accounts && <page.accounts.Accounts section={page.section} writer={writer(page.session)} fail={fail} />}
           {page.resume && <page.resume.Resume section={page.section} writer={writer(page.session)} fail={fail} />}
           {view === 'overview' && <Overview items={page.items} section={page.section} />}
