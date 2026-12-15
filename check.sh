@@ -56,3 +56,20 @@ git show "$GITHUB_SHA":mutate.py > "$d/mutate.py"
 python "$d/mutate.py" "$d/mutations"
 git diff --exit-code
 npm test
+git log --format='%H %T %P %s' d4a31d4b7a52a883c031b0adc0c78d6b3360b427cc7b60f4ab5bada0f4ece180..HEAD > "$d/commits.txt"
+git diff --binary d4a31d4b7a52a883c031b0adc0c78d6b3360b427cc7b60f4ab5bada0f4ece180 HEAD > "$d/phase3.patch"
+git diff --check d4a31d4b7a52a883c031b0adc0c78d6b3360b427cc7b60f4ab5bada0f4ece180 HEAD
+git diff --exit-code e455538ff9ce86dd373240ef377e2f2e5aabb67b58b6c6335fc6579f8eef6d32 HEAD -- ':!docs/limits-lab'
+git rev-parse HEAD HEAD^{tree} d4a31d4b7a52a883c031b0adc0c78d6b3360b427cc7b60f4ab5bada0f4ece180 d4a31d4b7a52a883c031b0adc0c78d6b3360b427cc7b60f4ab5bada0f4ece180^{tree} > "$d/pins.txt"
+sha256sum tests/*-observations.json > "$d/fixtures.sha256"
+cp ../check.sh ../compare.py "$d/"
+cp -r docs/limits-lab "$d/docs"
+cp docs/limits-lab.md "$d/"
+python - <<'PY'
+import json, pathlib
+d=pathlib.Path('../evidence')
+assert len(json.load(open(d/'pair/rgba.json')))==171
+assert len(list((d/'mutations').glob('*-red.log')))==20
+assert len(list((d/'mutations').glob('*-green.log')))==20
+print('Final evidence complete')
+PY

@@ -21,8 +21,8 @@ jobs:
           cd head
           git show "$GITHUB_SHA":check.sh > ../check.sh
           git show "$GITHUB_SHA":compare.py > ../compare.py
-          git checkout --detach e455538ff9ce86dd373240ef377e2f2e5aabb67b58b6c6335fc6579f8eef6d32
-          test "$(git rev-parse HEAD)" = e455538ff9ce86dd373240ef377e2f2e5aabb67b58b6c6335fc6579f8eef6d32
+          git checkout --detach b947dc03f23ee9803cd530bc5242d6d68a8a1c602990b377b6875db8548eccc7
+          test "$(git rev-parse HEAD)" = b947dc03f23ee9803cd530bc5242d6d68a8a1c602990b377b6875db8548eccc7
           git log -1 --format='%H %T' | tee ../evidence/identity
           bash ../check.sh 2>&1 | tee ../evidence/log
       - uses: actions/upload-artifact@v4
