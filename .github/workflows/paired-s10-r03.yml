@@ -20,7 +20,7 @@ jobs:
           mkdir results
           for tree in base head; do
             sha=e91616eb09a4d9f30cdcb4e1e65b10109d7c922219316442a0c6b300537af0d8
-            if [ "$tree" = head ]; then sha=317169999fb62ea56515fc9493124802ab59cb0c2256da7d7a34dca9a0dbfeb0; fi
+            if [ "$tree" = head ]; then sha=ed52a3834072f3dbdc6abac7018e74072f62141a62e3958bd8aca61f290bd3e2; fi
             git clone --quiet --no-checkout https://github.com/indiolibanes/Praxis.git "$tree"
             (cd "$tree" && git checkout --detach "$sha" && test "$(git rev-parse HEAD)" = "$sha" && npm ci --no-audit --no-fund && npm install --no-save --no-audit --no-fund playwright-core@1.56.1 && npm run build && test -z "$(git status --porcelain)")
           done
