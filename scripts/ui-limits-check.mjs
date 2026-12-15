@@ -75,6 +75,38 @@ async function navigation(origin, lang, width) {
     console.log('early menu, traversal, close, reopen and navigation passed',lang,width);
   } finally { release.resolve(); await page.close(); }
 }
+// A reader reaches the route from the open menu: explain why nothing can be recorded and make no Limits request.
+const readOnly = { 'pt-BR':'Sua conta não está ativa para registrar envios.', en:'Your account is not active for recording handoffs.',
+  it:"Il tuo account non è attivo per registrare gli invii." };
+async function reader(origin, lang) {
+  const page = await browser.newPage({ locale:lang, viewport:{width:1200,height:850}, reducedMotion:'reduce', serviceWorkers:'block' });
+  page.setDefaultTimeout(6000);
+  const errors = [], calls = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (['warning','error'].includes(m.type())) errors.push(m.text()); });
+  await page.route('**/*', async route => {
+    const target = new URL(route.request().url());
+    if (target.origin !== origin) { errors.push('external request'); return route.abort(); }
+    if (target.pathname.startsWith('/api/')) calls.push(target.pathname);
+    if (target.pathname !== '/api/praxis/v1/session') return route.continue();
+    const response = await route.fetch();
+    const session = await response.json();
+    session.roles.praxis = 'reader';
+    await route.fulfill({ response, json:session });
+  });
+  try {
+    await page.goto(origin + '/?view=limits&lang=' + lang);
+    const lab = page.locator('.limits-lab');
+    await lab.locator('h2').waitFor();
+    assert.equal(await lab.locator('h2').textContent(), titles[lang], 'reader heading ' + lang);
+    assert.equal(await lab.locator('.control-hint').textContent(), readOnly[lang], 'reader explanation ' + lang);
+    assert.equal(await lab.locator('form').count(), 0);
+    assert.equal(await page.title(), titles[lang] + ' · Praxis');
+    assert.deepEqual(calls, ['/api/praxis/v1/session'], 'a reader makes no Limits request');
+    assert.deepEqual(errors, []);
+    console.log('reader explanation passed', lang);
+  } finally { await page.close(); }
+}
 async function exercise(origin, lang, width) {
   const page = await browser.newPage({ locale:lang, viewport:{width,height:850}, reducedMotion:'reduce', serviceWorkers:'block' });
   page.setDefaultTimeout(6000);
@@ -279,6 +311,7 @@ try {
     await preview('.',origin => navigation(origin,lang,width));
     await preview('.',origin => exercise(origin,lang,width));
   }
+  for (const lang of Object.keys(titles)) await preview('.',origin => reader(origin,lang));
   if (mode === '--capture') await writeFile(output,JSON.stringify(matrix,null,2)+'\n',{flag:'wx'});
   else assert.deepEqual(matrix,JSON.parse(await readFile(new URL('../tests/limits-observations.json',import.meta.url))));
 } finally { await browser.close(); }
