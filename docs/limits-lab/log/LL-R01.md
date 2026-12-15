@@ -1,0 +1,7 @@
+# Limits Lab — roadmap phase 3, R02 continuation
+
+Base after fetch on 15 December 2026: main d4a31d4b7a52a883c031b0adc0c78d6b3360b427cc7b60f4ab5bada0f4ece180. Its parents are #47 b673b23bf0638e53b5cd34aeb69df7af985767485b70e5067126bfb595967e11 and reviewed #48 bc52814cdfb1f9ea4a55ff5d4a464966c1557463ada2ddbf4d89ea912772b09c. Both merge and reviewed head have tree 79a78da3570112307156794c53fbf20a29c66136858781ca605c46f08ea655da. PR Test 49457156180 and push Test 49459852578 succeeded. Job 152253923013 confirmed the full base SHA as checkout and push event. PM-01 is absent. The migration state names S10-R03 and leaves the paired Watchdog paint issue with the owner. Neither record changes here.
+
+Preserve feat/limits-lab at 8292d4c353fc50d5bab6e8d94851126ff3839f1c9724efbcd73eed35efabd633. Reuse reviewed units on feat/limits-lab-r02 without importing its workflow or permanent menu link. The owner approved this branch, the standalone write exception with tests and rendering the new link only while the native menu is open.
+
+Record human reports by account, plan and provider. Keep package content local. Prevent accidental disclosure, stale updates, cross-account access, duplicate creates and expired imports. Inventory one lazy asset and route, one migration, one API, a numeric bridge, three locales and one browser check. Preserve the frozen snapshots and mandatory coverage step. No provider requests, dependencies, Share changes, other products, Workers, MCP changes, deployment or merge.
