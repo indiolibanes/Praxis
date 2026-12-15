@@ -26,6 +26,7 @@ const routeEntries = new Map([
   ['./ApplicationRoutes', './applications.js'],
   ['./Opportunities', './opportunities.js'],
   ['./Handoff', './handoff.js'],
+  ['./LimitsLab', './limits.js'],
   ['./Accounts', './accounts.js'],
   ['./Resume', './resume.js'],
   ['./radar-extract', './radar-extract.js'],
@@ -38,7 +39,7 @@ const fixedReactImports = {
   setup(build) {
     build.onResolve({ filter: /^(react|react\/jsx-runtime|react-dom\/client)$/ }, () =>
       ({ path: './standalone-runtime.js', external: true }));
-    build.onResolve({ filter: /^\.\/(ApplicationRoutes|Opportunities|Handoff|Accounts|Resume|Webmail|Watchdog|Radar|radar-extract)$/ }, ({ kind, path }) =>
+    build.onResolve({ filter: /^\.\/(ApplicationRoutes|Opportunities|Handoff|LimitsLab|Accounts|Resume|Webmail|Watchdog|Radar|radar-extract)$/ }, ({ kind, path }) =>
       kind === 'dynamic-import' ? { path: routeEntries.get(path), external: true } : null);
   },
 };
@@ -73,6 +74,7 @@ await Promise.all([
       applications: resolve(root, 'ui/ApplicationRoutes.tsx'),
       opportunities: resolve(root, 'ui/Opportunities.tsx'),
       handoff: resolve(root, 'ui/Handoff.tsx'),
+      limits: resolve(root, 'ui/LimitsLab.tsx'),
       accounts: resolve(root, 'ui/Accounts.tsx'),
       resume: resolve(root, 'ui/Resume.tsx'),
       'webmail-view': resolve(root, 'ui/Webmail.tsx'),

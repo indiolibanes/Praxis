@@ -54,6 +54,7 @@ const screens = {
   'knowledge': { headings: ['Banco de respostas'], actions: [] },
   'documents': { headings: ['Documentos', 'O que vem por aí'], actions: [['link', 'Abrir candidaturas']] },
   'handoff': { headings: ['Abrir com o Gemini'], actions: [] },
+  'limits': { headings: ['Laboratório de limites'], actions: [['button', 'Salvar']] },
   'integrations': { headings: ['Integrações'], actions: [['link', 'Diagnóstico da Praxis']] },
   'accounts': { headings: ['Minha conta', 'Meu perfil', 'Convidar alguém'], actions: [['button', 'Salvar foto']] },
   'praxis-tab-visao': resumeTab('Linha do tempo', 'Mapa de competências'),
@@ -123,7 +124,7 @@ for (const name of builtAssets) {
   sizes[name] = { bytes: file.length, gzip: gzipSync(file).length };
 }
 // A build that silently loses an entry point must fail here, not in production.
-for (const name of ['praxis.css', 'standalone.js', 'standalone-runtime.js', 'applications.js', 'opportunities.js', 'handoff.js', 'accounts.js', 'resume.js', 'webmail-view.js', 'subscriptions.js', 'personal-radar.js', 'radar-extract.js', 'radar-pdf.mjs']) {
+for (const name of ['praxis.css', 'standalone.js', 'standalone-runtime.js', 'applications.js', 'opportunities.js', 'handoff.js', 'limits.js', 'accounts.js', 'resume.js', 'webmail-view.js', 'subscriptions.js', 'personal-radar.js', 'radar-extract.js', 'radar-pdf.mjs']) {
   assert.ok(sizes[name]?.bytes > 0, 'Missing or empty bundle: ' + name);
 }
 assert.ok(Object.keys(sizes).some(name => /^radar-[A-Z0-9]+\.js$/.test(name)), 'Missing hashed radar chunk');
@@ -403,7 +404,7 @@ try {
       await shot('handled');
       for (const [view, marker] of Object.entries({
         history: '001 · Analista', knowledge: 'Nenhuma entrada encontrada', documents: 'Abrir candidaturas',
-        handoff: 'Tudo acontece neste aparelho', integrations: 'Diagnóstico da Praxis', accounts: 'Meu perfil',
+        handoff: 'Tudo acontece neste aparelho', limits: 'Novo registro', integrations: 'Diagnóstico da Praxis', accounts: 'Meu perfil',
       })) {
         await visit('/?view=' + view, marker);
         await shot(view);
@@ -420,6 +421,7 @@ try {
         ['/?view=resume', 'Currículo completo', '/'], ['/?view=history', '001 · Analista', '/'],
         ['/?view=knowledge', 'Nenhuma entrada encontrada', '/'], ['/?view=documents', 'Abrir candidaturas', '/'],
         ['/?view=handoff', 'Tudo acontece neste aparelho', '/'], ['/?view=integrations', 'Diagnóstico da Praxis', '/'],
+        ['/?view=limits', 'Novo registro', '/'],
         ['/?view=accounts', 'Meu perfil', '/'],
         ['/subscriptions', 'Equivalente mensal', '/subscriptions'], ['/webmail', 'Conecte sua primeira conta', '/webmail'],
       ]) {
