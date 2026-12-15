@@ -25,20 +25,18 @@ jobs:
             (cd "$tree" && git checkout --detach "$sha" && test "$(git rev-parse HEAD)" = "$sha" && npm ci --no-audit --no-fund && npm install --no-save --no-audit --no-fund playwright-core@1.56.1 && npm run build && test -z "$(git status --porcelain)")
           done
           cd head
-          for suite in radar watchdog webmail; do
-            node "scripts/ui-$suite-check.mjs" --verify --base ../base --output "../pairs/$suite"
+          for pass in 1 2 3 4 5 6; do
+            for suite in en:hostile en:reader; do
+              unset PRAXIS_COVERAGE_DIR
+              node scripts/ui-webmail-check.mjs --verify --base ../base --locale "${suite%:*}" --scenario "${suite#*:}" --output "../tmp/$pass"
+            done
+            mkdir -p "../results/$pass"
+            cp ../tmp/$pass/*-en-{hostile-inert3,hostile-inert4,reader-older}.{json,png} "../results/$pass/"
           done
-          node scripts/ui-coverage.mjs ../results
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: paired-coverage
+          name: directed-replays
           path: results/
           if-no-files-found: error
-          retention-days: 14
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: paired-observations
-          path: pairs/
           retention-days: 14
