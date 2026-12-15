@@ -38,6 +38,8 @@ export async function verifyRoute(page, name, controls, assets, requests, before
   for (const hook of [...hooks.map(key => 'data-praxis-' + key), 'data-career-menu']) {
     assert.equal(await page.locator('[' + hook + ']').count(), 1, name + ' ' + hook);
   }
+  assert.deepEqual(assets.filter(path => path === 'GET /assets/limits.js'),
+    name === 'limits' ? ['GET /assets/limits.js'] : [], name + ' limits chunk');
   const application = ['applications', 'application'].includes(name);
   const resume = name === 'resume' || name.startsWith('resume-');
   const radar = name === 'radar';

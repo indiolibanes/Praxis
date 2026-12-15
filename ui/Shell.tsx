@@ -27,8 +27,11 @@ const Navigation = memo(function Navigation({ watch, mail }: { mail: string | un
     return () => media.removeEventListener('change', sync);
   }, [watch]);
   const menu = useRef<HTMLDetailsElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   useLayoutEffect(() => {
     const element = menu.current!;
+    // A person may open the native menu before hydration finishes.
+    setMenuOpen(element.open);
     function outside(event: MouseEvent) {
       if (element.open && event.target instanceof Node && !element.contains(event.target)) element.open = false;
     }
@@ -53,6 +56,7 @@ const Navigation = memo(function Navigation({ watch, mail }: { mail: string | un
     <nav id={watch ? 'watch-global-nav' : undefined} hidden={!!watch && narrow && !expanded} data-praxis-nav="" aria-label="Navegação da Praxis">
     {line(8)}<a href="/"><span aria-hidden="true">⌂</span>Visão geral</a>
     {line(8)}<details className="praxis-career-menu" data-career-menu="" ref={menu}
+      onToggle={event => setMenuOpen(event.currentTarget.open)}
       onBlur={event => {
         if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) {
           event.currentTarget.open = false;
@@ -68,6 +72,9 @@ const Navigation = memo(function Navigation({ watch, mail }: { mail: string | un
         {line(12)}<a href="/?view=knowledge">Banco de respostas</a>
         {line(12)}<a href="/?view=documents">Documentos</a>
         {line(12)}<a href="/?view=handoff">Abrir com o Gemini</a>
+        {menuOpen && <>{line(12)}<a href="/?view=limits" aria-current={view === 'limits' ? 'page' : undefined}>
+          {params.get('lang') === 'en' ? 'Limits Lab' : params.get('lang') === 'it' ? 'Laboratorio dei limiti' : 'Laboratório de limites'}
+        </a></>}
         {line(10)}
       </div>
       {line(8)}
@@ -83,7 +90,7 @@ const params = new URLSearchParams(location.search);
 const requested = params.get('view') || 'overview';
 // Unrecognized views have always opened the overview.
 const view = ['history', 'knowledge', 'documents', 'integrations', 'applications', 'opportunities',
-  'handoff', 'accounts', 'resume', 'radar', 'mail'].includes(requested) ? requested : 'overview';
+  'handoff', 'limits', 'accounts', 'resume', 'radar', 'mail'].includes(requested) ? requested : 'overview';
 const selected = params.get('app');
 // Self-service writes follow the role, not the global readOnly flag: an owner or member edits their own profile,
 // photo and résumé; a reader or an unknown role gets no write control (owner decision, stage 6).
@@ -110,6 +117,7 @@ function Shell({ host }: { host: HTMLElement }) {
     applicationRoutes: typeof import('./ApplicationRoutes') | undefined;
     opportunities: typeof import('./Opportunities') | undefined;
     handoff: typeof import('./Handoff') | undefined;
+    limits: typeof import('./LimitsLab') | undefined;
     accounts: typeof import('./Accounts') | undefined;
     resume: typeof import('./Resume') | undefined;
     radarPage?: { module: RadarModule; data: Awaited<ReturnType<RadarModule['loadRadar']>> };
@@ -166,13 +174,14 @@ function Shell({ host }: { host: HTMLElement }) {
     const routeModule = isApplications ? import('./ApplicationRoutes') : Promise.resolve(undefined);
     const opportunitiesModule = view === 'opportunities' ? import('./Opportunities') : Promise.resolve(undefined);
     const handoffModule = view === 'handoff' ? import('./Handoff') : Promise.resolve(undefined);
+    const limitsModule = view === 'limits' ? import('./LimitsLab') : Promise.resolve(undefined);
     const accountsModule = view === 'accounts' ? import('./Accounts') : Promise.resolve(undefined);
     const resumeModule = view === 'resume' ? import('./Resume') : Promise.resolve(undefined);
     const radarModule = radar ? import('./Radar') : Promise.resolve(undefined);
-    Promise.all([sessionRequest, data, detailRequest, routeModule, opportunitiesModule, handoffModule, accountsModule, resumeModule, radarModule]).then(
-      async ([session, items, detail, applicationRoutes, opportunities, handoff, accounts, resume, module]) => {
+    Promise.all([sessionRequest, data, detailRequest, routeModule, opportunitiesModule, handoffModule, limitsModule, accountsModule, resumeModule, radarModule]).then(
+      async ([session, items, detail, applicationRoutes, opportunities, handoff, limits, accounts, resume, module]) => {
         if (!session.roles.praxis) throw { code: 'collection_denied' };
-        const base = { session, items, section, applicationRoutes, opportunities, handoff, accounts, resume, detail };
+        const base = { session, items, section, applicationRoutes, opportunities, handoff, limits, accounts, resume, detail };
         if (module && session.personalRadar === true && session.roles.praxis === 'member') {
           document.title = 'Radar Pessoal · Praxis';
           host.querySelector('[data-praxis-radar]')!.setAttribute('aria-current', 'page');
@@ -219,6 +228,7 @@ function Shell({ host }: { host: HTMLElement }) {
           {page.opportunities && <page.opportunities.Opportunities selected={params.get('opportunity')}
             history={params.get('history') === '1'} section={page.section} fail={fail} onWritable={setWritable} />}
           {page.handoff && <page.handoff.Handoff section={page.section} />}
+          {page.limits && writer(page.session) && <page.limits.LimitsLab section={page.section} />}
           {page.accounts && <page.accounts.Accounts section={page.section} writer={writer(page.session)} fail={fail} />}
           {page.resume && <page.resume.Resume section={page.section} writer={writer(page.session)} fail={fail} />}
           {view === 'overview' && <Overview items={page.items} section={page.section} />}
