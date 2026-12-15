@@ -79,7 +79,18 @@ export function LimitsLab({ section }: { section: HTMLElement }) {
   const locked = useRef(false);
   const pending = useRef<{ payload: string; requestId: string } | null>(null);
   const returnTo = useRef<HTMLButtonElement | null>(null);
+  const nextFocus = useRef<'plan' | 'return' | 'cancel' | null>(null);
   const focusPlan = () => form.current?.querySelector<HTMLInputElement>('input[name=plan]')?.focus();
+  // Apply focus after React has mounted the new form and enabled its controls.
+  useLayoutEffect(() => {
+    if (busy || !nextFocus.current) return;
+    const target = nextFocus.current;
+    nextFocus.current = null;
+    if (target === 'plan') focusPlan();
+    else if (target === 'return') returnTo.current?.focus();
+    else section.querySelector<HTMLButtonElement>('[data-cancel]')?.focus();
+  }, [busy, editing, deleting, rows, section]);
+
   useLayoutEffect(() => {
     document.title = title + ' · Praxis';
     settle(section);
@@ -133,7 +144,7 @@ export function LimitsLab({ section }: { section: HTMLElement }) {
       if (target) setDeleting(null);
       else reset();
       setMessage(target ? t('Registro excluído.', 'Record deleted.', 'Voce eliminata.') : t('Registro salvo.', 'Record saved.', 'Voce salvata.'));
-      requestAnimationFrame(focusPlan);
+      nextFocus.current = 'plan';
     } catch (error) {
       if (live.current) setMessage((error as {code?: string}).code === 'revision_conflict'
         ? t('Registro alterado. Recarregue a página.', 'Record changed. Reload the page.', 'Voce modificata. Ricarica la pagina.') : failure);
@@ -176,7 +187,7 @@ export function LimitsLab({ section }: { section: HTMLElement }) {
           <label>{t('Nota opcional', 'Optional note', 'Nota facoltativa')}<textarea name="note" maxLength={280} defaultValue={editing?.note} /></label>
           <div className="praxis-actions">
             <button className={button+' praxis-button--primary'} type="submit">{t('Salvar', 'Save', 'Salva')}</button>
-            {editing && <button type="button" className={button} onClick={() => { reset(); setMessage(''); requestAnimationFrame(() => returnTo.current?.focus()); }}>{cancel}</button>}
+            {editing && <button type="button" className={button} onClick={() => { reset(); setMessage(''); nextFocus.current = 'return'; }}>{cancel}</button>}
           </div>
         </fieldset>
       </form>
@@ -192,17 +203,17 @@ export function LimitsLab({ section }: { section: HTMLElement }) {
             returnTo.current = event.currentTarget;
             setMessage('');
             setEditing(row);
-            requestAnimationFrame(focusPlan);
+            nextFocus.current = 'plan';
           }}>{edit}</button>
           <button type="button" disabled={busy || !!editing || !!deleting} className={button} onClick={event => {
             returnTo.current = event.currentTarget;
             setDeleting(row.id);
-            requestAnimationFrame(() => section.querySelector<HTMLButtonElement>('[data-cancel]')?.focus());
+            nextFocus.current = 'cancel';
           }}>{remove}</button>
           {deleting === row.id && <>
             <button type="button" disabled={busy} data-cancel="" className={button} onClick={() => {
               setDeleting(null);
-              requestAnimationFrame(() => returnTo.current?.focus());
+              nextFocus.current = 'return';
             }}>{cancel}</button>
             <button type="button" disabled={busy} className={button} onClick={() => void save(row)}>
               {t('Confirmar exclusão', 'Confirm deletion', 'Conferma eliminazione')}

@@ -164,6 +164,9 @@ async function exercise(origin, lang, width) {
     const offer = lab.locator('fieldset > button');
     await offer.waitFor();
     assert.equal(await lab.locator('h2').textContent(),titles[lang]);
+    const providerLabel = { 'pt-BR':'Provedor', en:'Provider', it:'Fornitore' };
+    assert.equal(await field('provider').evaluate(el => el.labels[0].firstChild.textContent),
+      providerLabel[lang], 'missing provider label ' + lang);
     await record('offer');
     await page.evaluate(k => { const d=JSON.parse(sessionStorage.getItem(k)); d.at=Date.now()-1800000; sessionStorage.setItem(k,JSON.stringify(d)); },key);
     await enter(offer);
