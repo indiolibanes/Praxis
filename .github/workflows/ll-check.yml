@@ -1,0 +1,34 @@
+name: Limits Lab serial checks
+on:
+  push:
+    branches: [chore/limits-lab-r02-checks]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify the pinned unit against the reviewed baseline
+        run: |
+          set -euo pipefail
+          export PRAXIS_TEST_CHROMIUM="$(command -v google-chrome)"
+          mkdir evidence
+          git clone -q --no-checkout https://github.com/indiolibanes/Praxis.git head
+          cd head
+          git show "$GITHUB_SHA":check.sh > ../check.sh
+          git show "$GITHUB_SHA":compare.py > ../compare.py
+          git checkout --detach eeef1394bda8ec0bd1c0838abf5e5892519eb71a1b91c09950f7d7868cfb5598
+          test "$(git rev-parse HEAD)" = eeef1394bda8ec0bd1c0838abf5e5892519eb71a1b91c09950f7d7868cfb5598
+          git log -1 --format='%H %T' | tee ../evidence/identity
+          bash ../check.sh 2>&1 | tee ../evidence/log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ll-check
+          path: evidence/
+          retention-days: 14
+          if-no-files-found: error
