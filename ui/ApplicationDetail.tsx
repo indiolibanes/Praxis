@@ -1,3 +1,5 @@
+import { ApplicationMail } from './ApplicationMail';
+import { recorded } from './mail-links';
 import { useLayoutEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { lifecycle } from '../web/share/src/scripts/praxis-editor.js';
@@ -21,12 +23,13 @@ export interface DetailQuestion extends QuestionOption {
 interface DetailAnswer {
   item: ApplicationRecord;
   questions: DetailQuestion[];
-  events: { event_at: string; new_status: string }[];
+  events: { source?: string; event_at: string; new_status: string }[];
   merged_records?: ApplicationRecord[];
   truncated: boolean;
 }
 
 interface Props {
+  access: import('./mail-links').Access;
   data: unknown;
   section: HTMLElement;
   fail: (error: unknown) => void;
@@ -65,7 +68,7 @@ export function OriginalLink({ url, button = false }: {
   return url ? <a href={url} rel="noreferrer" className={button ? 'praxis-button' : undefined}>Vaga original</a> : null;
 }
 
-export function ApplicationDetail({ data, section, fail, renderEditor }: Props) {
+export function ApplicationDetail({ access, data, section, fail, renderEditor }: Props) {
   const [content, setContent] = useState<{ nodes: (ReactNode | typeof editorSlot)[]; complete: boolean }>();
   const [editable, setEditable] = useState<{ item: ApplicationRecord; questions: DetailQuestion[] }>();
   useLayoutEffect(() => {
@@ -143,11 +146,12 @@ export function ApplicationDetail({ data, section, fail, renderEditor }: Props) 
           nodes.push(<details key={'source:' + index}>{pieces}</details>);
         }
       }
+      if (access) nodes.push(<ApplicationMail key={'mail-'+item.id} id={item.id} reader={access==='reader'} />);
       if (events.length) {
         const eventNodes: ReactNode[] = [];
         nodes.push(<ol key="timeline" className="praxis-timeline">{eventNodes}</ol>);
         for (const [index, event] of events.entries()) {
-          eventNodes.push(<li key={index}>{date(event.event_at) + ' · ' + (labels[event.new_status] || 'Atualização')}</li>);
+          eventNodes.push(<li key={index}>{date(event.event_at) + ' · ' + (event.source==='mail' ? recorded+' · ' : '')  + (labels[event.new_status] || 'Atualização')}</li>);
         }
       } else nodes.push(<p key="no-events">Nenhum evento registrado.</p>);
       if (truncated) nodes.push(<p key="truncated" className="control-hint">Há versões ou eventos mais antigos disponíveis pela API.</p>);
@@ -156,7 +160,7 @@ export function ApplicationDetail({ data, section, fail, renderEditor }: Props) 
       fail(reason);
     }
     setContent({ nodes, complete });
-  }, [data, fail]);
+  }, [data, fail, access]);
 
   useLayoutEffect(() => { if (content?.complete) settle(section); }, [content, section]);
 

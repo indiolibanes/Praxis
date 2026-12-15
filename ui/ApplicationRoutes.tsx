@@ -5,6 +5,7 @@ import { SubmissionForm } from './SubmissionForm';
 import type { Application } from './Overview';
 
 interface Props {
+  access: import('./mail-links').Access;
   selected: string | null;
   items: Application[];
   detail: unknown;
@@ -12,9 +13,9 @@ interface Props {
   fail: (reason: unknown) => void;
 }
 
-export function ApplicationRoutes({ selected, items, detail, section, fail }: Props) {
+export function ApplicationRoutes({ access, selected, items, detail, section, fail }: Props) {
   if (selected) {
-    return <ApplicationDetail data={detail} section={section} fail={fail}
+    return <ApplicationDetail access={access} data={detail} section={section} fail={fail}
       renderEditor={(item, questions) => <ApplicationEditor item={item} questions={questions} />} />;
   }
   return <Applications items={items} section={section} fail={fail}
