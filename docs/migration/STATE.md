@@ -34,7 +34,11 @@ At the Stage 10 merge, the open owner decisions were **S7 L-1** (a Radar error c
 
 [PR #47](https://github.com/indiolibanes/Praxis/pull/47) merged at `b673b23bf0638e53b5cd34aeb69df7af985767485b70e5067126bfb595967e11` and addressed S7 L-1, S8 L-2 and S9 P-1. PR Test 49431649985 and push Test 49433069579 passed. These later changes are outside the original Stage 10 audit.
 
-[S10-R03](log/S10-R03.md) on `fix/s10-verifier-coverage` makes those additional browser regressions mandatory without changing the historical references. The next action is independent review of this follow-up and its head-specific Test evidence. No merge or deployment is part of this work.
+[S10-R03](log/S10-R03.md) on `fix/s10-verifier-coverage` makes those additional browser regressions mandatory without changing the historical references.
+
+The [independent audit](audit/S10.md#independent-audit-of-s10-r03-verifier-coverage-opus-15-december-2026) found and corrected one false positive (A-1): a Webmail replacement label not earned by its assertions. The audit commits need independent review.
+
+The owner decides on the merge and on the pre-existing partial-paint flake in the paired Watchdog shot `en-tabs-1200-overview.png`. No merge or deployment is part of this work.
 
 ## Previous integrations
 
