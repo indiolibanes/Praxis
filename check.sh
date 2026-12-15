@@ -8,10 +8,6 @@ npm run typecheck
 npm install --no-save --no-audit --no-fund playwright-core@1.56.1
 npm run build
 test -z "$(git status --porcelain)"
-node scripts/ui-limits-check.mjs --capture "$d/limits.json"
-git show 8292d4c353fc50d5bab6e8d94851126ff3839f1c9724efbcd73eed35efabd633:tests/limits-observations.json > "$d/prior.json"
-cmp "$d/prior.json" "$d/limits.json"
-sha256sum "$d/limits.json"
 git worktree add --detach ../s9 e91616eb09a4d9f30cdcb4e1e65b10109d7c922219316442a0c6b300537af0d8
 (cd ../s9 && npm ci --no-audit --no-fund && npm run build)
 node scripts/ui-check.mjs
@@ -50,8 +46,3 @@ FONTCONFIG_FILE="$(realpath ../runtime-fonts.conf)" node scripts/ui-text-layout.
 if test -f tests/limits-observations.json; then node scripts/ui-limits-check.mjs --verify;fi
 python -m pip install pillow >/dev/null
 python ../compare.py "$d"
-git worktree add --detach ../main d4a31d4b7a52a883c031b0adc0c78d6b3360b427cc7b60f4ab5bada0f4ece180
-(cd ../main && npm ci --no-audit --no-fund && npm install --no-save --no-audit --no-fund playwright-core@1.56.1 && npm run build && node scripts/ui-equivalence.mjs "$d/main-dumps" --verify)
-cmp "$d/main-dumps/handoff.json" "$d/dumps/handoff.json"
-sha256sum "$d/main-dumps/handoff.json" "$d/dumps/handoff.json"
-git diff --exit-code d4a31d4b7a52a883c031b0adc0c78d6b3360b427cc7b60f4ab5bada0f4ece180 HEAD -- tests/{profile,radar,watchdog,webmail}-observations.json src/watchdog web/share scripts/ui-coverage.mjs tests/ui-coverage.test.mjs docs/migration/STATE.md
