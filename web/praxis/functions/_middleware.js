@@ -1,3 +1,4 @@
+import { limitsApi } from '../limits-api.mjs';
 import accessPlugin from '@cloudflare/pages-plugin-cloudflare-access';
 import { denied, guardShare } from '../../../src/share-gate.mjs';
 import { feedJson, feedHeaders } from '../../../src/feed-http.mjs';
@@ -18,7 +19,7 @@ const policies = {
 export async function onRequest(context) {
   const { request, env } = context;
   const url = new URL(request.url);
-  const apiRoute = /^\/api\/(praxis|praxis-opportunities|praxis-radar|praxis-mail|praxis-watchdog)\/v1\/([a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*)\/?$/.exec(url.pathname);
+  const apiRoute = /^\/api\/(praxis|praxis-opportunities|praxis-radar|praxis-mail|praxis-watchdog|praxis-limits)\/v1\/([a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*)\/?$/.exec(url.pathname);
   const webmailRoute = /^\/api\/praxis-mail\/v2\/([a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*)\/?$/.exec(url.pathname);
   const api = url.pathname.startsWith('/api/');
   const response = await guardShare({
@@ -29,6 +30,7 @@ export async function onRequest(context) {
         if (!apiRoute) return denied(404, 'not_found');
         const [, area, path] = apiRoute;
         if (area === 'praxis-radar') return radarApi(request, env, context.data.share, path);
+        if (area === 'praxis-limits') return limitsApi(request, env, context.data.share);
         if (area === 'praxis-watchdog') return watchdogApi(request, env, context.data.share, path);
         if (area === 'praxis-mail') return mailApi(request, env, context.data.share, path);
         if (area === 'praxis' && path === 'session' && request.method === 'GET') {

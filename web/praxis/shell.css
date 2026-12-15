@@ -112,3 +112,10 @@ body { margin: 0; line-height: 1.5; }
 .praxis-radar .praxis-button { width: fit-content; }
 .praxis-radar .radar-job { display: grid; gap: .35rem; padding-block: 1rem; overflow-wrap: anywhere; }
 .praxis-radar .radar-job :is(h4,p) { margin: 0; }
+
+.limits-lab { overflow-wrap: anywhere; }
+.limits-lab fieldset { min-width: 0; margin: 1rem 0; padding: 1rem; border: 1px solid var(--nx-rule); border-radius: var(--radius-control); }
+.limits-lab legend { padding-inline: .45rem; font-weight: 700; }
+.limits-sizes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .8rem; }
+.limits-lab .praxis-item { display: block; padding-block: 1rem; border-top: 1px solid var(--nx-rule); }
+.limits-lab :is(h4, p) { margin-block: .5rem; }

@@ -280,3 +280,14 @@ test('application lifecycle accepts only the production owner at the enabled end
   assert.equal((await guardShare(make('owner@example.test',route,'false'),verified,praxis)).status,405);
   assert.equal((await guardShare(make('owner@example.test','/api/praxis/v1/applications','true'),verified,praxis)).status,405);
 });
+
+test('the standalone Limits flag never grants writes on production Share', async () => {
+  const records = '/api/praxis-limits/v1/records';
+  for (const method of ['POST', 'PUT', 'DELETE']) {
+    const path = method === 'POST' ? records : records + '/' + crypto.randomUUID();
+    const context = fixture({ method, path, bindings: { PRAXIS_LIMITS_ENABLED: 'true' } });
+    const response = await guardShare(context, verified, praxis);
+    assert.equal(response.status, 405);
+    assert.equal((await response.json()).error, 'read_only');
+  }
+});

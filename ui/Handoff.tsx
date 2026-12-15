@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { bridgeKey } from './limits-bridge';
 import { settle } from '../web/share/src/scripts/praxis-motion.js';
 import { MAX_FILE_BYTES, MAX_PACKAGE_CHARS, blocked, buildPackage, destinations, looksBinary, redact, templates } from '../shared/praxis-handoff-core.mjs';
 
@@ -49,6 +50,7 @@ export function Handoff({ section }: { section: HTMLElement }) {
   const folder = useRef<HTMLInputElement>(null);
   const version = useRef(0);
   const pending = useRef(false);
+  const latestCopy = useRef(0);
   useLayoutEffect(() => { settle(section); }, [section]);
   useLayoutEffect(() => { folder.current!.setAttribute('webkitdirectory', ''); }, []);
 
@@ -105,10 +107,22 @@ export function Handoff({ section }: { section: HTMLElement }) {
     const item = build();
     if (item.text.length > MAX_PACKAGE_CHARS) return;
     const destination = destinations[key];
+    const attempt = ++latestCopy.current;
     const copy = copyPackage(item.text);
     const tab = window.open(destination.url, '_blank', 'noopener');
     void copy.then(
-      () => setNotice(summary + '. Pacote copiado: cole no ' + destination.label + '.' + (!tab ? ' Abra o ' + destination.label + ' manualmente.' : '')),
+      () => {
+        if (attempt === latestCopy.current) {
+          try {
+            sessionStorage.setItem(bridgeKey, JSON.stringify({
+              at: Date.now(), provider: key, characters: item.text.length,
+              bytes: new TextEncoder().encode(item.text).length, files: picked.files.length,
+              skipped: picked.skipped.length, redactions: item.redactions,
+            }));
+          } catch { /* A blocked or full store must not change the copy result. */ }
+        }
+        setNotice(summary + '. Pacote copiado: cole no ' + destination.label + '.' + (!tab ? ' Abra o ' + destination.label + ' manualmente.' : ''));
+      },
       () => setNotice(summary + '. Não foi possível copiar; use “Baixar .md” e anexe o arquivo.'),
     );
   }

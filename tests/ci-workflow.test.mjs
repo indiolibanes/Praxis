@@ -81,7 +81,7 @@ test('CI runs every profile scenario against the migrated Accounts route', () =>
 
 test('CI verifies all migrated Radar scenarios after the profile suite', () => {
   const run = parse(workflow).jobs.test.steps.find(step => step.run?.includes('node scripts/ui-check.mjs')).run;
-  assert.match(run.trim(), /ui-profile-check\.mjs --verify\s+PRAXIS_TEST_CHROMIUM=.* node scripts\/ui-radar-check\.mjs --verify\s+PRAXIS_TEST_CHROMIUM=.* node scripts\/ui-watchdog-check\.mjs --verify\s+PRAXIS_TEST_CHROMIUM=.* node scripts\/ui-webmail-check\.mjs --verify$/);
+  assert.match(run.trim(), /ui-profile-check\.mjs --verify\s+PRAXIS_TEST_CHROMIUM=.* node scripts\/ui-radar-check\.mjs --verify\s+PRAXIS_TEST_CHROMIUM=.* node scripts\/ui-watchdog-check\.mjs --verify\s+PRAXIS_TEST_CHROMIUM=.* node scripts\/ui-webmail-check\.mjs --verify\s+PRAXIS_TEST_CHROMIUM=.* node scripts\/ui-limits-check\.mjs --verify$/);
 });
 
 test('CI checks every Watchdog language and scenario after Radar', () => {
@@ -97,4 +97,16 @@ test('CI checks the complete Webmail matrix against the frozen legacy reference'
   assert.deepEqual(commands.map(line => line.trim()), [
     'PRAXIS_TEST_CHROMIUM="$(command -v google-chrome)" node scripts/ui-webmail-check.mjs --verify',
   ]);
+});
+
+test('CI and inventories require the complete Limits Lab matrix and lazy route', async () => {
+  const run = parse(workflow).jobs.test.steps.find(step => step.run?.includes('node scripts/ui-check.mjs')).run;
+  assert.deepEqual(run.split('\n').filter(line => line.includes('ui-limits-check')).map(line => line.trim()), [
+    'PRAXIS_TEST_CHROMIUM="$(command -v google-chrome)" node scripts/ui-limits-check.mjs --verify',
+  ]);
+  const script = name => readFile(new URL('../scripts/' + name + '.mjs',import.meta.url),'utf8');
+  assert.match(await script('ui-equivalence'), /const views = \[[^\]]*'limits'/);
+  assert.match(await script('ui-check'), /'limits': \{ headings: \['Laboratório de limites'\]/);
+  assert.match(await script('ui-check'), /'handoff.js', 'limits.js', 'accounts.js'/);
+  assert.match(await script('ui-shell-check'), /name === 'limits' \? \['GET \/assets\/limits.js'\]/);
 });
