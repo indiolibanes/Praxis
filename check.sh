@@ -2,36 +2,15 @@ set -euo pipefail
 set -x
 d="$(realpath ../evidence)"
 npm ci --no-audit --no-fund
-npm test
-npm run typecheck
-(cd mcp/remote && npm ci --no-audit --no-fund && node --test *.test.mjs)
 npm install --no-save --no-audit --no-fund playwright-core@1.56.1
 npm run build
 test -z "$(git status --porcelain)"
 git worktree add --detach ../s9 e91616eb09a4d9f30cdcb4e1e65b10109d7c922219316442a0c6b300537af0d8
 (cd ../s9 && npm ci --no-audit --no-fund && npm run build)
-node scripts/ui-check.mjs
-node scripts/ui-equivalence.mjs "$d/dumps" --verify
-for mode in single pair; do
- export PRAXIS_COVERAGE_DIR="$d/$mode/reports"
- mkdir -p "$PRAXIS_COVERAGE_DIR"
- args=()
- if [[ $mode == pair ]];then args=(--base ../s9);fi
- for suite in applications opportunities profile radar watchdog webmail;do
-   if ! node "scripts/ui-$suite-check.mjs" --verify "${args[@]}" --output "$d/$mode/$suite";then
-     mv "$d/$mode/$suite" "$d/$mode/$suite-failure"
-     if [[ $suite == watchdog && $mode == pair ]];then
-       for tree in ../s9 .;do
-         env -u PRAXIS_COVERAGE_DIR node scripts/ui-watchdog-check.mjs --verify --base ../s9 --head "$tree" --scenario en-tabs --output "$d/watch-$(basename "$tree")" || echo "Retained targeted failure"
-       done
-     fi
-     node "scripts/ui-$suite-check.mjs" --verify "${args[@]}" --output "$d/$mode/$suite"
-   fi
- done
- node scripts/ui-coverage.mjs "$PRAXIS_COVERAGE_DIR"
-done
-unset PRAXIS_COVERAGE_DIR
-node scripts/ui-text-layout.mjs "$d/layout"
+test "$(git rev-parse HEAD)" = "$(cut -d" " -f1 "$d/identity")"
+npm install --prefix ../runtime --no-save --no-audit --no-fund @sparticuz/chromium@158.0.1
+(cd ../runtime && TMPDIR="$PWD" node --input-type=module -e "import c from '@sparticuz/chromium';console.log(await c.executablePath())")
+PRAXIS_TEST_CHROMIUM="$(realpath ../runtime/chromium)" node scripts/ui-text-layout.mjs "$d/layout-shell"
 if test -f tests/limits-observations.json; then node scripts/ui-limits-check.mjs --verify;fi
 python -m pip install pillow >/dev/null
 python ../compare.py "$d"

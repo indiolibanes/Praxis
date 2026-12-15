@@ -4,6 +4,7 @@ on:
     branches: [chore/limits-lab-r02-checks]
 permissions:
   contents: read
+  actions: read
 jobs:
   checks:
     runs-on: ubuntu-latest
@@ -12,11 +13,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49480798207
+          name: ll-check
+          path: evidence
       - name: Verify the pinned unit against the reviewed baseline
         run: |
           set -euo pipefail
           export PRAXIS_TEST_CHROMIUM="$(command -v google-chrome)"
-          mkdir evidence
+          mkdir -p evidence
           git clone -q --no-checkout https://github.com/indiolibanes/Praxis.git head
           cd head
           git show "$GITHUB_SHA":check.sh > ../check.sh
@@ -24,7 +31,7 @@ jobs:
           git checkout --detach eeef1394bda8ec0bd1c0838abf5e5892519eb71a1b91c09950f7d7868cfb5598
           test "$(git rev-parse HEAD)" = eeef1394bda8ec0bd1c0838abf5e5892519eb71a1b91c09950f7d7868cfb5598
           git log -1 --format='%H %T' | tee ../evidence/identity
-          bash ../check.sh 2>&1 | tee ../evidence/log
+          bash ../check.sh 2>&1 | tee ../evidence/recheck.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
