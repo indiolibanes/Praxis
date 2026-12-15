@@ -29,7 +29,7 @@ for label,action in [('copy',"void copyPackage('automatic')"),('open',"window.op
  add('auto-'+label,[(handoff,'settle(section);',action+'; settle(section);')],'explicit copy and open only',browser)
 add('connect-src',[('web/praxis/functions/_middleware.js',"connect-src 'self';","connect-src 'self' https://extra.example.test;")],'Limits gate rejects')
 for lang,word in [('pt','Provedor'),('en','Provider'),('it','Fornitore')]:
- add('missing-'+lang,[(lab,"'"+word+"'","''")],'Expected values to be strictly deep-equal',browser)
+ add('missing-'+lang,[(lab,"'"+word+"'","''")],'missing provider label '+lang,browser)
 add('inventory',[('scripts/ui-equivalence.mjs',"'handoff','limits','integrations'","'handoff','integrations'")],'CI and inventories require','node --test tests/ci-workflow.test.mjs')
 def run(command,path):
  with path.open('w') as log:
