@@ -11,7 +11,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       # This repository uses SHA-256 object IDs, which actions/checkout cannot fetch.
       - name: Check out
@@ -49,6 +49,7 @@ jobs:
           PRAXIS_TEST_CHROMIUM="$(command -v google-chrome)" node scripts/ui-radar-check.mjs --verify
           PRAXIS_TEST_CHROMIUM="$(command -v google-chrome)" node scripts/ui-watchdog-check.mjs --verify
           PRAXIS_TEST_CHROMIUM="$(command -v google-chrome)" node scripts/ui-webmail-check.mjs --verify
+          PRAXIS_TEST_CHROMIUM="$(command -v google-chrome)" node scripts/ui-limits-check.mjs --verify
       - uses: actions/upload-artifact@v4
         if: always()
         with:
