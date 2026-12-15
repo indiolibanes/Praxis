@@ -1,3 +1,4 @@
+import { finish } from './ui-coverage.mjs';
 import { checkBaseline } from './ui-baseline.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -495,19 +496,27 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
 try {
   await mkdir(v.output, { recursive: true });
   await selfTest(browser);
-  const baseline = v.base ? {} : JSON.parse(await readFile(fixture, 'utf8'));
+  const frozen = JSON.parse(await readFile(fixture, 'utf8'));
+  const completed = [];
+  const baseline = v.base ? {} : frozen;
   for (const lang of v.locale ? [v.locale] : ['pt-BR', 'en', 'it'])
     for (const group of v.scenario ? [v.scenario] : groups) {
       const key = lang + '-' + group;
       if (group === 'late-rejected') {
         await preview(v.head, (o) => exercise(o, 'head', lang, group));
+        completed.push(key);
         await preview(v.head, (o) => exercise(o, 'head', lang, group, true));
+        completed.push(key + '-replacement');
         continue;
       }
       if (v.base) baseline[key] = await preview(v.base, (o) => exercise(o, 'base', lang, group));
-      if (v.verify)
-        assert.deepEqual(await preview(v.head, (o) => exercise(o, 'head', lang, group)), baseline[key], key);
+      assert.deepEqual(await preview(v.head, (o) => exercise(o, 'head', lang, group)), baseline[key], key);
+      completed.push(key);
     }
+  await finish('webmail', frozen, completed, key => {
+    const group = key.replace(/^(pt-BR|en|it)-/, '').replace(/-replacement$/, '');
+    return (!v.locale || key.startsWith(v.locale + '-')) && (!v.scenario || group === v.scenario);
+  });
 } finally {
   await browser.close();
 }

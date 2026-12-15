@@ -1,3 +1,4 @@
+import { extra, finish } from './ui-coverage.mjs';
 import { checkBaseline } from './ui-baseline.mjs';
 // Reference generation is deliberately separate from single-tree verification.
 import assert from 'node:assert/strict';
@@ -125,20 +126,23 @@ async function collect(checkout, tree) {
   for (const locale of ['pt-BR', 'en', 'it']) for (const name of Object.keys(cases)) {
     const id = locale + '-' + name;
     if (values.scenario && values.scenario !== id) continue;
-    if (tree === 'base' && ['lateSave', 'lateSaveFailure'].includes(name)) continue;
+    if (tree === 'base' && extra('watchdog', id)) continue;
     console.log(tree, id);
     observations[id] = await preview(checkout, origin => observe(origin, tree, name, locale));
   }
-  assert.ok(Object.keys(observations).length);
+  assert.ok(Object.keys(observations).length || (tree === 'base' && extra('watchdog', values.scenario)));
   await writeFile(output + '/' + tree + '.json', JSON.stringify(observations, null, 2) + '\n');
   return observations;
 }
 try {
   await selfTest(browser);
-  const expected = values.base ? await collect(values.base, 'base') : JSON.parse(await readFile(fixture, 'utf8'));
+  const frozen = JSON.parse(await readFile(fixture, 'utf8'));
+  const selected = key => !values.scenario || key === values.scenario;
+  const expected = values.base ? await collect(values.base, 'base') : frozen;
   const actual = await collect(values.head, 'head');
-  for (const key of Object.keys(actual)) if (/-lateSave(Failure)?$/.test(key)) delete actual[key];
-  if (!values.scenario) assert.deepEqual(Object.keys(actual), Object.keys(expected));
-  for (const [key, observation] of Object.entries(actual)) assert.deepEqual(observation, expected[key], key);
-  console.log(Object.keys(actual).length, 'Watchdog scenarios passed');
+  const keys = Object.keys(frozen).filter(selected);
+  if (values.base) assert.deepEqual(Object.keys(expected), keys, 'Stage 9 comparison coverage');
+  assert.deepEqual(Object.keys(actual).filter(key => !extra('watchdog', key)), keys);
+  for (const key of keys) assert.deepEqual(actual[key], expected[key], key);
+  await finish('watchdog', frozen, Object.keys(actual), selected);
 } finally { await browser.close(); }

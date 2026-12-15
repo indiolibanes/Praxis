@@ -28,7 +28,13 @@ The historical layout probe's `end` assertion still fails on both trees. Concret
 
 Stage 10 has no remaining implementation work. This same-stage documentary closure records the completed delivery and preserves the prior executor and independent reviews. Continue from the actual latest `main` and the portable handoff after verifying their identities; any new phase, product change, owner-decision fix or production deployment needs its own scope. None starts automatically.
 
-Open owner decisions remain **S7 L-1** (a Radar error can be lost), **S8 L-2** (a late Watchdog save can close another draft), and **S9 P-1** (a send rejected after its review closes is not announced; the legacy behaves the same). Real Cloudflare, Access, D1/R2, mail/push providers, Safari, Firefox, physical phones and assistive technology remain outside this synthetic verification.
+At the Stage 10 merge, the open owner decisions were **S7 L-1** (a Radar error can be lost), **S8 L-2** (a late Watchdog save can close another draft), and **S9 P-1** (a send rejected after its review closes is not announced; the legacy behaves the same). Real Cloudflare, Access, D1/R2, mail/push providers, Safari, Firefox, physical phones and assistive technology remain outside this synthetic verification.
+
+## Verifier follow-up after Stage 10
+
+[PR #47](https://github.com/indiolibanes/Praxis/pull/47) merged at `b673b23bf0638e53b5cd34aeb69df7af985767485b70e5067126bfb595967e11` and addressed S7 L-1, S8 L-2 and S9 P-1. PR Test 49431649985 and push Test 49433069579 passed. These later changes are outside the original Stage 10 audit.
+
+[S10-R03](log/S10-R03.md) on `fix/s10-verifier-coverage` makes those additional browser regressions mandatory without changing the historical references. The next action is independent review of this follow-up and its head-specific Test evidence. No merge or deployment is part of this work.
 
 ## Previous integrations
 

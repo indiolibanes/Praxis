@@ -1,3 +1,4 @@
+import { extra, finish } from './ui-coverage.mjs';
 import { checkBaseline } from './ui-baseline.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -358,21 +359,23 @@ async function collect(tree, label) {
   }
   for (const [name, run] of scenarios) {
     if (values.scenario && name !== values.scenario) continue;
-    if (label === 'base' && name === 'failed-removal-during-extraction') continue;
+    if (label === 'base' && extra('radar', name)) continue;
     console.log(label, name);
     result[name] = await preview(tree, name !== 'owner', origin => record(origin, name, run, label === 'base'));
   }
-  assert.ok(Object.keys(result).length);
+  assert.ok(Object.keys(result).length || (label === 'base' && extra('radar', values.scenario)));
   await mkdir(values.output, { recursive: true });
   await writeFile(resolve(values.output, label + '.json'), JSON.stringify(result, null, 2) + '\n');
   return result;
 }
 try {
-  const base = values.base ? await collect(values.base, 'base') : JSON.parse(await readFile(fixture));
-  const head = await collect(values.head, 'head');
-  delete head['failed-removal-during-extraction'];
-  delete base['failed-removal-during-extraction'];
-  if (!values.scenario) assert.deepEqual(Object.keys(head), Object.keys(base));
-  for (const name in head) assert.deepEqual(head[name], base[name], name);
-  console.log(Object.keys(head).length, 'Radar scenarios passed');
+  const frozen = JSON.parse(await readFile(fixture, 'utf8'));
+  const selected = key => !values.scenario || key === values.scenario;
+  const expected = values.base ? await collect(values.base, 'base') : frozen;
+  const actual = await collect(values.head, 'head');
+  const keys = Object.keys(frozen).filter(selected);
+  if (values.base) assert.deepEqual(Object.keys(expected), keys, 'Stage 9 comparison coverage');
+  assert.deepEqual(Object.keys(actual).filter(key => !extra('radar', key)), keys);
+  for (const key of keys) assert.deepEqual(actual[key], expected[key], key);
+  await finish('radar', frozen, Object.keys(actual), selected);
 } finally { await browser.close(); }
