@@ -46,3 +46,7 @@ FONTCONFIG_FILE="$(realpath ../runtime-fonts.conf)" node scripts/ui-text-layout.
 if test -f tests/limits-observations.json; then node scripts/ui-limits-check.mjs --verify;fi
 python -m pip install pillow >/dev/null
 python ../compare.py "$d"
+git show "$GITHUB_SHA":mutate.py > "$d/mutate.py"
+python "$d/mutate.py" "$d/mutations"
+git diff --exit-code
+npm test
