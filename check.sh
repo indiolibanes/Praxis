@@ -73,3 +73,8 @@ assert len(list((d/'mutations').glob('*-red.log')))==20
 assert len(list((d/'mutations').glob('*-green.log')))==20
 print('Final evidence complete')
 PY
+cmp ../previous/identity "$d/identity"
+python ../compare.py ../previous
+cp ../previous/classification.json "$d/previous-classification.json"
+cp ../previous/pair/rgba.json "$d/previous-rgba.json"
+for f in ../previous/{ab,bb}*; do cp "$f/rgba.json" "$d/previous-$(basename "$f").json"; done

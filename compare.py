@@ -23,7 +23,11 @@ for k in diff:
  lang,g=k.split('base-')[1].replace('pt-BR','pt_BR').split('-')[:2]
  groups.add((lang.replace('_','-'),g))
 seen={}
-for i in range(5):
+if (root/'classification.json').exists():
+ seen=json.load(open(root/'classification.json'))
+ groups={(l,g) for l,g in groups if any(k not in seen and k.startswith('webmail/base-'+l+'-'+g+'-') for k in diff)}
+ print('Pending keys from first campaign',sorted(set(diff)-set(seen)))
+for i in range(5 if seen else 0,20):
  if not groups: break
  for tree,kind in [('../s9','bb'),('.','ab')]:
   d=root/(kind+str(i))

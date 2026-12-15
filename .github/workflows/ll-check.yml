@@ -4,6 +4,7 @@ on:
     branches: [chore/limits-lab-r02-checks]
 permissions:
   contents: read
+  actions: read
 jobs:
   checks:
     runs-on: ubuntu-latest
@@ -12,6 +13,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49514225056
+          name: ll-check
+          path: previous
       - name: Verify the pinned unit against the reviewed baseline
         run: |
           set -euo pipefail
