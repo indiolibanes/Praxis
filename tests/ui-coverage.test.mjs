@@ -46,3 +46,15 @@ test('CI checks the full matrix after the browser runs and retains the reports',
   assert.equal(upload.with.path, 'dist/ui-coverage/');
   assert.equal(upload.with['if-no-files-found'], 'error');
 });
+
+test('a registered case without a completion result cannot satisfy the regression matrix', () => {
+  for (const [suite, ids] of Object.entries(cases)) {
+    const frozen = JSON.parse(readFileSync('tests/' + suite + '-observations.json'));
+    for (const id of ids) {
+      for (const missing of [null, undefined, '']) {
+        const completed = [...Object.keys(frozen), ...ids.map(key => key === id ? missing : key)];
+        assert.throws(() => verifyCoverage(suite, frozen, completed), /incomplete/, id);
+      }
+    }
+  }
+});

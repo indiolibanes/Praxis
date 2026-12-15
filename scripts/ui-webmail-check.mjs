@@ -62,6 +62,7 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
     assets = [],
     states = {},
     sends = [];
+  let completed;
   let scenario = {},
     hold,
     external = false,
@@ -464,7 +465,9 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
           assert.equal(sends[0].requestId, id, 'stable review id');
           assert.ok(sends[0].confirmed === true);
           assert.match(sends[0].requestId, /^[a-f0-9-]{36}$/);
-          if (group !== 'late-rejected') {
+          if (group === 'late-rejected') {
+            completed = locale + '-late-rejected' + (replaceDraft ? '-replacement' : '');
+          } else {
             if (group !== 'success') {
               assert.ok(await confirm.isDisabled());
               assert.equal(await L('dialog .mail-actions button').first().isDisabled(), group === 'uncertain');
@@ -481,7 +484,7 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
     assert.ok(!assets.includes('/assets/mail.js'));
     states.requests = hash(JSON.stringify(calls, (k, v) => (k === 'requestId' ? 'uuid' : v)));
     console.log(key, Object.keys(states).length - 1);
-    return states;
+    return group === 'late-rejected' ? completed : states;
   } catch (e) {
     console.error(
       key,
@@ -503,10 +506,8 @@ try {
     for (const group of v.scenario ? [v.scenario] : groups) {
       const key = lang + '-' + group;
       if (group === 'late-rejected') {
-        await preview(v.head, (o) => exercise(o, 'head', lang, group));
-        completed.push(key);
-        await preview(v.head, (o) => exercise(o, 'head', lang, group, true));
-        completed.push(key + '-replacement');
+        completed.push(await preview(v.head, (o) => exercise(o, 'head', lang, group)));
+        completed.push(await preview(v.head, (o) => exercise(o, 'head', lang, group, true)));
         continue;
       }
       if (v.base) baseline[key] = await preview(v.base, (o) => exercise(o, 'base', lang, group));

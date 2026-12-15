@@ -107,13 +107,13 @@ async function record(origin, name, run, splitUnzip) {
     await ready();
   };
   try {
-    await run({ page, origin, load, button, status, ready, field, skills, capture, trace, assets, stored, upload, splitUnzip });
+    const completed = await run({ page, origin, load, button, status, ready, field, skills, capture, trace, assets, stored, upload, splitUnzip });
     assert.deepEqual(errors, []);
     assert.deepEqual(await page.evaluate(() => window.violations), []);
     assert.equal(assets.filter(a => a === 'personal-radar.js').length, 1);
     assert.equal(assets.filter(a => a === 'radar.js').length, 0);
     assert.ok(!assets.includes('praxis.js'));
-    return { states, trace };
+    return extra('radar', name) ? { states, trace, completed } : { states, trace };
   } finally { await page.close(); }
 }
 
@@ -347,6 +347,7 @@ scenarios.set('failed-removal-during-extraction', async ({ page, load, field, bu
   assert.equal(await stored(), digest(word('SEP')));
   await button('Usar sugestões').waitFor();
   assert.equal(await page.locator('.praxis-radar p[role=status]').innerText(), 'O serviço está temporariamente indisponível.');
+  return 'failed-removal-during-extraction';
 });
 
 async function collect(tree, label) {
@@ -377,5 +378,6 @@ try {
   if (values.base) assert.deepEqual(Object.keys(expected), keys, 'Stage 9 comparison coverage');
   assert.deepEqual(Object.keys(actual).filter(key => !extra('radar', key)), keys);
   for (const key of keys) assert.deepEqual(actual[key], expected[key], key);
-  await finish('radar', frozen, Object.keys(actual), selected);
+  const completed = Object.keys(actual).map(key => extra('radar', key) ? actual[key].completed : key);
+  await finish('radar', frozen, completed, selected);
 } finally { await browser.close(); }

@@ -158,6 +158,7 @@ async function checkLateSave(ctx, fail) {
   }
   assert.ok(await page.locator(modal).isVisible(), 'late save must leave the newer editor open');
   assert.equal(await input(page, 'name').inputValue(), 'Second unsaved draft');
+  return ctx.locale + (fail ? '-lateSaveFailure' : '-lateSave');
 }
 
 export const cases = {

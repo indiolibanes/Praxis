@@ -144,5 +144,6 @@ try {
   if (values.base) assert.deepEqual(Object.keys(expected), keys, 'Stage 9 comparison coverage');
   assert.deepEqual(Object.keys(actual).filter(key => !extra('watchdog', key)), keys);
   for (const key of keys) assert.deepEqual(actual[key], expected[key], key);
-  await finish('watchdog', frozen, Object.keys(actual), selected);
+  const completed = Object.keys(actual).map(key => extra('watchdog', key) ? actual[key].result : key);
+  await finish('watchdog', frozen, completed, selected);
 } finally { await browser.close(); }
