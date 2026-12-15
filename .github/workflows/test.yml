@@ -52,6 +52,7 @@ jobs:
           PRAXIS_TEST_CHROMIUM="$(command -v google-chrome)" node scripts/ui-radar-check.mjs --verify
           PRAXIS_TEST_CHROMIUM="$(command -v google-chrome)" node scripts/ui-watchdog-check.mjs --verify
           PRAXIS_TEST_CHROMIUM="$(command -v google-chrome)" node scripts/ui-webmail-check.mjs --verify
+          PRAXIS_TEST_CHROMIUM="$(command -v google-chrome)" node scripts/ui-limits-check.mjs --verify
       - name: Require all browser regression reports
         run: node scripts/ui-coverage.mjs dist/ui-coverage
       - uses: actions/upload-artifact@v4
