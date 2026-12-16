@@ -2,7 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { maxSendRequestBytes } from '../../src/domain/mail-attachments';
 import { mailRequest, mailboxLimit } from './config.mjs';
 import { readImap, readJmap } from './adapters.mjs';
-import { createWorkspaceMail } from './workspace.mjs';
+import { createWorkspaceMail, type WorkspaceQueries } from './workspace.mjs';
 import { folderQuery, mailboxInput, readMailJson, webmailActions, WebmailError } from '../../src/domain/webmail-contract';
 
 import type { Connection, readMailConfig } from './config.mjs';
@@ -25,13 +25,14 @@ type Input = WorkspaceInput | (Parameters<typeof mailRequest>[0] & { mode?: unde
 const headers = { 'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff' };
 const reply = (status: number, value: object) => Response.json(value,{status,headers});
 
+// The action allowlist and folderQuery validate the matching payload before dispatch.
 function workspaceRequest(input: WorkspaceInput) {
   if (!/^acct_[\w-]{1,120}$/.test(input.account || '') || !webmailActions.has(input.action)) throw new TypeError();
   const { email, provider, settings } = input.box;
   return {
-    account:input.account, action:input.action,
+    account:input.account, action:input.action as keyof WorkspaceQueries,
     box:mailboxInput({ ...settings,email,provider,label:'' }),
-    query:folderQuery(input.action,input.query),
+    query:folderQuery(input.action,input.query) as WorkspaceQueries[keyof WorkspaceQueries],
   };
 }
 
@@ -83,7 +84,7 @@ export function createMailGateway(config: Config, adapters = { imap:readImap, jm
     total++;
     try {
       if (isWorkspace) {
-        const result = await workspace(query.action,box as WorkspaceQuery['box'],(query as WorkspaceQuery).query);
+        const result = await workspace((query as WorkspaceQuery).action,box as WorkspaceQuery['box'],(query as WorkspaceQuery).query);
         if (result instanceof Response) {
           const attachmentHeaders = new Headers(result.headers);
           for (const [name,value] of Object.entries(headers)) attachmentHeaders.set(name,value);

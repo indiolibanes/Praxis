@@ -4,7 +4,11 @@
   "compilerOptions": {
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "paths": { "imapflow": ["./web/mail/imapflow.d.mts"], "nodemailer": ["./web/mail/nodemailer.d.mts"] },
+    "paths": {
+      "imapflow": ["./web/mail/imapflow.d.mts"],
+      "mailparser": ["./web/mail/mailparser.d.mts"],
+      "nodemailer": ["./web/mail/nodemailer.d.mts"]
+    },
     "lib": ["ES2022", "ES2024.String", "WebWorker", "WebWorker.Iterable", "WebWorker.AsyncIterable"]
   }
 }
