@@ -38,3 +38,12 @@ existing experience calculator from shared/. The generator adjusts the
 relative import for the emitted file. Run
 `node --test tests/radar-resume-domain.test.mjs` to check the career brief,
 queued digest invalidation and exact synthetic provider requests.
+
+Stage 17 covers the remaining Watchdog modules. Subscription validation,
+calendar projections, financial summaries, evidence recognition, storage,
+scheduled alerts and delivery use the strict domain project. The Webmail
+account, gateway and JSON helpers remain JavaScript with declarations for
+the calls Watchdog uses. The declarations describe expected shapes only.
+The runtime still validates evidence and checks account and revision guards.
+Run `node --test tests/watchdog-domain.test.mjs` for synthetic tests of FX,
+local dates, ambiguous mail, stale writes and repeated alerts.

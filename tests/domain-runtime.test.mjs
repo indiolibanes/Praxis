@@ -10,7 +10,9 @@ import { scanQuery, scanResult } from '../src/watchdog/mail-contract.mjs';
 const modules = [
   'accounts', 'application-lifecycle', 'applications', 'job-identity', 'knowledge-service', 'limits-contract', 'mail-application-rules', 'mail-attachments', 'mail-html',
   'mail-link-contract', 'mail-providers', 'markdown-export', 'opportunities', 'personal-profile', 'posting-availability',
-  'radar-catalog', 'radar-mail', 'radar-profile', 'radar-sources', 'resume', 'validation', 'watchdog/contract', 'watchdog/mail-contract',
+  'radar-catalog', 'radar-mail', 'radar-profile', 'radar-sources', 'resume', 'validation', 'watchdog/contract', 'watchdog/finance',
+  'watchdog/mail-contract', 'watchdog/mail-store', 'watchdog/model', 'watchdog/notifications',
+  'watchdog/recognition', 'watchdog/sentinel', 'watchdog/store',
   'watchdog/templates',
 ];
 
