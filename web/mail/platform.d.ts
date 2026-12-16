@@ -51,7 +51,11 @@ declare module 'node:tls' {
 
 declare module 'html-to-text' {
   export function convert(input: string, options: {
-    wordwrap: false; limits: { maxInputLength: number };
+    wordwrap: false; limits: { maxInputLength: number; maxDepth?: number };
     selectors: { selector: string; format?: 'skip'; options?: { ignoreHref: true } }[];
   }): string;
+}
+
+declare module 'node:dns/promises' {
+  export function lookup(host: string, options: { all: true }): Promise<{ address: string; family: number }[]>;
 }
