@@ -44,7 +44,7 @@ test('CI checks the strict TSX project without emitting code before the browser 
   assert.deepEqual(steps[check], { run: 'npm run typecheck' });
   const json = async path => JSON.parse(await readFile(new URL(path, import.meta.url), 'utf8'));
   const { scripts } = await json('../package.json');
-  assert.equal(scripts.typecheck, 'tsc --noEmit -p ui');
+  assert.equal(scripts.typecheck, 'tsc --noEmit -p ui && tsc -p tsconfig.node.json && tsc -p tsconfig.worker.json');
   const { compilerOptions, include } = await json('../ui/tsconfig.json');
   assert.equal(compilerOptions.strict, true);
   assert.equal(compilerOptions.noEmit, true);

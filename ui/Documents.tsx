@@ -1,5 +1,5 @@
 import { useLayoutEffect } from 'react';
-import { settle } from '../web/share/src/scripts/praxis-motion.js';
+import { settle } from './motion';
 
 function Roadmap() {
   const entries = [

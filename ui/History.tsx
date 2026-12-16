@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
-import { requestPraxis } from '../web/praxis/http.js';
-import { settle } from '../web/share/src/scripts/praxis-motion.js';
+import { requestPraxis } from './http';
+import { settle } from './motion';
 import { date, labels, records, type Application } from './Overview';
 
 interface Activity {

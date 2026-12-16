@@ -140,7 +140,7 @@ export function AccountsDialog({ screen, accounts, limit, show, close, remove, a
           lock(true);
           error(s.loading);
           try {
-            const a = await api('accounts', 'POST', data);
+            const a = await api<Account>('accounts', 'POST', data);
             if (form.isConnected) close();
             added(a);
           } catch (e) {

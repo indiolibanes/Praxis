@@ -49,6 +49,8 @@ test('the compiler rejects the mistakes a React bridge is most likely to contain
   try {
     const mount = relative(directory, join(ui, 'Documents')).replaceAll('\\', '/');
     const handoff = relative(directory, join(root, 'shared/praxis-handoff-core.mjs')).replaceAll('\\', '/');
+    const http = relative(directory, join(ui, 'http')).replaceAll('\\', '/');
+    const lifecycle = relative(directory, join(ui, 'lifecycle')).replaceAll('\\', '/');
     const cases = {
       // Must compile: it proves a failure below comes from the planted mistake and not from the setup.
       'ok.tsx': [0, `import { useLayoutEffect } from 'react';
@@ -64,6 +66,12 @@ export function Probe() { const [n] = useState(1); return <StrictMode><div>{n}</
       'bad-container.tsx': ['TS2345', `import { createRoot } from 'react-dom/client';\ncreateRoot('not an element');`],
       'bad-effect.tsx': ['TS2322', `import { useLayoutEffect } from 'react';\nexport function P() { useLayoutEffect(() => 5, []); return null; }`],
       'bad-component.tsx': ['TS2786', `function Bad() { return { invalid: true }; }\nexport const a = <Bad />;`],
+      'untyped-reply.tsx': ['TS18046', `import { requestPraxis } from '${http}';
+requestPraxis('/test').then(data => data.items);`],
+      'bad-tool.tsx': ['TS2769', `import { lifecycle } from '${lifecycle}';
+lifecycle('unexpected', {key: 'test'});`],
+      'missing-key.tsx': ['TS2769', `import { lifecycle } from '${lifecycle}';
+lifecycle('merge_duplicates', {id: 'test'});`],
       'bad-import.tsx': ['TS2305', `import { missing } from '${handoff}';\nexport const a = missing;`],
     };
     for (const [name, [, source]] of Object.entries(cases)) await writeFile(join(directory, name), source);

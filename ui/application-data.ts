@@ -1,4 +1,4 @@
-import { lifecycle } from '../web/share/src/scripts/praxis-editor.js';
+import { lifecycle, type WriteTool } from './lifecycle';
 import type { Application } from './Overview';
 
 export interface Revision {
@@ -59,7 +59,7 @@ export function answerIdentity(question: QuestionOption | undefined, text: strin
   return question ? { question_id: question.id, expected_version_id: question.current_version_id ?? null } : { question: text };
 }
 
-export function saveLifecycle(tool: string, key: string, values: WriteArguments) {
+export function saveLifecycle(tool: WriteTool, key: string, values: WriteArguments) {
   return lifecycle(tool, { key, ...values });
 }
 

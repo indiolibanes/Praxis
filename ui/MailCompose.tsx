@@ -232,7 +232,7 @@ export function Review({
     report(s.loading);
     const attachments = files.map(({ name, data, cid }) => ({ name, data, cid }));
     try {
-      const result = await api('accounts/' + sender.id + '/send', 'POST', {
+      const result = await api<{sentCopy: boolean}>('accounts/' + sender.id + '/send', 'POST', {
         ...payload,
         ...(files.length ? { attachments } : {}),
         requestId,

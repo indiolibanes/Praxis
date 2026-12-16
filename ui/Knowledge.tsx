@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { requestPraxis } from '../web/praxis/http.js';
-import { settle } from '../web/share/src/scripts/praxis-motion.js';
+import { requestPraxis } from './http';
+import { settle } from './motion';
 import { failure } from './failure';
 
 const api = '/api/praxis/v1/knowledge';
@@ -24,7 +24,10 @@ function Answer({ item }: { item: Entry }) {
     node.dataset.loaded = 'true';
     try {
       const base = api + '/' + encodeURIComponent(item.id);
-      const [versions, refs] = await Promise.all([requestPraxis(base + '/versions'), requestPraxis(base + '/references')]);
+      const [versions, refs] = await Promise.all([
+        requestPraxis<{items: {version_number: number; content: string}[]}>(base + '/versions'),
+        requestPraxis<{tags: {name: string}[]; categories: {name: string}[]; answers: {application_id: string}[]}>(base + '/references'),
+      ]);
       // Read every field inside the try block: a malformed answer must fail here, next to the details,
       // not while rendering.
       setDetails({
@@ -61,7 +64,7 @@ export function Knowledge({ section, fail }: { section: HTMLElement; fail: (reas
   useLayoutEffect(() => {
     const input = query.current!;
     input.value = new URLSearchParams(location.search).get('q') || '';
-    void requestPraxis(api + '?q=' + encodeURIComponent(input.value)).then(data => {
+    void requestPraxis<{items: Entry[]}>(api + '?q=' + encodeURIComponent(input.value)).then(data => {
       if (!Array.isArray(data.items)) throw new TypeError('The knowledge answer has no list of entries');
       setItems(data.items);
     }).catch(fail);

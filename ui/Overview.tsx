@@ -1,17 +1,10 @@
 import { useLayoutEffect } from 'react';
-import { requestPraxis } from '../web/praxis/http.js';
-import { initials } from '../web/share/src/scripts/praxis-format.js';
-import { countUp, settle } from '../web/share/src/scripts/praxis-motion.js';
+import { requestPraxis } from './http';
+import { initials } from './format';
+import { countUp, settle } from './motion';
 
-export interface Application {
-  id: string;
-  role: string;
-  reference_number: number;
-  status: string;
-  company_name: string | null;
-  platform_name: string | null;
-  submitted_at: string | null;
-}
+import type { Application } from '../shared/browser-contracts';
+export type { Application } from '../shared/browser-contracts';
 
 export const labels: Record<string, string> = {
   discovered: 'Encontrada', evaluating: 'Em avaliação', preparing: 'Em preparação', submitted: 'Enviada',

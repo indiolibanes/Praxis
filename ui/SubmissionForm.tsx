@@ -1,6 +1,6 @@
 import { createRef, useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
-import { lifecycle } from '../web/share/src/scripts/praxis-editor.js';
+import { lifecycle } from './lifecycle';
 import { FormFeedback, FormInput, FormText } from './ApplicationFormFields';
 import { DraftSuggestion } from './DraftSuggestion';
 import { answerIdentity, applicationLocation, communicationFailure, prepareQuestions, saveLifecycle, writeKey } from './application-data';

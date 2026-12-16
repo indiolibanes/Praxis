@@ -1,8 +1,8 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import indeedLogo from '../web/praxis/indeed.svg';
-import { initials } from '../web/share/src/scripts/praxis-format.js';
-import { countUp, enter, settle } from '../web/share/src/scripts/praxis-motion.js';
-import { captureView, describeRefresh, describeSync, idsOf, radarDay, radarTime } from '../web/share/src/scripts/praxis-refresh.js';
+import { initials } from './format';
+import { countUp, enter, settle } from './motion';
+import { captureView, describeRefresh, describeSync, idsOf, radarDay, radarTime } from './refresh';
 import { safeOriginal } from './application-data';
 import { OpportunityCardActions, OpportunityEditor } from './OpportunityActions';
 import { failure } from './failure';
@@ -96,7 +96,7 @@ function sorted(a: Opportunity, b: Opportunity, sort: Sort, matches: Feed['match
   return (typeof left === 'number' && typeof right === 'number' ? right - left : String(right).localeCompare(String(left))) || byDate;
 }
 
-type View = {
+export type View = {
   query: string; platform: string; selects: Partial<Record<FilterKey, string>>;
   relevance: string; from: string; fitOnly: boolean; sort: Sort; panelOpen: boolean; restoreFocus?: boolean;
 };
@@ -183,10 +183,10 @@ function OpportunityList({ data, history, refresh, waiting, message, kept }: {
     <nav className="opportunity-platforms" aria-label="Filtrar oportunidades por plataforma">
       {['', ...platforms].map(name => <button type="button" key={name} className="opportunity-platform"
         aria-pressed={name === activePlatform} onClick={() => {
-          enter(grid.current);
+          enter(grid.current!);
           setPlatform(name);
           resetCards(n => n + 1);
-          settle(grid.current);
+          settle(grid.current!);
         }}>
         <span className="opportunity-platform__mark" aria-hidden="true">
           {name.toLowerCase() === 'indeed' ? <img src={indeedLogo} alt="" width={20} height={20} /> : name.trim().slice(0, 1).toUpperCase() || '✦'}

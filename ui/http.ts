@@ -12,7 +12,7 @@ export const messages = {
   network: 'A comunicação com o Praxis falhou. Tente novamente.',
 };
 
-export async function requestPraxis(path, options = {}) {
+export async function requestPraxis<T = unknown>(path: string, options: RequestInit & {headers?: Record<string, string>} = {}): Promise<T> {
   const response = await fetch(path, {
     ...options,
     credentials: 'same-origin',
@@ -22,13 +22,12 @@ export async function requestPraxis(path, options = {}) {
   });
   if (response.type === 'opaqueredirect' || response.redirected) throw { code: 'authentication_required' };
   if (!response.headers.get('Content-Type')?.includes('application/json')) {
-    const code = { 200: 'authentication_required', 401: 'authentication_required', 403: 'collection_denied',
-      405: 'read_only', 429: 'rate_limited', 503: 'service_unavailable' }[response.status];
+    const codes: Partial<Record<number, keyof typeof messages>> = { 200: 'authentication_required', 401: 'authentication_required', 403: 'collection_denied',
+      405: 'read_only', 429: 'rate_limited', 503: 'service_unavailable' };
+    const code = codes[response.status];
     throw { code: code || 'operation_failed' };
   }
-  const payload = await response.json();
-  if (!response.ok) throw { code: payload.error || 'operation_failed' };
-  return payload;
+  const payload: unknown = await response.json();
+  if (!response.ok) throw { code: (payload as {error?: unknown}).error || 'operation_failed' };
+  return payload as T;
 }
-
-export { requestPraxis as requestShare };

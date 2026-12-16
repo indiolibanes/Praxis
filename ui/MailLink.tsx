@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { requestPraxis } from '../web/praxis/http.js';
+import { requestPraxis } from './http';
 import { activeStatuses, mailStatuses } from '../src/mail-link-contract.mjs';
 import { messageReference, suggest, templates } from '../src/mail-application-rules.mjs';
 import type { Message, Draft } from './mail-copy';
@@ -54,12 +54,12 @@ export function MailLink({reader,mailbox,message,reply,compose}:Props) {
       const messageRef = await messageReference(mailbox,message.messageId);
       if (!live) return;
       if (!messageRef) return setRef(null);
-      const result = await api('lookup',{mailboxId:mailbox,messageRef});
+      const result = await api<{link: Link | null}>('lookup',{mailboxId:mailbox,messageRef});
       const all:App[] = [];
-      let offset = 0;
+      let offset: number | null = 0;
       do {
         if (!live) return;
-        const page = await requestPraxis('/api/praxis/v1/applications?offset='+offset);
+        const page: {items: App[]; next: number | null} = await requestPraxis('/api/praxis/v1/applications?offset='+offset);
         all.push(...page.items);
         offset = page.next;
       } while (offset);
@@ -105,13 +105,13 @@ export function MailLink({reader,mailbox,message,reply,compose}:Props) {
     report(false);
     try {
       if (action==='link') {
-        const result = await api('links',{requestId:key.current,applicationId:choice,mailboxId:mailbox,messageRef:ref});
+        const result = await api<Link>('links',{requestId:key.current,applicationId:choice,mailboxId:mailbox,messageRef:ref});
         if (current===generation.current) setLink(result);
       } else if (link && action==='unlink') {
         await remove(link);
         if (current===generation.current) setLink(undefined);
       } else if (link && !link.merged && app && action==='record') {
-        const result = await api('links/'+link.linkId+'/events',{requestId:key.current,confirmed:true,
+        const result = await api<{status: string; revision: number}>('links/'+link.linkId+'/events',{requestId:key.current,confirmed:true,
           applicationRevision:app.revision,linkRevision:link.revision,status:status||null});
         if (current===generation.current) {
           setApps(apps.map(a=>a===app ? {...a,status:result.status,revision:result.revision} : a));
@@ -126,7 +126,7 @@ export function MailLink({reader,mailbox,message,reply,compose}:Props) {
   async function knowledge() {
     const current = generation.current;
     try {
-      const data = await requestPraxis('/api/praxis/v1/knowledge?q=');
+      const data = await requestPraxis<{items: Answer[]}>('/api/praxis/v1/knowledge?q=');
       if (current===generation.current) load(data.items);
     } catch {if (current===generation.current) report(true);}
   }

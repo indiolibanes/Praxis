@@ -1,7 +1,8 @@
-import { requestPraxis } from '../web/praxis/http.js';
-import { dateLabel } from '../web/share/src/scripts/praxis-refresh.js';
-import { salaryRange } from '../web/share/src/scripts/praxis-format.js';
-import { canMatch, matchOpportunity } from '../web/share/src/scripts/praxis-match.js';
+import type { Draft, Details } from './Resume';
+import { requestPraxis } from './http';
+import { dateLabel } from './refresh';
+import { salaryRange } from './format';
+import { canMatch, matchOpportunity } from './match';
 import { experienceMonths } from '../shared/praxis-resume-assist.mjs';
 
 export const opportunityApi = '/api/praxis-opportunities/v1/';
@@ -87,8 +88,8 @@ export const opportunityDetailPath = (id: string) => opportunityApi + 'opportuni
 async function careerProfile() {
   try {
     const [saved, profile] = await Promise.all([
-      requestPraxis('/api/praxis/v1/me/resume'),
-      requestPraxis('/api/praxis/v1/me/profile').catch(() => ({ details: {} })),
+      requestPraxis<{resume: Draft}>('/api/praxis/v1/me/resume'),
+      requestPraxis<{details: Details}>('/api/praxis/v1/me/profile').catch(() => ({ details: {} })),
     ]);
     const details = profile.details ?? {};
     const resume = saved.resume;
@@ -100,8 +101,8 @@ async function careerProfile() {
 
 export async function loadOpportunities(history: boolean, selected: string | null, writable: (allowed: boolean) => void) {
   const [first, status, profile]: [Page, FeedStatus, Awaited<ReturnType<typeof careerProfile>>] = await Promise.all([
-    requestPraxis(opportunityApi + 'opportunities' + (history ? '?history=1' : '')),
-    requestPraxis(opportunityApi + 'status'), careerProfile(),
+    requestPraxis<Page>(opportunityApi + 'opportunities' + (history ? '?history=1' : '')),
+    requestPraxis<FeedStatus>(opportunityApi + 'status'), careerProfile(),
   ]);
   if (!status || !Array.isArray(status.items) || status.items.some(run => !run)) throw new TypeError('Invalid feed status');
   if (status.ownerWrite) writable(true);

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { lifecycle } from '../web/share/src/scripts/praxis-editor.js';
+import { lifecycle, type WriteTool } from './lifecycle';
 import { answerIdentity, applicationLocation, communicationFailure, prepareQuestions, safeOriginal, saveLifecycle, writeKey } from './application-data';
 import type { ApplicationRecord, QuestionOption, WriteArguments } from './application-data';
 import { OriginalLink } from './ApplicationDetail';
@@ -29,7 +29,7 @@ const operationFailed = 'A operação não foi concluída. Recarregue se o regis
 
 function SaveControl({ label, tool, payload, message }: {
   label: string;
-  tool: string;
+  tool: WriteTool;
   payload: () => WriteArguments | undefined;
   message: (value: string) => void;
 }) {
