@@ -32,7 +32,8 @@ function declarations(source) {
 }
 test('calendar and renewal calculations match the corresponding domain functions', () => {
   for (const name of ['model','finance']) {
-    const domain = declarations(read('src/watchdog/' + name + '.mjs'));
+    // Compare original declarations before esbuild renames shadowed locals in the generated module.
+    const domain = declarations(read('src/domain/watchdog/' + name + '.ts'));
     const browser = declarations(read('browser/' + name + '.ts'));
     assert.ok(browser.size > 0);
     for (const [key, code] of browser) {

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import ts from 'typescript';
-import { runtimeFiles } from '../scripts/domain-runtime.mjs';
+import { runtimeFiles, runtimeImports } from '../scripts/domain-runtime.mjs';
 import { jobIdentity, matchingApplications } from '../src/job-identity.mjs';
 import { validateApplication } from '../src/validation.mjs';
 import { scanQuery, scanResult } from '../src/watchdog/mail-contract.mjs';
@@ -10,7 +10,9 @@ import { scanQuery, scanResult } from '../src/watchdog/mail-contract.mjs';
 const modules = [
   'accounts', 'application-lifecycle', 'applications', 'job-identity', 'knowledge-service', 'limits-contract', 'mail-application-rules', 'mail-attachments', 'mail-html',
   'mail-link-contract', 'mail-providers', 'markdown-export', 'opportunities', 'personal-profile', 'posting-availability',
-  'radar-catalog', 'radar-mail', 'radar-profile', 'radar-sources', 'resume', 'validation', 'watchdog/contract', 'watchdog/mail-contract',
+  'radar-catalog', 'radar-mail', 'radar-profile', 'radar-sources', 'resume', 'validation', 'watchdog/contract', 'watchdog/finance',
+  'watchdog/mail-contract', 'watchdog/mail-store', 'watchdog/model', 'watchdog/notifications',
+  'watchdog/recognition', 'watchdog/sentinel', 'watchdog/store',
   'watchdog/templates',
 ];
 
@@ -61,4 +63,12 @@ test('scan cursors reject stalled, out-of-range and backwards positions', () => 
   assert.throws(() => scanResult({more:true,entries:[],cursor}, {...cursor}), /stalled_scan/);
   const next = {protocol:'jmap',at:since,anchor:'example'};
   assert.deepEqual(scanQuery({since,cursor:next}).cursor, next);
+});
+
+// esbuild can reduce a named import to a bare import after folding a branch.
+test('generated side-effect imports retain resolvable ESM paths', () => {
+  assert.equal(runtimeImports('import "../accounts";'), 'import "../accounts.mjs";');
+  assert.equal(runtimeImports('import "./model";'), 'import "./model.mjs";');
+  assert.equal(runtimeImports('import "../../webmail-contract.mjs";'), 'import "../webmail-contract.mjs";');
+  assert.equal(runtimeImports('import "external";'), 'import "external";');
 });
