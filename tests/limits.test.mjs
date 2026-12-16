@@ -121,3 +121,52 @@ test('Limits never stores or logs package fields', async t => {
   const snapshot = JSON.stringify([db.sql.prepare('SELECT * FROM praxis_limits').all(),logs]);
   for (const value of Object.values(forbidden)) assert.ok(!snapshot.includes(value));
 });
+
+test('Limits accepts exactly 4096 UTF-8 bytes and rejects oversized or malformed streams', async t => {
+  const { db, env } = await setup(t);
+  const identity = { account:'acct_owner', role:'owner' };
+  const encoder = new TextEncoder();
+  const json = JSON.stringify({...item,note:'fixture 🌿'});
+  const encoded = encoder.encode(json);
+  const split = encoder.encode(json.slice(0,json.indexOf('🌿'))).length + 1;
+  const padding = encoder.encode(' '.repeat(4096 - encoded.length));
+  const chunks = [encoded.subarray(0,split),encoded.subarray(split),padding];
+  const send = parts => limitsApi(new Request(origin + recordsPath,{
+    method:'POST', headers:{ Origin:origin, 'Content-Type':'application/json; charset=utf-8' },
+    body:new ReadableStream({
+      start(controller) {
+        for (const part of parts) controller.enqueue(part);
+        controller.close();
+      },
+    }),
+    duplex:'half',
+  }),env,identity);
+  const malformed = [encoded.subarray(0,split - 1),Uint8Array.of(0xc3,0x28),encoded.subarray(split + 3)];
+  for (const parts of [[...chunks,encoder.encode(' ')],malformed]) {
+    const result = await send(parts);
+    assert.equal(result.status,400);
+    assert.deepEqual(await result.json(),{error:'invalid_input'});
+  }
+  const result = await send(chunks);
+  assert.equal(result.status,201);
+  assert.equal((await result.json()).note,'fixture 🌿');
+  assert.equal(db.sql.prepare('SELECT count(*) n FROM praxis_limits').get().n,1);
+});
+
+test('Limits replays a normalized request against the existing persisted hash', async t => {
+  const { db, call } = await setup(t);
+  const persisted = '2026-12-10T00:00:00.000Z';
+  const values = ['gemini','Café Pro',8,10,1,0,2,'pending',''];
+  const digest = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(values)));
+  const hash = Buffer.from(digest).toString('hex');
+  db.sql.prepare(`INSERT INTO praxis_limits
+    (account_id,id,provider,plan,characters,bytes,files,skipped,redactions,outcome,note,request_hash,created_at,updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run('acct_owner',requestId,...values,hash,persisted,persisted);
+  const replay = await call('POST',{...item,plan:'  Cafe\u0301 \t Pro  '});
+  assert.equal(replay.status,200);
+  assert.equal(replay.data.plan,'Café Pro');
+  assert.equal(replay.data.created_at,persisted);
+  assert.equal(replay.data.revision,1);
+  assert.equal('request_hash' in replay.data,false);
+  assert.equal(db.sql.prepare('SELECT count(*) n FROM praxis_limits').get().n,1);
+});
