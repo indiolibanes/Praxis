@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent, type Ref, type RefObject } from 'react';
-import { messages, requestPraxis } from '../web/praxis/http.js';
+import { messages, requestPraxis } from './http';
 
 const api = '/api/praxis-radar/v1/';
 const contracts = { clt: 'CLT', pj: 'PJ', gig: 'Bicos e serviços avulsos' };
@@ -160,7 +160,7 @@ function ResumeFile({ initial, skills, report }: {
     const type = extension === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
     setPhase('uploading');
     try {
-      const { resume } = await requestPraxis(api + 'resume', {
+      const { resume } = await requestPraxis<{resume: Results['resume']}>(api + 'resume', {
         method: 'PUT', body: file, headers: { 'Content-Type': type, 'X-Praxis-Filename': encodeURIComponent(file.name) },
       });
       setPhase('extracting');
@@ -234,7 +234,7 @@ export function Radar({ data, email }: { data: Results; email: string }) {
     }
     setSaving(true);
     try {
-      const { profile: saved } = await requestPraxis(api + 'profile', {
+      const { profile: saved } = await requestPraxis<{profile: Search}>(api + 'profile', {
         method: 'PUT', body: JSON.stringify(values), headers: { 'Content-Type': 'application/json' },
       });
       if (saved?.revision !== values.revision + 1 || typeof saved.email !== 'boolean') throw new Error();

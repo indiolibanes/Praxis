@@ -2,10 +2,10 @@ import { Integrations } from './Integrations';
 import { Documents } from './Documents';
 import { Knowledge } from './Knowledge';
 import { History } from './History';
-import { getVaultSession } from '../web/praxis/session.js';
-import { requestPraxis } from '../web/praxis/http.js';
+import { getVaultSession, type Session } from './session';
+import { requestPraxis } from './http';
 import { failure } from "./failure";
-import { enter } from '../web/share/src/scripts/praxis-motion.js';
+import { enter } from './motion';
 import { Overview, records, type Application } from './Overview';
 import { memo, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import { hydrateRoot } from 'react-dom/client';
@@ -100,15 +100,6 @@ const webmail = location.pathname === "/webmail" || (location.pathname === "/" &
 
 const radar = view === 'radar';
 type RadarModule = typeof import('./Radar');
-
-interface Session {
-  mailLinks?: boolean;
-  roles: { praxis?: string };
-  account?: { email?: string };
-  readOnly: boolean;
-  personalRadar?: boolean;
-}
-
 
 function Shell({ host }: { host: HTMLElement }) {
   const [page, setPage] = useState<{

@@ -1,10 +1,10 @@
-import { requestPraxis } from '../web/praxis/http.js';
+import { requestPraxis } from './http';
 import { linkBase } from '../src/mail-link-contract.mjs';
 
 export type Access = 'reader' | 'writer' | undefined;
 export type Link = {linkId:string; revision:number} & ({merged:true;applicationId?:never;recorded?:never} | {merged?:false;applicationId:string;recorded:number});
-export function api(path:string, data?:unknown, method='POST') {
-  return requestPraxis(linkBase+path,data === undefined ? {} : {
+export function api<T = unknown>(path:string, data?:unknown, method='POST') {
+  return requestPraxis<T>(linkBase+path,data === undefined ? {} : {
     method, headers:{'Content-Type':'application/json'}, body:JSON.stringify(data),
   });
 }

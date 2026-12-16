@@ -1,8 +1,8 @@
 import { useLayoutEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { lifecycle } from '../web/share/src/scripts/praxis-editor.js';
-import { initials } from '../web/share/src/scripts/praxis-format.js';
-import { settle } from '../web/share/src/scripts/praxis-motion.js';
+import { lifecycle } from './lifecycle';
+import { initials } from './format';
+import { settle } from './motion';
 import { date, labels } from './Overview';
 import type { Application } from './Overview';
 

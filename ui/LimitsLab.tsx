@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { recordsPath, outcomes, validMetrics } from '../src/limits-contract.mjs';
 import { destinations } from '../shared/praxis-handoff-core.mjs';
-import { requestPraxis } from '../web/praxis/http.js';
-import { settle } from '../web/share/src/scripts/praxis-motion.js';
+import { requestPraxis } from './http';
+import { settle } from './motion';
 import { recent, type PackageSize } from './limits-bridge';
 
 const language = new URLSearchParams(location.search).get('lang');
@@ -108,7 +108,7 @@ export function LimitsLab({ section }: { section: HTMLElement }) {
     document.title = title + ' · Praxis';
     settle(section);
     live.current = true;
-    requestPraxis(recordsPath).then(({ items }) => {
+    requestPraxis<{items: Entry[]}>(recordsPath).then(({ items }) => {
       if (!live.current) return;
       setRows(items);
       setReady(true);
@@ -147,13 +147,16 @@ export function LimitsLab({ section }: { section: HTMLElement }) {
     setBusy(true);
     setMessage(t('Salvando…', 'Saving…', 'Salvataggio…'));
     try {
-      const saved = await requestPraxis(recordsPath + (record ? '/' + record.id : ''), {
+      const saved = await requestPraxis<Entry | {deleted: true}>(recordsPath + (record ? '/' + record.id : ''), {
         method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
       });
       if (!live.current) return;
-      setRows(old => target ? old.filter(row => row.id !== target.id)
-        : editing ? old.map(row => row.id === saved.id ? saved : row)
-        : [saved, ...old.filter(row => row.id !== saved.id)]);
+      if (target) setRows(old => old.filter(row => row.id !== target.id));
+      else {
+        if ('deleted' in saved) throw new Error('Missing record');
+        setRows(old => editing ? old.map(row => row.id === saved.id ? saved : row)
+          : [saved, ...old.filter(row => row.id !== saved.id)]);
+      }
       if (target) setDeleting(null);
       else reset();
       setMessage(target ? t('Registro excluído.', 'Record deleted.', 'Voce eliminata.') : t('Registro salvo.', 'Record saved.', 'Voce salvata.'));

@@ -8,7 +8,7 @@ import {
   actionVerbs, completeness, experienceMonths, periodLabel, resumeOutline, reviewText, skillAreas, skillCatalog,
   suggestDescription, suggestHeadline, suggestSkills, suggestSummary, suggestTargetRoles, yearsLabel,
 } from '../shared/praxis-resume-assist.mjs';
-import { settle } from '../web/share/src/scripts/praxis-motion.js';
+import { settle } from './motion';
 import { message, personal } from './personal-api';
 import { PersonalProfile, profileKeep, type ProfileKeep } from './Profile';
 import { resumeRead, resumeSaved } from './personal-replies';
@@ -21,9 +21,9 @@ interface Skill { name: string; level: number }
 interface Language { name: string; level: string }
 interface Preferences { work_modes: string[]; schedules: string[]; shifts: string[]; available_from: string; states: string[]; cities: string[];
   remote_anywhere: boolean; relocate: boolean }
-interface Draft { headline: string; summary: string; target_roles: string[]; experiences: Experience[]; education: Education[]; courses: Course[];
+export interface Draft { headline: string; summary: string; target_roles: string[]; experiences: Experience[]; education: Education[]; courses: Course[];
   skills: Skill[]; languages: Language[]; preferences: Preferences }
-type Details = Record<string, string | undefined>;
+export type Details = Record<string, string | undefined>;
 interface Saved { revision: number; resume: Draft }
 type Choice = readonly [string, string];
 type Section = typeof tabs[number][0];

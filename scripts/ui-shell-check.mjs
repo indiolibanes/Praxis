@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict';
 
+// Keep the expected error copy independent of the application bundle.
+const messages = {
+  collection_denied: 'Esta conta não tem permissão para consultar a coleção.',
+  network: 'A comunicação com o Praxis falhou. Tente novamente.',
+};
+
 // Installed before any application module. Keep this independent of the React implementation.
 export function observeShell(mode) {
   const probe = window.shellProbe = { listeners: {}, prompts: 0, violations: [] };
@@ -148,7 +154,6 @@ export async function verifyData(browser, origin) {
     } finally { await page.close(); }
   }
   // A malformed answer must end as a failed request does: the failure message and its actions, the navigation intact.
-  const { messages } = await import('../web/praxis/http.js');
   const { page, errors } = await openWith(browser, origin, '/', path =>
     path === '/api/praxis/v1/applications' ? { items: [record(1, 'submitted'), null], next: 0 } : undefined);
   try {
@@ -207,7 +212,6 @@ async function openWithSession(browser, origin, path, edit, { hold, answer = () 
 }
 
 export async function verifySessionAndOrder(browser, origin) {
-  const { messages } = await import('../web/praxis/http.js');
   // A session without a Praxis role shows the denial and none of the collection, on every migrated view.
   for (const path of ['/', '/?view=history', '/?view=knowledge', '/?view=documents', '/?view=integrations']) {
     const { page, errors, requests } = await openWithSession(browser, origin, path, body => { body.roles = {}; });

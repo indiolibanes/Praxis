@@ -1,5 +1,5 @@
 import { providerNames } from '../src/mail-providers.mjs';
-import { messages, requestPraxis } from '../web/praxis/http.js';
+import { messages, requestPraxis } from './http';
 export const base = '/api/praxis-mail/v2/';
 const copy = {
   'pt-BR': {
@@ -144,8 +144,8 @@ const errors = {
 export const code=(error:unknown)=>String((error as {code?:string})?.code);
 const descriptions:Record<string,string>={...messages,...errors};
 export const explain=(error:unknown)=>descriptions[code(error)]||s.loadError;
-export function api(route:string,method='GET',data?:object){
- return requestPraxis(base+route,{method,referrerPolicy:'same-origin',...(data?{headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})});
+export function api<T = unknown>(route:string,method='GET',data?:object){
+ return requestPraxis<T>(base+route,{method,referrerPolicy:'same-origin',...(data?{headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})});
 }
 export type Account={id:string;email:string;label:string;provider:string};
 export type Folder={path:string;specialUse?:string;name:string};

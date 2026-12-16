@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState } from 'react';
-import { settle } from '../web/share/src/scripts/praxis-motion.js';
-import { dateLabel } from '../web/share/src/scripts/praxis-refresh.js';
-import { requestPraxis } from '../web/praxis/http.js';
+import { settle } from './motion';
+import { dateLabel } from './refresh';
+import { requestPraxis } from './http';
 import type { FeedStatus } from './opportunity-data';
 
 interface Props {
@@ -19,7 +19,7 @@ export function Integrations({ section, owner, fail }: Props) {
   const [status, setStatus] = useState<FeedStatus>();
   useLayoutEffect(() => {
     let active = true;
-    void requestPraxis('/api/praxis-opportunities/v1/status').then((data: FeedStatus) => {
+    void requestPraxis<FeedStatus>('/api/praxis-opportunities/v1/status').then((data: FeedStatus) => {
       if (!data || !Array.isArray(data.items) || data.items.some(run => !run)) throw new TypeError('Invalid feed status');
       if (active) setStatus(data);
     }).catch(error => { if (active) fail(error); });

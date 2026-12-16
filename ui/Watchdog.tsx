@@ -1,17 +1,17 @@
 import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { label, lang } from '../web/praxis/watchdog-copy.mjs';
-import { requestPraxis } from '../web/praxis/http.js';
+import { requestPraxis } from './http';
 import { evidenceDraft, matchService } from '../web/praxis/watchdog-inbox.mjs';
 import { enablePush, disablePush } from '../web/praxis/watchdog-notifications.mjs';
 import { adjacentMonth } from '../web/praxis/watchdog-finance.mjs';
-import { action, empty, panels, type PanelState, type WatchData } from './WatchPanels';
+import { action, empty, panels, type PanelState, type Sources, type WatchData } from './WatchPanels';
 
 export { label, lang };
 import { fillDraft, readCase, readLedger, readSettings, readSubscription } from '../web/praxis/watchdog-forms.mjs';
 import { editorFields, settingsFields, type Editor } from './WatchForms';
 
 const base = '/api/praxis-watchdog/v1/';
-const mutate = (path: string, method: string, body: unknown) => requestPraxis(base + path, {
+const mutate = <T = unknown,>(path: string, method: string, body: unknown) => requestPraxis<T>(base + path, {
   method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
 });
 function errorText(error: unknown) {
@@ -29,8 +29,17 @@ function href(key: string) {
 }
 async function read(): Promise<WatchData> {
   const [subscriptions, cases, ledger, alerts, settings, evidence, summary, push, digest] = await Promise.all(
-    ['subscriptions', 'cases', 'ledger', 'alerts', 'settings', 'evidence', 'summary', 'push', 'digest']
-      .map(path => requestPraxis(base + path)));
+    [
+      requestPraxis<{items: WatchData['subscriptions']}>(base + 'subscriptions'),
+      requestPraxis<{items: WatchData['cases']}>(base + 'cases'),
+      requestPraxis<{items: WatchData['ledger']}>(base + 'ledger'),
+      requestPraxis<{items: WatchData['alerts']}>(base + 'alerts'),
+      requestPraxis<WatchData['settings']>(base + 'settings'),
+      requestPraxis<{items: WatchData['evidence']}>(base + 'evidence'),
+      requestPraxis<WatchData['summary']>(base + 'summary'),
+      requestPraxis<WatchData['push']>(base + 'push'),
+      requestPraxis<WatchData['digest']>(base + 'digest'),
+    ]);
   return { subscriptions: subscriptions.items, cases: cases.items, ledger: ledger.items, alerts: alerts.items,
     settings, evidence: evidence.items, summary, push, digest };
 }
@@ -58,7 +67,7 @@ export function Watchdog() {
     focus.current = '';
   }, [version]);
   async function sources() {
-    const result = await requestPraxis(base + 'mail-sources').catch(() => ({ enabled: false, items: [] }));
+    const result = await requestPraxis<Sources>(base + 'mail-sources').catch(() => ({ enabled: false, items: [] }));
     if (view.current === 'inbox') replace({ sources: result });
     else setPanel(previous => ({ ...previous, sources: result }));
   }
@@ -169,7 +178,7 @@ export function Watchdog() {
       else if (name === 'push-disable') await disablePush(mutate);
       else if (name.startsWith('source-')) {
         const source = panel.sources!.items[Number(id)]!;
-        const result = await mutate('mail-sources', 'PUT', {
+        const result = await mutate<Pick<Sources, 'items'>>('mail-sources', 'PUT', {
           mode: source.mode, mailboxId: source.mailbox_id, enabled: name !== 'source-disable', restart: name === 'source-restart',
           lookbackDays: Number(control.closest('li')?.querySelector('input')?.value ?? 30),
         });

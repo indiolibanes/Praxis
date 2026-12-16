@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { SubmissionForm } from './SubmissionForm';
-import { lifecycle } from '../web/share/src/scripts/praxis-editor.js';
+import { lifecycle } from './lifecycle';
 import { writeKey } from './application-data';
 import { opportunityDetailPath, states } from './opportunity-data';
 import type { Opportunity } from './opportunity-data';

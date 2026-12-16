@@ -84,7 +84,7 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
     render();
     try {
       if (withFolders) {
-        const result = await api(url('/folders'));
+        const result = await api<{items: Folder[]}>(url('/folders'));
         if (operation !== state.refreshId) return;
         state.folders = result.items;
         if (!state.folders.some((f) => f.path === state.folder))
@@ -92,7 +92,7 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
             state.folders.find((f) => f.path.toUpperCase() === 'INBOX')?.path ?? state.folders[0]?.path ?? 'INBOX';
         render();
       }
-      const data = await api(
+      const data = await api<{items: Row[]; uidValidity: string; next: number | null}>(
         url('/messages', {
           folder: state.folder,
           ...(older ? { before: String(state.next), validity: state.validity } : {}),
@@ -148,7 +148,7 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
     state.reading = { uid: item.uid };
     render();
     try {
-      const result = await api(messageUrl(item.uid));
+      const result = await api<Message>(messageUrl(item.uid));
       if (operation !== state.readerId) return;
       state.reading = result;
     } catch (e) {
@@ -161,7 +161,7 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
     const operation = state.readerId;
     button.disabled = true;
     try {
-      const { unread } = await api(messageUrl(m.uid), 'PUT', { read: m.unread });
+      const { unread } = await api<{unread: boolean}>(messageUrl(m.uid), 'PUT', { read: m.unread });
       if (operation !== state.readerId) return;
       const row = state.items.find((x) => x.uid === m.uid);
       if (row) row.unread = unread;
@@ -177,7 +177,7 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
     state.phase = 'loading';
     notice(s.loading);
     try {
-      const result = await api('accounts');
+      const result = await api<{items: Account[]; limit: number}>('accounts');
       state.accounts = result.items;
       state.limit = result.limit;
       state.phase = 'ready';

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { message, personal } from './personal-api';
 import { PersonalProfile } from './Profile';
-import { settle } from '../web/share/src/scripts/praxis-motion.js';
+import { settle } from './motion';
 
 interface Account {
   id: string;

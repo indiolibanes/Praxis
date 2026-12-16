@@ -13,9 +13,9 @@ export function ApplicationMail({id,reader}:{id:string;reader:boolean}) {
     let live = true;
     async function load() {
       const result:Row[] = [];
-      let cursor = '';
+      let cursor: string | null = '';
       do {
-        const page = await api('links?applicationId='+encodeURIComponent(id)+(cursor?'&cursor='+cursor:''));
+        const page: {items: Row[]; next: string | null} = await api('links?applicationId='+encodeURIComponent(id)+(cursor?'&cursor='+cursor:''));
         if (!live) return;
         result.push(...page.items);
         cursor = page.next;
