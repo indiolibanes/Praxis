@@ -48,3 +48,10 @@ declare module 'node:tls' {
     host: string; port: number; servername: string; rejectUnauthorized: true;
   }): Socket;
 }
+
+declare module 'html-to-text' {
+  export function convert(input: string, options: {
+    wordwrap: false; limits: { maxInputLength: number };
+    selectors: { selector: string; format?: 'skip'; options?: { ignoreHref: true } }[];
+  }): string;
+}
