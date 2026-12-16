@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { getEventListeners } from 'node:events';
 import { d1, migrations } from './sqlite-d1.mjs';
 import { addMailbox, findMailbox, mailKey, openMailbox } from '../web/praxis/mail-accounts.mjs';
 import { workspaceMailApi } from '../web/praxis/mail-workspace-api.mjs';
 import { mailboxInput } from '../src/webmail-contract.mjs';
 
+const nextTurn = () => new Promise(resolve => setImmediate(resolve));
 const origin = 'https://praxis.example.test';
 const owner = {account:'acct_owner',role:'owner'};
 const secret = 'synthetic-credential';
@@ -12,7 +14,7 @@ const draft = () => ({
   to:'recipient@example.test',subject:'Fixture',text:'Synthetic message',confirmed:true,requestId:crypto.randomUUID(),
 });
 
-async function setup(t, deliver, viaUrl = false) {
+async function setup(t, deliver, urlFetcher) {
   const db = d1({schema:[...migrations,'0010_webmail.sql']});
   t.after(() => db.sql.close());
   db.sql.exec("UPDATE praxis_accounts SET status='active',email='owner@example.test' WHERE id='acct_owner'");
@@ -26,11 +28,11 @@ async function setup(t, deliver, viaUrl = false) {
     }},
   };
   let fetcher = () => assert.fail('unexpected external request');
-  if (viaUrl) {
+  if (urlFetcher) {
     const service = env.PRAXIS_MAIL_GATEWAY;
     delete env.PRAXIS_MAIL_GATEWAY;
     env.PRAXIS_MAIL_GATEWAY_URL = 'https://gateway.example.test/v1/mail';
-    fetcher = (url,options) => service.fetch(new Request(url,options));
+    fetcher = (url,options) => urlFetcher(url,options,service);
   }
   const key = await mailKey(env.PRAXIS_WEBMAIL_KEY);
   const box = mailboxInput({provider:'gmail',email:'sender@example.test',label:'Test',password:secret});
@@ -41,7 +43,8 @@ async function setup(t, deliver, viaUrl = false) {
       method:'POST',headers:{'Content-Type':'application/json',Origin:site},body:JSON.stringify(data),
     }),env,identity,path,fetcher);
   const receipts = () => db.sql.prepare('SELECT * FROM praxis_webmail_sends').all();
-  return {db,key,id,send,calls,receipts};
+  const read = path => workspaceMailApi(new Request(origin + '/api/praxis-mail/v2/' + path),env,owner,path,fetcher);
+  return {db,key,id,send,read,calls,receipts};
 }
 
 test('credential decryption is bound to both the account and mailbox', async t => {
@@ -120,7 +123,7 @@ for (const transport of ['binding','URL']) {
             });
           },
         }),{headers:{'Content-Type':'application/json'}});
-      },transport === 'URL');
+      },transport === 'URL' ? (url,options,service) => service.fetch(new Request(url,options)) : undefined);
       const data = stage === 'body' ? {...draft(),html:'<p>Example</p>'} : draft();
       const first = send(data);
       const request = await Promise.race([started.promise,first.then(() => assert.fail('gateway was not called'))]);
@@ -129,14 +132,14 @@ for (const transport of ['binding','URL']) {
       clock.abort();
       try {
         assert.equal(request.signal.aborted,true);
-        const result = await Promise.race([first,new Promise(resolve => setImmediate(resolve))]);
+        const result = await Promise.race([first,nextTurn()]);
         assert.ok(result,'delivery must settle without waiting for the gateway');
         assert.equal(result.status,502);
         assert.deepEqual(await result.json(),{error:'mail_send_uncertain'});
       } finally {
         late.resolve(Response.json({sentCopy:true}));
         await first;
-        await new Promise(resolve => setImmediate(resolve));
+        await nextTurn();
       }
       assert.equal((await send(data)).status,409);
       assert.deepEqual(calls.map(call => call.query.requestId),[data.requestId]);
@@ -174,3 +177,85 @@ for (const [name,deliver,status,body,state] of outcomes) {
     }
   });
 }
+
+test('one delivery deadline covers the headers and the body', async t => {
+  const clock = new AbortController();
+  const timeout = t.mock.method(AbortSignal,'timeout',() => clock.signal);
+  const reading = Promise.withResolvers();
+  const {send,receipts} = await setup(t,() => new Response(new ReadableStream({
+    pull(controller) { reading.resolve(controller); },
+  },{highWaterMark:0}),{headers:{'Content-Type':'application/json'}}));
+  const result = send(draft());
+  const stream = await Promise.race([reading.promise,result.then(() => assert.fail('body was not read'))]);
+  try {
+    clock.abort();
+    const settled = await Promise.race([result,nextTurn()]);
+    assert.equal(settled?.status,502);
+    assert.deepEqual(await settled.json(),{error:'mail_send_uncertain'});
+    assert.deepEqual(timeout.mock.calls.map(call => call.arguments),[[35000]]);
+    assert.deepEqual(receipts().map(row => row.state),['uncertain']);
+  } finally {
+    stream.close();
+    await result;
+  }
+});
+
+test('the deadline helper removes its abort listeners after success', async t => {
+  const clock = new AbortController();
+  t.mock.method(AbortSignal,'timeout',() => clock.signal);
+  // Observe the original signal without a Request constructor adding its own listener.
+  const listeners = () => getEventListeners(clock.signal,'abort');
+  const {send} = await setup(t,undefined,async (_url,{signal}) => {
+    assert.equal(signal,clock.signal);
+    await Promise.resolve();
+    assert.ok(listeners().length > 0);
+    return Response.json({sentCopy:true});
+  });
+  assert.equal((await send(draft())).status,201);
+  assert.deepEqual(listeners(),[]);
+});
+
+test('reads keep their own 15.5 s deadline when the gateway ignores cancellation', async t => {
+  const clock = new AbortController();
+  const timeout = t.mock.method(AbortSignal,'timeout',() => clock.signal);
+  const started = Promise.withResolvers(), late = Promise.withResolvers();
+  const {id,read,calls,receipts} = await setup(t,() => {
+    started.resolve();
+    return late.promise;
+  });
+  const result = read('accounts/' + id + '/folders');
+  await Promise.race([started.promise,result.then(() => assert.fail('gateway was not called'))]);
+  try {
+    clock.abort();
+    const settled = await Promise.race([result,nextTurn()]);
+    assert.equal(settled?.status,503);
+    assert.deepEqual(await settled.json(),{error:'mail_unavailable'});
+    assert.deepEqual(timeout.mock.calls.map(call => call.arguments),[[15500]]);
+    assert.deepEqual(calls.map(call => call.action),['list-folders']);
+    assert.deepEqual(receipts(),[]);
+  } finally {
+    late.resolve(Response.json({folders:[]}));
+    await result;
+  }
+});
+
+test('an already expired deadline cannot leave a delivery pending', async t => {
+  t.mock.method(AbortSignal,'timeout',() => AbortSignal.abort());
+  const started = Promise.withResolvers(), late = Promise.withResolvers();
+  const {send,receipts} = await setup(t,() => {
+    started.resolve();
+    return late.promise;
+  });
+  const data = draft();
+  const result = send(data);
+  try {
+    const response = await Promise.race([result,started.promise.then(nextTurn)]);
+    assert.equal(response?.status,502);
+    assert.deepEqual(await response.json(),{error:'mail_send_uncertain'});
+  } finally {
+    late.resolve(Response.json({sentCopy:true}));
+    await result;
+  }
+  assert.deepEqual(receipts().map(row => row.state),['uncertain']);
+  assert.equal((await send(data)).status,409);
+});
