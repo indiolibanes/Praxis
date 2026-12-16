@@ -1,3 +1,4 @@
+import type { MailFlag } from '../../../web/praxis/mail-api.mjs';
 import type { Database } from '../../persistence-types';
 import type { Recognition } from './recognition';
 
@@ -36,7 +37,7 @@ const asIso = (value: number) => new Date(value).toISOString();
 const sourceTable = 'praxis_watchdog_mail_sources';
 const evidenceTable = 'praxis_watchdog_evidence';
 
-async function gatewayCall<T>(env: Environment, flag: string, input: object, fetcher: typeof fetch) {
+async function gatewayCall<T>(env: Environment, flag: MailFlag, input: object, fetcher: typeof fetch) {
   const gateway = mailGateway(env,flag);
   if (!gateway) throw new Error('watchdog_mail_unavailable');
   const response = await requestMailGateway(gateway,{

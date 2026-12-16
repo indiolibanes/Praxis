@@ -5,7 +5,7 @@ type Write = Statement<Row>;
 type Guard = { guard: string; args: string[] };
 type Receipt = { request_hash: string; response_json: string };
 type Outcome = { id: string; revision: number; status?: string; state?: string; merged_id?: string; unchanged?: boolean };
-type Reply = (Outcome & {receipt_id: string}) | {error: string};
+type Reply = (Outcome & {receipt_id: string; error?: never}) | {error: string};
 type Job = { company?: string; role?: string; platform?: string; external_job_id?: string; job_url?: string; id?: string };
 type Merge = {
   key?: string; source_id: string; target_id: string; source_revision: number;

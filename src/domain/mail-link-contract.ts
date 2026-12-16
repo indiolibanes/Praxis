@@ -1,5 +1,5 @@
 export const linkBase = '/api/praxis-mail-links/v1/';
-export const uuid = (value: unknown) => typeof value === 'string' &&
+export const uuid = (value: unknown): value is string => typeof value === 'string' &&
   /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(value);
 export const mailStatuses = ['screening','interview','technical_assessment','offer','rejected','closed_without_response'];
 export const activeStatuses = ['submitted','screening','interview','technical_assessment','offer'];

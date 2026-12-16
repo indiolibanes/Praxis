@@ -8,7 +8,7 @@ type DraftInput = {
 };
 type Query = DraftInput & {
   since?: unknown; before?: string | null; cursor?: unknown; folder?: unknown; validity?: unknown;
-  uid?: string; index?: string; read?: unknown;
+  uid?: string | undefined; index?: string | undefined; read?: unknown;
 };
 
 import { scanQuery } from './watchdog/mail-contract';
@@ -120,6 +120,8 @@ function uid(value: string | null | undefined) {
   return Number(value);
 }
 
+export function folderQuery(action: 'send' | 'send-rich', query: Query): ReturnType<typeof sendInput>;
+export function folderQuery(action: string, query: Query): object;
 export function folderQuery(action: string, query: Query) {
   if (action === 'watchdog-scan') return { ...scanQuery(query),folder:'INBOX' };
   if (action === 'verify' || action === 'list-folders') return {};
