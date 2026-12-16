@@ -2,3 +2,49 @@
 declare module 'node:crypto' {
   export function timingSafeEqual(left: Uint8Array, right: Uint8Array): boolean;
 }
+
+declare module 'node:http' {
+  export interface IncomingMessage {
+    method: string;
+    url: string;
+    headers: Record<string, string | string[] | undefined>;
+  }
+  export interface ServerResponse {
+    headersSent: boolean;
+    writeHead(status: number, headers: Record<string, string>): this;
+    end(): void;
+  }
+  export function createServer(
+    options: { requestTimeout: number; headersTimeout: number },
+    handle: (request: IncomingMessage, response: ServerResponse) => Promise<void>,
+  ): { listen(port: number, host: string): void };
+}
+
+declare module 'node:stream' {
+  export class Readable {
+    static toWeb(input: import('node:http').IncomingMessage): ReadableStream<Uint8Array>;
+    static fromWeb(body: ReadableStream<Uint8Array>): Readable;
+  }
+}
+
+declare module 'node:stream/promises' {
+  export function pipeline(input: import('node:stream').Readable, output: import('node:http').ServerResponse): Promise<void>;
+}
+
+declare module 'node:url' {
+  export function pathToFileURL(path: string): URL;
+}
+
+declare module 'node:tls' {
+  export interface Socket {
+    readonly authorized: boolean;
+    destroy(error?: Error): void;
+    once(event: 'error', listener: (error: Error) => void): void;
+    once(event: 'secureConnect', listener: () => void): void;
+    removeListener(event: 'error', listener: (error: Error) => void): void;
+    removeListener(event: 'secureConnect', listener: () => void): void;
+  }
+  export function connect(options: {
+    host: string; port: number; servername: string; rejectUnauthorized: true;
+  }): Socket;
+}
