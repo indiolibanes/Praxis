@@ -101,7 +101,7 @@ export async function sendRadarDigest(db: Database, profile: Recipient, status: 
   return 'sent';
 }
 
-export async function deliverRadar(db: Database, status: Status, now: Date, mail: Mail, fetcher?: typeof fetch) {
+export async function deliverRadar(db: Database, status: Status, now: Date, mail: { [K in keyof Mail]: Mail[K] | undefined }, fetcher?: typeof fetch) {
   await db.prepare(`UPDATE praxis_radar_deliveries SET state='abandoned',payload=NULL,finished_at=?
     WHERE state='queued' AND created_at<=?`).bind(now.toISOString(), new Date(now.getTime() - 12 * hour).toISOString()).run();
   if (!mail.key || !mail.from) return;
@@ -110,7 +110,7 @@ export async function deliverRadar(db: Database, status: Status, now: Date, mail
     WHERE p.email_enabled=1 AND a.role='member' AND a.status='active' ORDER BY p.account_id`).all();
   for (const row of results) {
     try {
-      await sendRadarDigest(db, { ...JSON.parse(row.settings) as Omit<Profile, "email">, ...row }, status, now, mail, fetcher);
+      await sendRadarDigest(db, { ...JSON.parse(row.settings) as Omit<Profile, "email">, ...row }, status, now, mail as Mail, fetcher);
     } catch {
       console.warn('Praxis radar digest could not complete; retrying on the next scheduled run.');
     }

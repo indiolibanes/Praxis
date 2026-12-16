@@ -311,7 +311,7 @@ async function partnerFeed(source: Partner, fetcher: typeof fetch, now: Date) {
   return { items:payload.items, complete:payload.complete && radarDay(new Date(observed)) === radarDay(now), checkedAt:observed };
 }
 
-export function radarSources(env: Record<string, string | undefined>) {
+export function radarSources(env: { PRAXIS_RADAR_SOURCES?: string; [binding: string]: unknown }) {
   const configs: Config[] = JSON.parse(env.PRAXIS_RADAR_SOURCES || '[]');
   if (!Array.isArray(configs) || configs.length > 12) throw new TypeError('Invalid radar sources');
   const output: RadarSource[] = states.map(uf => ({ id:'pncp-' + uf.toLowerCase(), label:'PNCP · ' + uf, uf, kind:'pncp' }));

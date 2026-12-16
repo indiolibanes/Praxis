@@ -1,4 +1,4 @@
-// Keep the existing Pages and gateway entry points loadable without a TS loader.
+// Keep the existing Pages, scheduled Worker and gateway entry points loadable without a TS loader.
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -8,7 +8,7 @@ const root = new URL('../web/', import.meta.url);
 
 export async function mailRuntimeFiles() {
   const outputs = new Map();
-  for (const directory of ['mail', 'praxis']) {
+  for (const directory of ['mail', 'praxis', 'radar']) {
     const entries = await readdir(new URL(directory + '/', root));
     for (const name of entries.sort()) {
       if (!name.endsWith('.mts') || name.endsWith('.d.mts')) continue;
