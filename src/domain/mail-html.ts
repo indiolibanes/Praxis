@@ -1,7 +1,7 @@
 import type { DefaultTreeAdapterMap } from 'parse5';
 // parse5 also returns comments. A missing tag skips them before attribute access.
 type ParsedNode = Partial<DefaultTreeAdapterMap['element']> & {nodeName: string; value?: string};
-type Part = {text: string} | {tag: string; attrs: Record<string,string>; styling: Record<string,string>; children: Part[]};
+type Part = {text: string; tag?: never; children?: never} | {tag: string; attrs: Record<string,string>; styling: Record<string,string>; children: Part[]};
 import { parseFragment } from 'parse5';
 import { validMailHostname } from './mail-providers';
 
