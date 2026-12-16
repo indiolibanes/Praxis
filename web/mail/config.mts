@@ -2,7 +2,7 @@ type MailboxConfig = {
   id: string; address: string; protocol: string; secretBinding: string;
   host?: unknown; login?: unknown; oauth?: unknown; sessionUrl?: string; apiOrigin?: string;
 };
-type Connection = { id: string; address: string; secret: string } & (
+export type Connection = { id: string; address: string; secret: string } & (
   { protocol: 'imap'; host: string; user: string; oauth: boolean } |
   { protocol: 'jmap'; sessionUrl: string; apiOrigin: string }
 );
