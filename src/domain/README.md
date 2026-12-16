@@ -41,9 +41,8 @@ queued digest invalidation and exact synthetic provider requests.
 
 Stage 17 covers the remaining Watchdog modules. Subscription validation,
 calendar projections, financial summaries, evidence recognition, storage,
-scheduled alerts and delivery use the strict domain project. The Webmail
-account, gateway and JSON helpers remain JavaScript with declarations for
-the calls Watchdog uses. The declarations describe expected shapes only.
+scheduled alerts and delivery use the strict domain project. At this stage the Webmail
+account, gateway and JSON helpers still used JavaScript declarations.
 The runtime still validates evidence and checks account and revision guards.
 Run `node --test tests/watchdog-domain.test.mjs` for synthetic tests of FX,
 local dates, ambiguous mail, stale writes and repeated alerts.
@@ -59,3 +58,18 @@ message and attachment bounds, streaming byte limits, malformed UTF-8 and
 the requirement for verified Access callbacks. The checks use synthetic
 inputs. Pages handlers, gateway adapters and deployment branches are
 separate from this inventory.
+
+Stage 19 extends the strict domain project to the four Pages mail modules
+under web/praxis/ and the gateway configuration in web/mail/config.mts.
+Edit their .mts sources and run `node scripts/mail-runtime.mjs --write`.
+The generator rewrites typed domain imports to the existing public ESM
+paths. Watchdog now resolves the mailbox and gateway implementations
+directly, replacing two temporary declarations. Callers still load .mjs
+without a TypeScript loader.
+
+Run `node scripts/mail-runtime.mjs`, `npm run typecheck` and `npm test`.
+The delivery tests use SQLite and an injected service binding. They cover
+credential binding, authorization, confirmation, pending and uncertain
+sends, and rejection of rich messages by an older gateway. They do not
+contact mail providers. Gateway dispatch, network transports and the
+production deployment branch are outside this change.
