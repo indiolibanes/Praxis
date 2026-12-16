@@ -53,3 +53,10 @@ test('forwarded subjects in all three languages suppress mail suggestions, after
   for (const reply of ['R:','RES:','Re:','RE: RE:']) assert.equal(check(reply+' Interview invitation ACME').status,'interview',reply);
   assert.equal(check('Interview invitation ACME: I confirm').status,'interview');
 });
+
+test('suppress do-not-reply sender tokens without matching unrelated addresses', () => {
+  for (const user of ['donotreply','DO-NOT-REPLY','jobs+donotreply','do-not-reply.eu'])
+    assert.deepEqual(check('Interview invitation ACME',user+'@acme.test'),{matches:[],status:null});
+  for (const address of ['adonotreply@acme.test','donotreplying@acme.test','hr@donotreply.test'])
+    assert.equal(check('Interview invitation ACME',address).status,'interview');
+});
