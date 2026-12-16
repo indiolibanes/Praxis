@@ -125,3 +125,27 @@ test('scheduled mail stores a checkpoint atomically, deduplicates across provide
   assert.equal((await mailEvidenceList(db,account))[0].source_count,1);
   assert.equal(db.sql.prepare("SELECT COUNT(*) AS n FROM praxis_watchdog_mail_sources WHERE mailbox_id='mail-b'").get().n,0);
 });
+
+test('IMAP scan rejects invalid boundaries and failed searches without advancing the cursor', async () => {
+  const query = {since:earlier,cursor:{protocol:'imap',validity:'7',uid:4}};
+  const client = {search:async () => false};
+  const read = () => assert.fail('unexpected message read');
+  for (const mailbox of [{uidValidity:0n,uidNext:6},{uidValidity:7n,uidNext:0x100000001}]) {
+    await assert.rejects(scanImap(client,mailbox,query,read),/mail_scan_invalid_uid/);
+  }
+  await assert.rejects(scanImap(client,{uidValidity:7n,uidNext:6},query,read),/mail_scan_search_failed/);
+  const idle = await scanImap(client,{uidValidity:7n,uidNext:5},query,read);
+  assert.deepEqual(idle,{entries:[],cursor:query.cursor,more:false});
+});
+
+test('IMAP scan filters out-of-window UIDs and reads matching messages in ascending order', async () => {
+  const query = {since:earlier,cursor:{protocol:'imap',validity:'7',uid:4}};
+  const seen = [];
+  const client = {search:async () => [8,4,6,5.5,9,5]};
+  const result = await scanImap(client,{uidValidity:7n,uidNext:9},query,async (uid,validity) => {
+    seen.push([uid,validity]);
+    return null;
+  });
+  assert.deepEqual(seen,[[5,'7'],[6,'7'],[8,'7']]);
+  assert.deepEqual(result,{entries:[],cursor:{protocol:'imap',validity:'7',uid:8},more:false});
+});
