@@ -44,3 +44,12 @@ test('mail references preserve case, scope and a single bounded header', async (
     assert.equal(await messageReference('a',bad),null);
   }
 });
+
+test('forwarded subjects in all three languages suppress mail suggestions, after any reply prefixes', () => {
+  // Outlook in Italian forwards with "I:" and replies with "R:"; Portuguese uses "ENC:" and "RES:" (S10 audit, phase 4).
+  for (const prefix of ['I:','R: I:','RE: I:','Inoltro:','ENC:','RES: ENC:','Res: Fwd:','Fw:','FWD:','Re: Re: Fw:']) {
+    assert.deepEqual(check(prefix+' Interview invitation ACME'),{matches:[],status:null},prefix);
+  }
+  for (const reply of ['R:','RES:','Re:','RE: RE:']) assert.equal(check(reply+' Interview invitation ACME').status,'interview',reply);
+  assert.equal(check('Interview invitation ACME: I confirm').status,'interview');
+});
