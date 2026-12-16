@@ -285,3 +285,31 @@ test('InfoJobs checks the original listing ID and preserves calendar-only deadli
     posting('absent',{url:'https://www.infojobs.com.br/vagas-de-emprego-eletricista.aspx'}),
   ])), /identify a listing/);
 });
+
+test('resume size is cumulative across chunks and cancellation does not delay the 413 response', {timeout:5000}, async () => {
+  let cancelled = false;
+  let finish;
+  const pending = new Promise(resolve=>{finish=resolve;});
+  const body = new ReadableStream({
+    start(controller) {
+      const first = new Uint8Array(3*1024*1024);
+      first.set(new TextEncoder().encode('%PDF-'));
+      controller.enqueue(first);
+      controller.enqueue(new Uint8Array(2*1024*1024));
+      controller.enqueue(new Uint8Array(1));
+    },
+    cancel() { cancelled=true; return pending; },
+  });
+  const request = new Request('https://praxis.indiolibanes.dev/api/praxis-radar/v1/resume',{
+    method:'PUT',body,duplex:'half',headers:{'Content-Type':'application/pdf','X-Praxis-Filename':'fixture.pdf'},
+  });
+  let writes=0;
+  const env = {PRAXIS_PERSONAL_RADAR:'true',PRAXIS_RADAR_RESUMES:{put(){writes++;}}};
+  try {
+    const response = await radarApi(request,env,{role:'member',account:'acct_fixture'},'resume');
+    assert.equal(response.status,413);
+    assert.deepEqual(await response.json(),{error:'radar_file_size'});
+    assert.equal(cancelled,true);
+    assert.equal(writes,0);
+  } finally {finish();}
+});

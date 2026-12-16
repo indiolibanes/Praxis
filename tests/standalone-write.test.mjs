@@ -414,3 +414,84 @@ test('Watchdog isolates records through the real gate and preserves career data'
     ? { bind: () => ({ first: async () => ({ ...a, role: 'reader', status: 'active' }) }) } : prepare(sql));
   await denied(memberA, erase, 405);
 });
+
+test('Radar accepts exactly 5 MiB and preserves that file after an oversized replacement', async t => {
+  const {expect,bucket} = await fixture(t);
+  const put = t.mock.method(bucket,'put');
+  const limit = 5*1024*1024;
+  const bytes = new Uint8Array(limit);
+  bytes.set(pdf);
+  bytes[limit-1] = 42;
+  const saved = await expect(memberA,file,upload(bytes,'limit.PDF'));
+  assert.deepEqual(await saved.json(),{resume:{name:'limit.PDF',size:limit}});
+  const tooLarge = new Uint8Array(limit+1);
+  tooLarge.set(pdf);
+  const rejected = await expect(memberA,file,upload(tooLarge),413);
+  assert.deepEqual(await rejected.json(),{error:'radar_file_size'});
+  assert.equal(put.mock.callCount(),1);
+  assert.deepEqual(new Uint8Array(await (await expect(memberA,file)).arrayBuffer()),bytes);
+});
+
+test('Radar checks the DOCX document size and path before replacing an existing resume', async t => {
+  const {expect,bucket} = await fixture(t);
+  const put = t.mock.method(bucket,'put');
+  const type = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  const archive = (size,path='word/document.xml') => zipSync({[path]:new Uint8Array(size)});
+  const exact = archive(4_000_000);
+  await expect(memberA,file,upload(exact,'valid.DOCX',type));
+  for (const bytes of [archive(4_000_001),archive(50,'word/other.xml'),pdf]) {
+    const rejected = await expect(memberA,file,upload(bytes,'replacement.docx',type),400);
+    assert.deepEqual(await rejected.json(),{error:'radar_invalid'});
+  }
+  assert.equal(put.mock.callCount(),1);
+  assert.deepEqual(new Uint8Array(await (await expect(memberA,file)).arrayBuffer()),exact);
+});
+
+test('Radar downloads encode filenames and expose no bytes in profile metadata', async t => {
+  const {expect} = await fixture(t);
+  const name = "Currículo (A)'*.pdf";
+  await expect(memberA,file,upload(pdf,encodeURIComponent(name)));
+  const response = await expect(memberA,file);
+  assert.equal(response.headers.get('content-disposition'),
+    "attachment; filename*=UTF-8''Curr%C3%ADculo%20%28A%29%27%2a.pdf");
+  assert.equal(response.headers.get('content-type'),'application/pdf');
+  assert.equal(response.headers.get('cache-control'),'private, no-store');
+  assert.equal(response.headers.get('x-content-type-options'),'nosniff');
+  const own = await (await expect(memberA,profile)).json();
+  assert.deepEqual(own.resume,{name,size:pdf.byteLength});
+  assert.doesNotMatch(JSON.stringify(own),/Synthetic resume|%PDF-/);
+  assert.equal((await (await expect(memberB,profile)).json()).resume,null);
+});
+
+test('Radar denies non-pilot reads before consulting storage', async t => {
+  const {expect,bucket} = await fixture(t);
+  const reads = ['get','head'].map(key=>t.mock.method(bucket,key));
+  for (const path of [profile,file]) {
+    await expect(owner,path,{},404);
+    await expect(memberA,path,{bindings:{PRAXIS_PERSONAL_RADAR:'false'}},404);
+    await expect(memberA,path,{bindings:{PRAXIS_RADAR_RESUMES:undefined}},404);
+  }
+  for (const read of reads) assert.equal(read.mock.callCount(),0);
+});
+
+test('Radar maps storage outages to a private error without exposing the key or provider message', async t => {
+  const {expect,bucket} = await fixture(t);
+  for (const [method,path,options] of [['head',profile,{}],['get',file,{}],['put',file,upload(pdf)],['delete',file,{method:'DELETE'}]]) {
+    const failure = t.mock.method(bucket,method,async key=>{throw new Error('provider fixture '+key);});
+    const response = await expect(memberA,path,options,503);
+    assert.deepEqual(await response.json(),{error:'service_unavailable'});
+    assert.equal(response.headers.get('cache-control'),'private, no-store');
+    assert.equal(failure.mock.callCount(),1);
+  }
+});
+
+test('Radar rejects profile account overrides and keeps the previous revision and opt-in', async t => {
+  const {expect,persisted,b} = await fixture(t);
+  await expect(memberA,profile,json({...pilotProfile,revision:0}));
+  const before = persisted();
+  for (const changes of [{account_id:b.id},{account:b.id},{email:'true'},{revision:-1}]) {
+    const rejected = await expect(memberA,profile,json({...pilotProfile,revision:1,email:true,...changes}),400);
+    assert.deepEqual(await rejected.json(),{error:'radar_invalid'});
+  }
+  assert.deepEqual(persisted(),before);
+});
