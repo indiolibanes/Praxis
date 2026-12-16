@@ -43,7 +43,7 @@ export function suggest(subject, sender, applications) {
   const [user,host=''] = sender.toLowerCase().split('@');
   const none = {matches:[],status:null};
   if (/(?:^|[._+-])(?:no[._-]?reply|mailer-daemon)(?:$|[._+-])/.test(user) ||
-      excluded.some(term => contains(text,term)) || /^(?:re\s*:\s*)*(?:fw|fwd|enc|inoltro)\s*:/i.test(subject.trim())) return none;
+      excluded.some(term => contains(text,term)) || /^(?:(?:re|res|r)\s*:\s*)*(?:fw|fwd|enc|i|inoltro)\s*:/i.test(subject.trim())) return none;
   const hits = Object.entries(signals).filter(([,terms]) => terms.some(term => contains(text,term)));
   let rest = ' '+text+' ';
   for (const term of signals.rejected) rest = rest.replaceAll(' '+normalize(term)+' ',' ');
