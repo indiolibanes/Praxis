@@ -8,7 +8,7 @@ const localized = names => ['pt-BR', 'en', 'it'].flatMap(lang => names.map(name 
 const additional = {
   radar: ['failed-removal-during-extraction'],
   watchdog: localized(['lateSave', 'lateSaveFailure']),
-  webmail: localized(['late-rejected', 'late-rejected-replacement']),
+  webmail: localized(['late-rejected', 'late-rejected-replacement', 'account-recovery']),
 };
 
 export function extra(suite, key) {
