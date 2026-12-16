@@ -62,7 +62,7 @@ await Promise.all([
     const name = 'praxis-' + size + '.png';
     return copyFile(resolve(site, 'icons', name), resolve(output, 'assets', name));
   }),
-  copyFile(resolve(site, 'watchdog-sw.js'), resolve(output, 'watchdog-sw.js')),
+  build({ entryPoints: [resolve(site, 'watchdog-sw.ts')], target: 'es2022', outfile: resolve(output, 'watchdog-sw.js') }),
   build({
     ...reactOptions,
     entryPoints: { 'standalone-runtime': resolve(root, 'ui/browser-runtime.ts') },

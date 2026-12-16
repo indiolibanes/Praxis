@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
-import { addDays, canRenew, daysBetween, localDay, nextCycle, renewalAt } from '../src/watchdog/model.mjs';
-import { financialCalendar } from '../src/watchdog/finance.mjs';
-import { adjacentMonth } from '../web/praxis/watchdog-finance.mjs';
-import { formatMoney } from '../web/praxis/watchdog-forms.mjs';
-import { label, lang } from '../web/praxis/watchdog-copy.mjs';
-import { pushSupported } from '../web/praxis/watchdog-notifications.mjs';
+import { addDays, canRenew, daysBetween, localDay, nextCycle, renewalAt } from '../browser/model';
+import { financialCalendar } from '../browser/finance';
+import { adjacentMonth } from '../browser/watchdog-finance';
+import { formatMoney } from '../browser/watchdog-forms';
+import { label, lang } from '../browser/watchdog-copy';
+import { pushSupported } from '../browser/watchdog-notifications';
 
 export interface Money {
   minor: number;
@@ -16,12 +16,13 @@ interface RecordFields {
   documents: { label: string; url: string }[];
 }
 export interface Subscription extends RecordFields {
+  nextRenewalOn?: string; intervalCount?: number; intervalUnit?: string; anchorDay?: number; autoRenew?: boolean; offsets?: number[];
   name: string; logo?: string; logoImage?: string; email?: string; notes?: string;
   category?: string; plan?: string; provider?: string; intent: string;
   trialEndOn?: string; accessEndsOn?: string; managementUrl?: string; cancellationUrl?: string;
 }
 export interface Claim extends RecordFields {
-  subscription_id: string; kind: string; deadlineOn?: string; receivedAmount?: Money;
+  receivedAt?: string; subscription_id: string; kind: string; deadlineOn?: string; receivedAmount?: Money;
 }
 interface Total { amounts: Money[]; brl?: Money; unpriced: number; unconverted: number }
 type Group = Total & { name: string };
@@ -41,11 +42,11 @@ export interface WatchData {
   alerts: { severity: string; subscription_id: string; kind: string; due_on: string; offset_days: number }[];
   settings: { revision: number; timeZone: string; offsets: number[]; retentionDays: number; digest?: string; priorityEmail?: string };
   evidence: { id: string; kind: string; senderDomain?: string; receivedAt?: string; state: string;
-    dates: string[]; amounts: Money[]; ambiguity: boolean }[];
+    dates: string[]; amounts: Money[]; ambiguity: boolean; candidates: unknown[]; confidence: number }[];
   push: { enabled: boolean; publicKey?: string };
   digest: { latest?: { created_at: string; upcoming: number; open_alerts: number } };
 }
-interface EventRow { item: Subscription; on: string; kind: string; days: number; amount?: Money | null }
+interface EventRow { item: Subscription; on: string; kind: string; days: number; amount?: Money | null | undefined }
 const formatter = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(lang, { ...options, timeZone: 'UTC' });
 const short = formatter({ day: 'numeric', month: 'short' });
 const dated = formatter({ day: 'numeric', month: 'short', year: 'numeric' });

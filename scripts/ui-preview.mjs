@@ -49,6 +49,9 @@ for (const [index, [company, role, status]] of applications.entries()) {
     company, role, status, job_url: 'https://example.test/' + (index + 1),
   });
 }
+// Equal match scores fall back to discovery time. Use one instant for this synthetic batch
+// so crossing a millisecond boundary cannot reorder the profile fixture.
+const discoveredAt = new Date().toISOString();
 const discovered = [
   ['Luna Test', 'Eletricista', 'Fixture', 90, 'open'], ['Aurora Test', 'Técnico de manutenção', 'Plataforma Beta', 45, 'open'],
   ['Vesta Test', 'Redator', 'Fixture', undefined, 'unknown'], ['Nox Test', 'Operador', 'Plataforma Beta', 72, 'closed'],
@@ -56,7 +59,7 @@ const discovered = [
 ];
 await ingestOpportunities(db, OWNER_ACCOUNT, { schema_version: 1, run_id: 'preview-fixtures', items: discovered.map(
   ([company, role, platform, relevance, availability], index) => ({ company, role, platform,
-    job_url: 'https://example.test/opportunity-' + (index + 1), discovered_at: new Date().toISOString(), availability,
+    job_url: 'https://example.test/opportunity-' + (index + 1), discovered_at: discoveredAt, availability,
     ...(relevance === undefined ? {} : { relevance }) })) });
 // One opportunity is already handled, so the "handled" view and the default view differ.
 const rhea = (await listOpportunities(db, OWNER_ACCOUNT, 0, true)).items.find(item => item.company === 'Rhea Test');

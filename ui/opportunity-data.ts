@@ -3,7 +3,7 @@ import { requestPraxis } from './http';
 import { dateLabel } from './refresh';
 import { salaryRange } from './format';
 import { canMatch, matchOpportunity } from './match';
-import { experienceMonths } from '../shared/praxis-resume-assist.mjs';
+import { experienceMonths } from '../browser/praxis-resume-assist';
 
 export const opportunityApi = '/api/praxis-opportunities/v1/';
 export const opportunityUrl = '?view=opportunities';

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { mailConnection, providerNames } from '../src/mail-providers.mjs';
+import { mailConnection, providerNames } from '../browser/mail-providers';
 import { s, providers, api, explain, type Account } from './mail-copy';
 export type AccountScreen = { kind: 'providers' | 'manage' | 'add' } | { kind: 'remove'; account: Account };
 type Props = {

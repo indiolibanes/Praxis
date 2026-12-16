@@ -1,13 +1,13 @@
 import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
-import { label, lang } from '../web/praxis/watchdog-copy.mjs';
+import { label, lang } from '../browser/watchdog-copy';
 import { requestPraxis } from './http';
-import { evidenceDraft, matchService } from '../web/praxis/watchdog-inbox.mjs';
-import { enablePush, disablePush } from '../web/praxis/watchdog-notifications.mjs';
-import { adjacentMonth } from '../web/praxis/watchdog-finance.mjs';
+import { evidenceDraft, matchService } from '../browser/watchdog-inbox';
+import { enablePush, disablePush } from '../browser/watchdog-notifications';
+import { adjacentMonth } from '../browser/watchdog-finance';
 import { action, empty, panels, type PanelState, type Sources, type WatchData } from './WatchPanels';
 
 export { label, lang };
-import { fillDraft, readCase, readLedger, readSettings, readSubscription } from '../web/praxis/watchdog-forms.mjs';
+import { fillDraft, readCase, readLedger, readSettings, readSubscription } from '../browser/watchdog-forms';
 import { editorFields, settingsFields, type Editor } from './WatchForms';
 
 const base = '/api/praxis-watchdog/v1/';
@@ -215,7 +215,7 @@ export function Watchdog() {
   }
   function click(event: MouseEvent<HTMLDivElement>) {
     if ((event.target as Element).closest('[data-dialog-action="draft"]') && data && editor?.type === 'case') {
-      try { fillDraft(dialog.current!.querySelector('form'), data.subscriptions, editor.item); }
+      try { fillDraft(dialog.current!.querySelector('form')!, data.subscriptions, editor.item); }
       catch { setMessage(label('saveError')); }
       return;
     }
