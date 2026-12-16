@@ -1,8 +1,9 @@
 import type { Database, Row } from '../../persistence-types';
-import type { Preferences, Subscription } from './model';
+import type { Preferences, Subscription, dispute, transaction } from './model';
 
 type Stored = Row & { data: string };
 type Metadata = { id: string; revision: number; created_at: string; updated_at: string };
+type Linked<T> = T & { id: string; subscription_id: string };
 type RecordData = Subscription & Metadata;
 
 import { defaultSettings } from './model';
@@ -36,8 +37,10 @@ export async function getRecord(db: Database, table: string, account: string, id
   return db.prepare<Stored>(`SELECT * FROM ${table} WHERE account_id=? AND id=?`).bind(account,id).first();
 }
 export function listRecords(db: Database, table: typeof tables.subscriptions, account: string): Promise<RecordData[]>;
-export function listRecords(db: Database, table: string, account: string, id?: string): Promise<Record<string, unknown>[]>;
-export async function listRecords(db: Database, table: string, account: string, id?: string) {
+export function listRecords(db: Database, table: typeof tables.cases, account: string): Promise<Linked<ReturnType<typeof dispute>>[]>;
+export function listRecords(db: Database, table: typeof tables.ledger, account: string): Promise<Linked<ReturnType<typeof transaction>>[]>;
+export function listRecords(db: Database, table: string, account: string, id?: string | null): Promise<Record<string, unknown>[]>;
+export async function listRecords(db: Database, table: string, account: string, id?: string | null) {
   const filter = id == null ? '' : ' AND subscription_id=?';
   const args = id == null ? [account] : [account,id];
   const { results } = await db.prepare<Stored>(`SELECT * FROM ${table} WHERE account_id=?${filter} ORDER BY created_at DESC,id`)

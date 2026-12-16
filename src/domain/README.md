@@ -73,3 +73,11 @@ credential binding, authorization, confirmation, pending and uncertain
 sends, and rejection of rich messages by an older gateway. They do not
 contact mail providers. Gateway dispatch, network transports and the
 production deployment branch are outside this change.
+
+Stages 20–23 added the gateway, transports, read-only adapters and Webmail
+workspace to the same strict project. Stage 24 adds the Watchdog Pages API.
+Edit web/praxis/watchdog-api.mts and regenerate it with
+`node scripts/mail-runtime.mjs --write`. The generator covers both web/mail
+and web/praxis. The runtime test enumerates the expected modules, checks
+their generated text and imports each public ESM path. Use
+`node scripts/domain-runtime.mjs` to check the separate domain inventory.

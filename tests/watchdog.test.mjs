@@ -139,3 +139,111 @@ test('account isolation, same-origin writes, masked payments, and explicit erasu
   assert.ok(Object.values((await api(db,'data')).body).every(items => items.length === 0));
   assert.equal((await api(db,'subscriptions/'+id,'GET',null,member)).body.name,'Independent');
 });
+
+async function registry(t) {
+  const db = d1({schema});
+  t.after(() => db.sql.close());
+  await setup(db);
+  assert.equal((await api(db,'subscriptions','POST',{id,data:initial})).status,201);
+  return db;
+}
+
+test('Watchdog calendar accepts the 366-day boundary and excludes other accounts', async t => {
+  const db = await registry(t);
+  const range = 'calendar?from=2028-01-01&to=2029-01-01';
+  const calendar = await api(db,range);
+  assert.equal(calendar.status,200);
+  assert.ok(calendar.body.items.some(item=>item.subscriptionId===id && item.service===initial.name));
+  assert.deepEqual((await api(db,range,'GET',null,member)).body.items,[]);
+  for (const dates of ['from=2028-01-01&to=2029-01-02','from=2028-02-29&to=2028-02-28','from=2028-02-30&to=2028-03-01']) {
+    assert.equal((await api(db,'calendar?'+dates)).status,400);
+  }
+});
+
+test('ledger date and instant limits follow the account day and the exact current instant', async t => {
+  const db = await registry(t);
+  const at = new Date('2028-02-27T02:00:00Z');
+  const post = (key,occurredAt) => api(db,'ledger','POST',{id:key,subscriptionId:id,
+    data:{kind:'charge',amount:initial.amount,occurredAt}},owner,origin,at);
+  assert.equal((await post('fixture_day_01','2028-02-27')).status,400);
+  assert.equal((await post('fixture_time_01','2028-02-27T02:00:00.001Z')).status,400);
+  assert.equal((await post('fixture_day_01','2028-02-26')).status,201);
+  assert.equal((await post('fixture_time_01',at.toISOString())).status,201);
+  assert.equal((await api(db,'ledger?subscriptionId='+id)).body.items.length,2);
+  assert.deepEqual((await api(db,'ledger?subscriptionId='+id,'GET',null,member)).body.items,[]);
+});
+
+test('confirmed refund amounts and timestamps cannot be rewritten', async t => {
+  const db = await registry(t);
+  const data = {kind:'refund',status:'received',amount:initial.amount,
+    receivedAmount:{minor:3900,currency:'BRL'},receivedAt:now.toISOString()};
+  const create = value => api(db,'cases','POST',{id:caseId,subscriptionId:id,data:value});
+  assert.equal((await create({...data,receivedAt:new Date(+now+1).toISOString()})).status,400);
+  assert.equal((await create(data)).status,201);
+  for (const change of [{receivedAmount:initial.amount},{receivedAt:new Date(+now-1).toISOString()},
+    {amount:{minor:5100,currency:'BRL'}}]) {
+    const result = await api(db,'cases/'+caseId,'PUT',{revision:1,data:{...data,...change}});
+    assert.equal(result.status,409);
+    assert.equal(result.body.error,'receipt_already_confirmed');
+  }
+  const saved = (await api(db,'cases/'+caseId)).body;
+  assert.equal(saved.revision,1);
+  assert.equal(saved.receivedAmount.minor,3900);
+  assert.equal((await api(db,'summary')).body.refunded.brl.minor,3900);
+});
+
+test('snoozing enforces both time boundaries and cannot reopen a resolved alert', async t => {
+  const db = await registry(t);
+  const [row] = (await api(db,'alerts')).body.items;
+  const key = {subscriptionId:id,kind:row.kind,dueOn:row.due_on,offsetDays:row.offset_days};
+  const snooze = ms => api(db,'alerts','PATCH',{...key,action:'snoozed',until:new Date(+now+ms).toISOString()});
+  const limit = 30*86400000;
+  assert.equal((await snooze(0)).status,400);
+  assert.equal((await snooze(limit+1)).status,400);
+  assert.equal((await snooze(limit)).status,200);
+  assert.deepEqual((await api(db,'alerts')).body.items,[]);
+  const resolve = () => api(db,'alerts','PATCH',{...key,action:'resolved'});
+  assert.equal((await resolve()).status,200);
+  assert.equal((await resolve()).status,200);
+  assert.equal((await snooze(1000)).status,409);
+});
+
+test('a stale delete cannot remove a revision or its linked case', async t => {
+  const db = await registry(t);
+  await api(db,'cases','POST',{id:caseId,subscriptionId:id,data:{kind:'refund'}});
+  const path = 'subscriptions/'+id;
+  assert.equal((await api(db,path,'PUT',{revision:1,data:{...initial,name:'Updated'}})).status,200);
+  assert.equal((await api(db,path,'DELETE',{revision:1})).status,409);
+  assert.equal((await api(db,path,'DELETE',{revision:2},member)).status,404);
+  assert.equal((await api(db,'cases/'+caseId)).status,200);
+  assert.equal((await api(db,path)).body.revision,2);
+});
+
+test('evidence review is account scoped and only an identical decision replays', async t => {
+  const db = await registry(t);
+  const ref = 'a'.repeat(64);
+  const insert = db.sql.prepare(`INSERT INTO praxis_watchdog_evidence
+    (account_id,id,content_key,data,created_at,updated_at) VALUES(?,?,?,'{}',?,?)`);
+  for (const actor of [owner,member]) insert.run(actor.account,ref,ref,now.toISOString(),now.toISOString());
+  const decide = (actor,state) => api(db,'evidence/'+ref,'PATCH',{state},actor);
+  assert.equal((await decide(owner,'pending')).status,400);
+  assert.equal((await decide(owner,'reviewed')).status,200);
+  assert.equal((await decide(owner,'reviewed')).status,200);
+  assert.equal((await decide(owner,'dismissed')).status,404);
+  assert.equal((await decide(member,'dismissed')).status,200);
+  const state = db.sql.prepare('SELECT state FROM praxis_watchdog_evidence WHERE account_id=? AND id=?');
+  assert.equal(state.get(owner.account,ref).state,'reviewed');
+  assert.equal(state.get(member.account,ref).state,'dismissed');
+});
+
+test('disabled mail and push integrations refuse writes without reaching a provider', async t => {
+  const provider = t.mock.method(globalThis,'fetch',async () => { throw new Error('unexpected provider call'); });
+  const db = await registry(t);
+  assert.deepEqual((await api(db,'mail-sources')).body,{enabled:false,items:[]});
+  for (const [path,error] of [['mail-sources','mail_unavailable'],['push','push_unavailable']]) {
+    const result = await api(db,path,'PUT',{});
+    assert.equal(result.status,503);
+    assert.equal(result.body.error,error);
+  }
+  assert.equal(provider.mock.callCount(),0);
+});
