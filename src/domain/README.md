@@ -31,3 +31,10 @@ existing ESM entry points. Run `node --test tests/lifecycle-domain.test.mjs`
 for synthetic checks of alternate URLs, account isolation, explicit
 confirmation, stale revisions, idempotency and cancelled posting checks.
 These checks inject responses and do not contact providers.
+
+Stage 16 covers Radar profiles, collection adapters, catalog reconciliation,
+digest delivery and structured résumés. The résumé module imports the
+existing experience calculator from shared/. The generator adjusts the
+relative import for the emitted file. Run
+`node --test tests/radar-resume-domain.test.mjs` to check the career brief,
+queued digest invalidation and exact synthetic provider requests.
