@@ -8,8 +8,8 @@ import { validateApplication } from '../src/validation.mjs';
 import { scanQuery, scanResult } from '../src/watchdog/mail-contract.mjs';
 
 const modules = [
-  'accounts', 'applications', 'job-identity', 'knowledge-service', 'limits-contract', 'mail-application-rules', 'mail-attachments', 'mail-html',
-  'mail-link-contract', 'mail-providers', 'markdown-export', 'personal-profile', 'validation', 'watchdog/contract', 'watchdog/mail-contract',
+  'accounts', 'application-lifecycle', 'applications', 'job-identity', 'knowledge-service', 'limits-contract', 'mail-application-rules', 'mail-attachments', 'mail-html',
+  'mail-link-contract', 'mail-providers', 'markdown-export', 'opportunities', 'personal-profile', 'posting-availability', 'validation', 'watchdog/contract', 'watchdog/mail-contract',
   'watchdog/templates',
 ];
 
