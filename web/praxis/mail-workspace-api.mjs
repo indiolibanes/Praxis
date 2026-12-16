@@ -35,22 +35,36 @@ const providerErrors = {
   not_found: 404,
   rate_limited: 429
 };
+async function withinDeadline(pending, signal) {
+  let abort;
+  const expired = new Promise((_, reject) => {
+    abort = () => reject(signal.reason);
+    if (signal.aborted) abort();
+    else signal.addEventListener("abort", abort, { once: true });
+  });
+  try {
+    return await Promise.race([expired, pending]);
+  } finally {
+    signal.removeEventListener("abort", abort);
+  }
+}
 async function provider(gateway, env, fetcher, account, action, box, query = {}) {
   const sending = action === "send" || action === "send-rich";
   const unavailable = () => sending ? new WebmailError("mail_send_uncertain", 502) : providerUnavailable();
+  const signal = AbortSignal.timeout(sending ? 35e3 : 15500);
   let response;
   try {
-    response = await requestMailGateway(gateway, {
+    response = await withinDeadline(requestMailGateway(gateway, {
       method: "POST",
       redirect: "error",
-      signal: AbortSignal.timeout(sending ? 35e3 : 15500),
+      signal,
       headers: {
         Authorization: "Bearer " + env.PRAXIS_MAIL_GATEWAY_TOKEN,
         "Content-Type": "application/json",
         ...action === "send-rich" ? { "X-Praxis-Mail-Mode": "rich" } : {}
       },
       body: JSON.stringify({ mode: "workspace", account, action, box, query })
-    }, fetcher);
+    }, fetcher), signal);
   } catch {
     throw unavailable();
   }
@@ -73,7 +87,7 @@ async function provider(gateway, env, fetcher, account, action, box, query = {})
   }
   let value;
   try {
-    value = await readMailJson(response, 800 * 1024);
+    value = await withinDeadline(readMailJson(response, 800 * 1024), signal);
   } catch {
     throw unavailable();
   }

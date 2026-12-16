@@ -23,6 +23,22 @@ const providerErrors = {
   not_found:404, rate_limited:429,
 };
 
+// A binding can ignore cancellation, even after returning the response headers.
+// Keep the original signal alive and bound both waits to the same deadline.
+async function withinDeadline<T>(pending: Promise<T>, signal: AbortSignal): Promise<T> {
+  let abort: () => void;
+  const expired = new Promise<never>((_,reject) => {
+    abort = () => reject(signal.reason);
+    if (signal.aborted) abort();
+    else signal.addEventListener('abort',abort,{once:true});
+  });
+  try {
+    return await Promise.race([expired,pending]);
+  } finally {
+    signal.removeEventListener('abort',abort!);
+  }
+}
+
 type ProviderArgs = [gateway: Gateway, env: MailEnvironment, fetcher: typeof fetch, account: string];
 function provider(...args: [...ProviderArgs, action: 'verify', box: Box]): Promise<GatewayReply>;
 function provider(...args: [...ProviderArgs, action: 'send' | 'send-rich', box: Box,
@@ -32,14 +48,15 @@ async function provider(gateway: Gateway, env: MailEnvironment, fetcher: typeof 
   action: 'verify' | 'send' | 'send-rich' | ReadAction, box: Box, query: object = {}) {
   const sending = action === 'send' || action === 'send-rich';
   const unavailable = () => sending ? new WebmailError('mail_send_uncertain',502) : providerUnavailable();
+  const signal = AbortSignal.timeout(sending ? 35000 : 15500);
   let response;
   try {
-    response = await requestMailGateway(gateway,{
-      method:'POST',redirect:'error',signal:AbortSignal.timeout(sending ? 35000 : 15500),
+    response = await withinDeadline(requestMailGateway(gateway,{
+      method:'POST',redirect:'error',signal,
       headers:{Authorization:'Bearer ' + env.PRAXIS_MAIL_GATEWAY_TOKEN,'Content-Type':'application/json',
         ...(action === 'send-rich' ? {'X-Praxis-Mail-Mode':'rich'} : {})},
       body:JSON.stringify({mode:'workspace',account,action,box,query}),
-    },fetcher);
+    },fetcher),signal);
   } catch {
     throw unavailable();
   }
@@ -60,7 +77,7 @@ async function provider(gateway: Gateway, env: MailEnvironment, fetcher: typeof 
   }
   let value: GatewayReply;
   try {
-    value = await readMailJson(response,800 * 1024);
+    value = await withinDeadline(readMailJson<GatewayReply>(response,800 * 1024),signal);
   } catch {
     throw unavailable();
   }
