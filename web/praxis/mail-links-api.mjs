@@ -84,10 +84,18 @@ export async function mailLinksApi(request, env, identity) {
     check(uuid(mailboxId) && typeof messageRef==='string' && /^[a-f0-9]{64}$/.test(messageRef));
     const owned = await db.prepare('SELECT 1 FROM praxis_webmail_mailboxes WHERE account_id=? AND id=?').bind(account,mailboxId).first();
     if (!owned) return missing();
-    const find = () => db.prepare(`SELECT ${projection} FROM praxis_mail_application_links l
-      WHERE account_id=? AND mailbox_id=? AND message_ref=? AND EXISTS(
-        SELECT 1 FROM applications a WHERE a.account_id=l.account_id AND a.id=l.application_id AND a.merged_into_id IS NULL)`)
-      .bind(account,mailboxId,messageRef).first();
+    const find = async () => {
+      const row = await db.prepare(`SELECT l.link_id AS linkId,l.revision,l.application_id AS applicationId,
+        l.confirmed_event_id IS NOT NULL AS recorded,a.merged_into_id IS NOT NULL AS merged
+        FROM praxis_mail_application_links l
+        JOIN applications a ON a.account_id=l.account_id AND a.id=l.application_id
+        JOIN praxis_webmail_mailboxes m ON m.account_id=l.account_id AND m.id=l.mailbox_id
+        WHERE l.account_id=? AND l.mailbox_id=? AND l.message_ref=?`)
+        .bind(account,mailboxId,messageRef).first();
+      if (!row) return null;
+      const {merged,...link} = row;
+      return merged ? {linkId:link.linkId,revision:link.revision,merged:true} : link;
+    };
     if (lookup) return feedJson({link:await find()});
     check(id(applicationId) && uuid(requestId));
     const created = await db.prepare(`INSERT INTO praxis_mail_application_links(account_id,link_id,mailbox_id,message_ref,application_id)

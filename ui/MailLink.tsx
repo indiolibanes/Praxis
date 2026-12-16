@@ -110,7 +110,7 @@ export function MailLink({reader,mailbox,message,reply,compose}:Props) {
       } else if (link && action==='unlink') {
         await remove(link);
         if (current===generation.current) setLink(undefined);
-      } else if (link && app && action==='record') {
+      } else if (link && !link.merged && app && action==='record') {
         const result = await api('links/'+link.linkId+'/events',{requestId:key.current,confirmed:true,
           applicationRevision:app.revision,linkRevision:link.revision,status:status||null});
         if (current===generation.current) {
@@ -142,7 +142,13 @@ export function MailLink({reader,mailbox,message,reply,compose}:Props) {
     {!action && error && <p role="alert">{failure}</p>}
     {ref===null && <p>{tr('Mensagem sem identificador válido. Use o histórico da candidatura.',
       'No valid message identifier. Use application history.','Identificativo non valido. Usa la cronologia della candidatura.')}</p>}
-    {ref && (link ? <>
+    {ref && (link?.merged ? <>
+      <p data-merged-link="">{tr(
+        'Esta candidatura foi fundida com outra. Desvincule a mensagem antes de vinculá-la novamente.',
+        'This application was merged into another. Unlink the message before linking it again.',
+        'Questa candidatura è stata unita a un’altra. Scollega il messaggio prima di collegarlo di nuovo.')}</p>
+      <div className="mail-actions">{button('unlink')}</div>
+    </> : link ? <>
       <p>{tr('Ligado a candidatura','Linked to application','Collegato alla candidatura')}{' · '}
         {app && <a href={'/?view=applications&app='+app.id+'&lang='+locale}>{describe(app)}</a>}</p>
       {!!link.recorded && <p>{recorded}</p>}

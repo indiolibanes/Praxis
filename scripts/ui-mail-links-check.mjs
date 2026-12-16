@@ -168,6 +168,18 @@ async function exercise(origin, lang, width) {
     await L('[data-action=unlink]').waitFor();
     assert.equal(await L('[data-action=record]').count(),0,'no change to a closed application');
     await state('closed');
+    link={linkId:link.linkId,revision:2,merged:true};
+    await mail();
+    await L('[data-merged-link]').waitFor();
+    assert.deepEqual(await L(panel+' button').evaluateAll(nodes=>nodes.map(n=>n.dataset.action)),['unlink']);
+    assert.equal(await L(panel+' a').count(),0);
+    await enter('[data-action=unlink]');
+    await page.keyboard.press('Escape');
+    assert.equal(deleted,1);
+    await enter('[data-action=unlink]');
+    await enter(submit);
+    await L('[data-action=link]').waitFor();
+    assert.equal(deleted,2);
     noHeader=true;
     const before=requests;
     await mail();
