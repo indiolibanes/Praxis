@@ -1,3 +1,4 @@
+import { readOnly as mailReadOnly } from './mail-links';
 import { useLayoutEffect, useState, useRef } from 'react';
 import {
   s,
@@ -51,7 +52,7 @@ function Avatar({ value }: { value: string }) {
     </span>
   );
 }
-export function Webmail() {
+export function Webmail({access}:{access:import('./mail-links').Access}) {
   const state = useRef(initial()).current;
   const [, update] = useState(0),
     render = () => update((i) => i + 1);
@@ -265,6 +266,7 @@ export function Webmail() {
         <div className="mail-title">
           <img className="mail-mark" src="/assets/mark.svg" alt="" />
           <h2 id="praxis-mail-title">{s.heading}</h2>
+          {access==="reader" && !active && <p>{mailReadOnly}</p>}
         </div>
         <div className="mail-actions">
           <button type="button" className="mail-button mail-primary" disabled={!active} onClick={() => compose()}>
@@ -431,7 +433,7 @@ export function Webmail() {
               {'from' in reading ? (
                 <MailReader
                   key={state.readerId + String(reading.unread)}
-                  message={reading}
+                  access={access} mailbox={active?.id} message={reading}
                   url={(suffix) => base + messageUrl(reading.uid, suffix)}
                   compose={compose}
                   toggle={(button) => toggle(reading, button)}

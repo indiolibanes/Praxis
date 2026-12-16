@@ -1,3 +1,4 @@
+import { MailLink } from './MailLink';
 import { useLayoutEffect, useState, useRef } from 'react';
 import { renderMailContent } from './mail-content';
 import { s, rich, lang, type Message, type Draft } from './mail-copy';
@@ -9,11 +10,13 @@ export function date(value: string) {
 const addr = (entries: Message['from']) =>
   entries.map((item) => (item.name ? item.name + ' <' + item.address + '>' : item.address)).join(', ');
 export function MailReader({
-  message: m,
+  access, mailbox, message: m,
   url,
   compose,
   toggle,
 }: {
+  access: import('./mail-links').Access;
+  mailbox: string | undefined;
   message: Message;
   url: (suffix: string) => string;
   compose: (d: Draft) => void;
@@ -67,6 +70,8 @@ export function MailReader({
           {m.unread ? s.read : s.unread}
         </button>
       </div>
+      {access && mailbox && <MailLink key={mailbox+m.messageId} reader={access==='reader'} mailbox={mailbox}
+        message={m} reply={reply} compose={compose} />}
       {html && (
         <div className="mail-image-controls">
           <button className="mail-button" type="button" onClick={() => format(!formatted)}>

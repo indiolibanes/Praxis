@@ -1,3 +1,4 @@
+import { activeStatuses, mailStatuses } from './mail-link-contract.mjs';
 import { getApplication, listApplications, requireAccount } from './applications.mjs';
 import { STATUSES } from './validation.mjs';
 import { applicationIdentity, applicationCandidates, jobIdentity, matchingApplications, normalizedLabel, sameJob } from './job-identity.mjs';
@@ -355,3 +356,37 @@ export async function writeApplication(db, account, principal, operation, input)
 }
 
 export { getApplication, listApplications };
+
+// Only the mail endpoint invokes this operation. The client cannot set event source.
+export async function confirmMailEvent(db, account, linkId, input) {
+  requireAccount(account);
+  const { requestId, confirmed, linkRevision, applicationRevision, status } = input;
+  revision(linkRevision);
+  revision(applicationRevision);
+  if (confirmed !== true || (status !== null && !mailStatuses.includes(status))) throw new TypeError('Invalid confirmation');
+  const from = `FROM praxis_mail_application_links l
+    JOIN applications a ON a.account_id=l.account_id AND a.id=l.application_id
+    JOIN praxis_webmail_mailboxes m ON m.account_id=l.account_id AND m.id=l.mailbox_id
+    JOIN praxis_accounts p ON p.id=l.account_id AND p.status='active' AND p.role IN ('owner','member')
+    WHERE l.account_id=? AND l.link_id=? AND a.merged_into_id IS NULL`;
+  const row = await db.prepare(`SELECT a.id,a.status,a.revision,l.revision AS link_revision,l.confirmed_event_id ${from}`)
+    .bind(account,linkId).first();
+  if (!row) return { error:'not_found' };
+  const tx = await receipt(db,account,'mail_reply',{key:requestId,linkId,linkRevision,applicationRevision,status});
+  if (tx.previous) return tx.previous;
+  if (row.confirmed_event_id || row.revision !== applicationRevision || row.link_revision !== linkRevision ||
+      !activeStatuses.includes(row.status)) return { error:'revision_conflict' };
+  const next = status ?? row.status;
+  const time = stamp();
+  return tx.commit({id:row.id,revision:applicationRevision+1,status:next}, [{
+    sql:`EXISTS(SELECT 1 ${from} AND a.id=? AND a.revision=? AND a.status=? AND l.revision=? AND l.confirmed_event_id IS NULL)`,
+    args:[account,linkId,row.id,applicationRevision,row.status,linkRevision],
+  }], [
+    db.prepare(`UPDATE applications SET status=?,revision=revision+1,updated_at=?
+      WHERE account_id=? AND id=? AND ${tx.guard}`).bind(next,time,account,row.id,...tx.args),
+    db.prepare(`INSERT INTO application_events(id,application_id,event_type,previous_status,new_status,event_at,source,created_at)
+      SELECT ?,?,'mail_reply',?,?,?,'mail',? WHERE ${tx.guard}`).bind(tx.nonce,row.id,row.status,next,time,time,...tx.args),
+    db.prepare(`UPDATE praxis_mail_application_links SET confirmed_event_id=?,revision=revision+1
+      WHERE account_id=? AND link_id=? AND ${tx.guard}`).bind(tx.nonce,account,linkId,...tx.args),
+  ]);
+}

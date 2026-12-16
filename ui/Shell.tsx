@@ -102,6 +102,7 @@ const radar = view === 'radar';
 type RadarModule = typeof import('./Radar');
 
 interface Session {
+  mailLinks?: boolean;
   roles: { praxis?: string };
   account?: { email?: string };
   readOnly: boolean;
@@ -123,6 +124,7 @@ function Shell({ host }: { host: HTMLElement }) {
     radarPage?: { module: RadarModule; data: Awaited<ReturnType<RadarModule['loadRadar']>> };
     detail: unknown;
   }>();
+  const [access, setAccess] = useState<"writer"|"reader">();
   const [mail, setMail] = useState<typeof import("./Webmail")>();
   const [watch, setWatch] = useState<typeof import('./Watchdog')>();
   const [writable, setWritable] = useState(false);
@@ -141,7 +143,9 @@ function Shell({ host }: { host: HTMLElement }) {
         document.documentElement.dataset.mailView = 'true';
         document.title = module.heading + ' · Praxis';
         setMail(module);
-        void getVaultSession().catch(() => {});
+        void getVaultSession().then(session => {
+          if (session.mailLinks) setAccess(writer(session) ? "writer" : "reader");
+        }).catch(() => {});
       }).catch(fail);
       return;
     }
@@ -218,13 +222,13 @@ function Shell({ host }: { host: HTMLElement }) {
       {line(6)}<p data-praxis-message="" role="status" hidden={(!!mail || !!watch) && !error}>{error || notice || (page ? '' : 'Consultando a Praxis…')}</p>
       {line(6)}<div data-praxis-actions="" hidden={radar || !error}><a href="/cdn-cgi/access/logout">Renovar sessão</a> · <a href="">Tentar novamente</a></div>
       {line(6)}<section data-praxis-results="" lang={mail?.lang} className={page?.radarPage ? 'praxis-radar' : undefined} aria-label="Conteúdo da Praxis">
-        {mail && <Boundary fail={fail}><mail.Webmail /></Boundary>}
+        {mail && <Boundary fail={fail}><mail.Webmail access={access} /></Boundary>}
         {watch && <Boundary fail={fail}><watch.Watchdog /></Boundary>}
         {page && <Boundary fail={fail}>
           {denied && <a href="/" rel="noreferrer">Voltar para a Praxis</a>}
           {page.radarPage && <page.radarPage.module.Radar data={page.radarPage.data} email={page.session.account!.email!} />}
           {page.applicationRoutes && <page.applicationRoutes.ApplicationRoutes selected={selected} items={page.items}
-            detail={page.detail} section={page.section} fail={fail} />}
+            access={page.session.mailLinks ? writer(page.session) ? 'writer' : 'reader' : undefined} detail={page.detail} section={page.section} fail={fail} />}
           {page.opportunities && <page.opportunities.Opportunities selected={params.get('opportunity')}
             history={params.get('history') === '1'} section={page.section} fail={fail} onWritable={setWritable} />}
           {page.handoff && <page.handoff.Handoff section={page.section} />}
