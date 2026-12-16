@@ -1,5 +1,5 @@
 import { requestPraxis } from './http';
-import { linkBase } from '../browser/mail-link-contract';
+import { linkBase } from '../src/domain/mail-link-contract';
 
 export type Access = 'reader' | 'writer' | undefined;
 export type Link = {linkId:string; revision:number} & ({merged:true;applicationId?:never;recorded?:never} | {merged?:false;applicationId:string;recorded:number});

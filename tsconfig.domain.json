@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.shared.json",
+  "include": ["src/domain/**/*.ts"],
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022", "ES2024.String", "WebWorker", "WebWorker.Iterable"]
+  }
+}

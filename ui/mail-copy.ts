@@ -1,4 +1,4 @@
-import { providerNames } from '../browser/mail-providers';
+import { providerNames } from '../src/domain/mail-providers';
 import { messages, requestPraxis } from './http';
 export const base = '/api/praxis-mail/v2/';
 const copy = {

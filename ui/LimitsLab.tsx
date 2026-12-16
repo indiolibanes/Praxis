@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { recordsPath, outcomes, validMetrics } from '../browser/limits-contract';
+import { recordsPath, outcomes, validMetrics } from '../src/domain/limits-contract';
 import { destinations } from '../browser/praxis-handoff-core';
 import { requestPraxis } from './http';
 import { settle } from './motion';
