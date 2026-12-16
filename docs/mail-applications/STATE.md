@@ -8,6 +8,8 @@ The owner approved all four recommendations in the [design](design.md) after the
 
 The release decision remains with the owner after review. The historical Watchdog screenshot issue remains separate. No pixel tolerance is authorized.
 
-The [independent review](audit/MA.md#independent-review-opus-15-december-2026) leaves two items:
-- D-1, a link whose application is merged cannot be recovered, awaits the owner's decision;
-- R-1, Italian and Portuguese forwarded subjects were not suppressed, is corrected locally in two Opus `audit:` commits that need Astra's review.
+## Phase 4 follow-up
+
+Astra reviewed the [Opus changes](audit/MA.md#independent-review-opus-15-december-2026) and reapplied all three patches, reproducing tree `2f6faa2c28fd5086bca653de692e65d2b2aacaccd245fc7ec131243bb61e94b4`. R-1 is accepted. The owner authorized D-1 option (a) and R-2. See the updated [design](design.md).
+
+The two mandatory merge tests use the lifecycle operation with and without a confirmed event. The browser check exercises the unlink-only state, cancellation and confirmation after the closed state in all six configurations. The original observations remain unchanged. Independent review of the follow-up is pending. No release or change to Share is included.
