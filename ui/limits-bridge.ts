@@ -1,5 +1,5 @@
-import { destinations } from '../shared/praxis-handoff-core.mjs';
-import { metrics, validMetrics } from '../src/limits-contract.mjs';
+import { destinations } from '../browser/praxis-handoff-core';
+import { metrics, validMetrics } from '../browser/limits-contract';
 
 export type PackageSize = {
   provider: keyof typeof destinations;

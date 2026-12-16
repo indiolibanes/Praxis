@@ -19,7 +19,7 @@ test('the four reviewed browser references are immutable', () => {
 
 test('the release preserves installation identity and notification scope', () => {
   assert.equal(JSON.parse(text('web/praxis/radar.webmanifest')).id, '/personal-radar');
-  assert.ok(existsSync('web/praxis/watchdog-sw.js'));
+  assert.ok(existsSync('web/praxis/watchdog-sw.ts'));
   assert.ok(text('scripts/build-pages.mjs').includes("resolve(output, 'watchdog-sw.js')"));
 });
 

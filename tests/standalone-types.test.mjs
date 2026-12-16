@@ -12,14 +12,7 @@ async function load(name) {
 }
 
 // Track actual resolved sources, including dependencies behind extensionless imports and re-exports.
-const remaining = [
-  'shared/praxis-handoff-core.mjs', 'shared/praxis-resume-assist.mjs',
-  'src/limits-contract.mjs', 'src/mail-application-rules.mjs', 'src/mail-attachments.mjs',
-  'src/mail-html.mjs', 'src/mail-link-contract.mjs', 'src/mail-providers.mjs',
-  'src/watchdog/finance.mjs', 'src/watchdog/model.mjs', 'src/watchdog/templates.mjs',
-  'web/praxis/watchdog-copy.mjs', 'web/praxis/watchdog-finance.mjs', 'web/praxis/watchdog-forms.mjs',
-  'web/praxis/watchdog-inbox.mjs', 'web/praxis/watchdog-notifications.mjs',
-];
+const remaining = [];
 
 async function browserJavaScript(extra = '') {
   const files = await readdir('ui', {recursive: true});
@@ -32,7 +25,7 @@ async function browserJavaScript(extra = '') {
   return Object.keys(metafile.inputs).filter(path => /\.[cm]?jsx?$/.test(path)).sort();
 }
 
-test('standalone browser code uses only the reviewed JavaScript remainder', async () => {
+test('standalone browser code has no first-party JavaScript imports', async () => {
   assert.deepEqual(await browserJavaScript(), remaining);
   const added = await browserJavaScript("export * from './web/share/src/scripts/praxis-match';");
   assert.deepEqual(added.filter(path => !remaining.includes(path)), ['web/share/src/scripts/praxis-match.js']);

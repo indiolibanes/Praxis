@@ -3,11 +3,11 @@
 // criterion): edits made while a save is pending stay on screen and dirty, and unsaved profile edits survive a
 // visit to another section. See docs/migration/design/S6-profile-resume.md.
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { buildPackage, destinations } from '../shared/praxis-handoff-core.mjs';
+import { buildPackage, destinations } from '../browser/praxis-handoff-core';
 import {
   actionVerbs, completeness, experienceMonths, periodLabel, resumeOutline, reviewText, skillAreas, skillCatalog,
   suggestDescription, suggestHeadline, suggestSkills, suggestSummary, suggestTargetRoles, yearsLabel,
-} from '../shared/praxis-resume-assist.mjs';
+} from '../browser/praxis-resume-assist';
 import { settle } from './motion';
 import { message, personal } from './personal-api';
 import { PersonalProfile, profileKeep, type ProfileKeep } from './Profile';

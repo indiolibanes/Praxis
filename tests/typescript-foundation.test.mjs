@@ -19,7 +19,7 @@ test('the strict project keeps its strictness and does not silently widen', asyn
     assert.equal(options[name], true, name);
   }
   assert.equal(options.jsx, 'react-jsx');
-  // Legacy JavaScript is read for its exports but not type-checked until its own stage; turning this on is a decision.
+  assert.equal(options.allowJs, false);
   assert.equal(options.checkJs, false);
   // No ambient @types packages leak in: every type the project sees is declared or imported on purpose.
   assert.deepEqual(options.types, []);
@@ -48,7 +48,7 @@ test('the compiler rejects the mistakes a React bridge is most likely to contain
   const directory = await mkdtemp(join(root, 'praxis-types-'));
   try {
     const mount = relative(directory, join(ui, 'Documents')).replaceAll('\\', '/');
-    const handoff = relative(directory, join(root, 'shared/praxis-handoff-core.mjs')).replaceAll('\\', '/');
+    const handoff = relative(directory, join(root, 'browser/praxis-handoff-core')).replaceAll('\\', '/');
     const http = relative(directory, join(ui, 'http')).replaceAll('\\', '/');
     const lifecycle = relative(directory, join(ui, 'lifecycle')).replaceAll('\\', '/');
     const cases = {

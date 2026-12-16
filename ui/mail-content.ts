@@ -1,4 +1,4 @@
-import { mailNodes } from '../src/mail-html.mjs';
+import { mailNodes } from '../browser/mail-html';
 
 // Construct elements without handing message markup to the browser parser.
 type Part =

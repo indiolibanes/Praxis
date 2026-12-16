@@ -5,8 +5,8 @@ import {
   maxMailFiles,
   maxMailFilesBytes,
   rasterImageType,
-} from '../src/mail-attachments.mjs';
-import { escapeMailHtml, mailNodes, mailPlainText, maxMailHtml, serializeMail } from '../src/mail-html.mjs';
+} from '../browser/mail-attachments';
+import { escapeMailHtml, mailNodes, mailPlainText, maxMailHtml, serializeMail } from '../browser/mail-html';
 import { s, rich, lang, api, code, explain, type Draft, type Account, type FilePart } from './mail-copy';
 import { renderMailContent } from './mail-content';
 type Props = { sender: Account; draft: Draft };

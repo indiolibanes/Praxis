@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { bridgeKey } from './limits-bridge';
 import { settle } from './motion';
-import { MAX_FILE_BYTES, MAX_PACKAGE_CHARS, blocked, buildPackage, destinations, looksBinary, redact, templates } from '../shared/praxis-handoff-core.mjs';
+import { MAX_FILE_BYTES, MAX_PACKAGE_CHARS, blocked, buildPackage, destinations, looksBinary, redact, templates } from '../browser/praxis-handoff-core';
 
 type Template = keyof typeof templates;
 type Destination = keyof typeof destinations;

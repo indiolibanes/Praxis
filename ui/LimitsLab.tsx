@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { recordsPath, outcomes, validMetrics } from '../src/limits-contract.mjs';
-import { destinations } from '../shared/praxis-handoff-core.mjs';
+import { recordsPath, outcomes, validMetrics } from '../browser/limits-contract';
+import { destinations } from '../browser/praxis-handoff-core';
 import { requestPraxis } from './http';
 import { settle } from './motion';
 import { recent, type PackageSize } from './limits-bridge';
