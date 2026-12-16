@@ -1,6 +1,6 @@
 import { useState, type InputHTMLAttributes, type ReactNode } from 'react';
 import { caseStates, subscriptionStates } from '../browser/model';
-import { draftTemplates } from '../browser/templates';
+import { draftTemplates } from '../src/domain/watchdog/templates';
 import { label, lang } from '../browser/watchdog-copy';
 import { formatMoney } from '../browser/watchdog-forms';
 import { action, dateText, type Claim, type Money, type Subscription, type WatchData } from './WatchPanels';

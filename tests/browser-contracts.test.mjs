@@ -9,16 +9,14 @@ import ts from 'typescript';
 // after erasing types until the domain migration makes one shared TS source possible.
 const sources = [
   'shared/praxis-handoff-core', 'shared/praxis-resume-assist',
-  'src/limits-contract', 'src/mail-application-rules', 'src/mail-attachments',
-  'src/mail-html', 'src/mail-link-contract', 'src/mail-providers',
-  'src/watchdog/templates', 'web/praxis/watchdog-copy',
+  'web/praxis/watchdog-copy',
 ];
 const read = path => readFileSync(path, 'utf8');
 const erase = source => transformSync(source, {loader:'ts',target:'es2022',legalComments:'none'}).code;
 test('portable browser modules retain the executable server and reference code', () => {
   for (const path of sources) {
     const name = path.split('/').at(-1);
-    const js = read(path + '.mjs').replace("from './mail-providers.mjs'", "from './mail-providers'");
+    const js = read(path + '.mjs');
     assert.equal(erase(read('browser/' + name + '.ts')), erase(js), name);
   }
 });

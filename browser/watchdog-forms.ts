@@ -1,5 +1,5 @@
 import type { Subscription, Money, Claim } from '../ui/WatchPanels';
-import { draftTemplates } from './templates';
+import { draftTemplates } from '../src/domain/watchdog/templates';
 import { label, lang } from './watchdog-copy';
 function currencyDigits(currency: string) {
   return new Intl.NumberFormat('en',{style:'currency',currency}).resolvedOptions().maximumFractionDigits!;

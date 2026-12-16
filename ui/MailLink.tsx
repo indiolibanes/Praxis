@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { requestPraxis } from './http';
-import { activeStatuses, mailStatuses } from '../browser/mail-link-contract';
-import { messageReference, suggest, templates } from '../browser/mail-application-rules';
+import { activeStatuses, mailStatuses } from '../src/domain/mail-link-contract';
+import { messageReference, suggest, templates } from '../src/domain/mail-application-rules';
 import type { Message, Draft } from './mail-copy';
 import type { Application } from './Overview';
 import { api, cancel, confirm, failure, locale, readOnly, recorded, remove, title, tr, unlink, warning, type Link } from './mail-links';
