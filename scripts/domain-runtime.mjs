@@ -17,7 +17,9 @@ export async function runtimeFiles() {
     const path = source.replace(/\.ts$/, '.mjs');
     const text = await readFile(new URL(source, domain), 'utf8');
     const { code } = await transform(text, { loader: 'ts', target: 'es2022', charset: 'utf8' });
-    const esm = code.replace(/^(import .* from )"([.][/][\w-]+)";$/gm, '$1"$2.mjs";');
+    // Runtime files are one directory closer to shared/ than the TS sources.
+    const esm = code.replace(/^(import .* from )"[.][.]\/[.][.]\/shared\//gm, '$1"../shared/')
+      .replace(/^(import .* from )"([.][/][\w-]+)";$/gm, '$1"$2.mjs";');
     outputs.set(path, '// Generated from src/domain/' + source + ' by scripts/domain-runtime.mjs.\n' + esm);
   }
   return outputs;
