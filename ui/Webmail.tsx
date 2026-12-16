@@ -355,10 +355,15 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
               <button
                 type="button"
                 className="mail-button mail-primary"
-                onClick={ready ? add : () => show({ kind: 'providers' })}
+                onClick={ready ? add : start}
               >
-                {ready ? s.add : s.viewProviders}
+                {ready ? s.add : s.refresh}
               </button>
+              {offline && (
+                <button type="button" className="mail-button" onClick={() => show({ kind: 'providers' })}>
+                  {s.viewProviders}
+                </button>
+              )}
             </div>
           )}
           {active && (

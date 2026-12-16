@@ -45,13 +45,13 @@ const attack = [
   'a'.repeat(65537),
   '&bad; &#xZZ; &#0; \u202eRTL <a href="https://example.org/">раypal</a><img src="cid:../secret"><img src="https://fixture.example.org/pixel" width="1" height="1">',
 ];
-const groups = ['accounts', 'reader', 'hostile', 'compose', 'success', 'rejected', 'uncertain', 'limited', 'mobile', 'late-rejected'];
+const groups = ['accounts', 'reader', 'hostile', 'compose', 'success', 'rejected', 'uncertain', 'limited', 'mobile', 'late-rejected', 'account-recovery'];
 async function exercise(origin, tree, locale, group, replaceDraft = false) {
   const key = [tree, locale, group].join('-') + (replaceDraft ? '-replacement' : '');
   const page = await browser.newPage({
     serviceWorkers: 'block',
     // The mobile journey runs at the narrow layout, where the list and the reader replace each other (S9-R02).
-    viewport: { width: group === 'mobile' ? 390 : 1200, height: 900 },
+    viewport: { width: ['mobile','account-recovery'].includes(group) ? 390 : 1200, height: 900 },
     timezoneId: 'America/Campo_Grande',
     locale: 'pt-BR',
     reducedMotion: 'reduce',
@@ -149,7 +149,10 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
     }
     let json = {},
       status = 200;
-    if (path === 'accounts' && method === 'GET')
+    if (group === 'account-recovery' && path === 'accounts' && method === 'GET') {
+      status = [503,404,200][calls.length - 1] ?? 500;
+      json = status === 200 ? {items:[],limit:5} : {error:status === 503 ? 'mail_unavailable' : 'not_found'};
+    } else if (path === 'accounts' && method === 'GET')
       json = { items: group === 'accounts' ? [] : [account, other], limit: 5 };
     else if (path === 'accounts' && method === 'POST') {
       if (invalid) {
@@ -238,6 +241,23 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
   }
   try {
     await page.goto(origin + '/webmail?lang=' + locale);
+    if (group === 'account-recovery') {
+      for (const count of [1,2]) {
+        await wait('.mail-availability');
+        assert.equal(calls.length,count);
+        assert.equal(await L('.mail-empty .mail-primary').innerText(),{'pt-BR':'Atualizar',en:'Refresh',it:'Aggiorna'}[locale], 'offer a retry when setup is unavailable');
+        await click('.mail-empty .mail-primary');
+      }
+      await wait('.mail-empty:not(:has(.mail-availability))');
+      await click('.mail-empty .mail-primary');
+      await wait('.mail-provider-list input[value=gmail]:enabled');
+      await click('input[value=custom]');
+      await wait('.mail-servers input[type=checkbox]');
+      assert.deepEqual(calls.map(([method,path]) => [method,path]),Array(3).fill(['GET','accounts']));
+      assert.deepEqual(errors, []);
+      assert.deepEqual(await page.evaluate(() => window.violations), []);
+      return locale + '-account-recovery';
+    }
     if (group === 'accounts') {
       await wait('.mail-empty');
       await record('empty');
@@ -506,6 +526,10 @@ try {
   for (const lang of v.locale ? [v.locale] : ['pt-BR', 'en', 'it'])
     for (const group of v.scenario ? [v.scenario] : groups) {
       const key = lang + '-' + group;
+      if (group === 'account-recovery') {
+        completed.push(await preview(v.head, (o) => exercise(o, 'head', lang, group)));
+        continue;
+      }
       if (group === 'late-rejected') {
         completed.push(await preview(v.head, (o) => exercise(o, 'head', lang, group)));
         completed.push(await preview(v.head, (o) => exercise(o, 'head', lang, group, true)));
