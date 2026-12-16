@@ -21,7 +21,7 @@ export function normalizedPlatform(value: unknown) {
   return label === 'trampos co' ? 'trampos' : label;
 }
 
-export function jobIdentity(url: unknown, platform: unknown, externalId: unknown) {
+export function jobIdentity(url: unknown, platform?: unknown, externalId?: unknown) {
   const canonical = url ? canonicalizeJobUrl(url) : null;
   const parsed = canonical === null ? null : new URL(canonical);
   const trampos = parsed?.hostname === 'trampos.co' && !parsed.port

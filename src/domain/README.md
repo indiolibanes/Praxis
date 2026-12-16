@@ -11,8 +11,16 @@ arguments checks for drift. Tests independently enumerate runtime paths,
 check the strict project and import every output. Use simple sibling imports
 for local dependencies. External packages remain external.
 
-This stage covers job identity, application validation, Limits, mail rules,
+Stage 13 covers job identity, application validation, Limits, mail rules,
 links, providers, attachment and HTML handling, and Watchdog routes, mail
-scanning contracts and templates. Storage services and request handlers
+scanning contracts and templates. Request handlers
 remain separate. The WebWorker type environment checks portable Web APIs
 without exposing window or document. Validate untrusted input at runtime.
+
+Stage 14 adds accounts, applications, knowledge and answer history, personal
+profiles and Markdown snapshots. The [database types](../persistence-types.ts)
+describe the subset of D1 used here. Query row types describe expected
+projections and batch order. They cannot validate SQL or authorize a user.
+Run `node --test tests/persistence.test.mjs` for cross-account checks over
+synthetic SQLite databases. Use distinct authenticated principals for
+application idempotency, as the request handler does.
