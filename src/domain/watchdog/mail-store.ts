@@ -29,7 +29,7 @@ import { addDays, date, defaultSettings, instant } from './model';
 import { scanResult } from './mail-contract';
 import { mailGateway, requestMailGateway } from '../../../web/praxis/mail-api.mjs';
 import { findMailbox, listMailboxes, mailKey, openMailbox } from '../../../web/praxis/mail-accounts.mjs';
-import { readMailJson } from '../../webmail-contract.mjs';
+import { readMailJson } from '../webmail-contract';
 
 const active = "EXISTS (SELECT 1 FROM praxis_accounts WHERE id=account_id AND status='active')";
 const asIso = (value: number) => new Date(value).toISOString();

@@ -47,3 +47,15 @@ the calls Watchdog uses. The declarations describe expected shapes only.
 The runtime still validates evidence and checks account and revision guards.
 Run `node --test tests/watchdog-domain.test.mjs` for synthetic tests of FX,
 local dates, ambiguous mail, stale writes and repeated alerts.
+
+Stage 18 completes the TypeScript sources for the 36 runtime modules in
+src/. The Webmail contract now provides the JSON reader type directly to
+Watchdog. The Access callbacks, feed HTTP helpers and draft selector use
+the same strict domain project. The runtime inventory also checks for
+JavaScript files under src/ without a matching generated output.
+
+Run `node --test tests/webmail-boundaries.test.mjs` to exercise confirmation,
+message and attachment bounds, streaming byte limits, malformed UTF-8 and
+the requirement for verified Access callbacks. The checks use synthetic
+inputs. Pages handlers, gateway adapters and deployment branches are
+separate from this inventory.

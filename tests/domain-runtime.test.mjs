@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import ts from 'typescript';
 import { runtimeFiles, runtimeImports } from '../scripts/domain-runtime.mjs';
 import { jobIdentity, matchingApplications } from '../src/job-identity.mjs';
@@ -8,16 +8,19 @@ import { validateApplication } from '../src/validation.mjs';
 import { scanQuery, scanResult } from '../src/watchdog/mail-contract.mjs';
 
 const modules = [
-  'accounts', 'application-lifecycle', 'applications', 'job-identity', 'knowledge-service', 'limits-contract', 'mail-application-rules', 'mail-attachments', 'mail-html',
+  'accounts', 'application-lifecycle', 'applications', 'draft-suggestions', 'feed-gate', 'feed-http', 'job-identity', 'knowledge-service', 'limits-contract', 'mail-application-rules', 'mail-attachments', 'mail-html',
   'mail-link-contract', 'mail-providers', 'markdown-export', 'opportunities', 'personal-profile', 'posting-availability',
-  'radar-catalog', 'radar-mail', 'radar-profile', 'radar-sources', 'resume', 'validation', 'watchdog/contract', 'watchdog/finance',
+  'radar-catalog', 'radar-mail', 'radar-profile', 'radar-sources', 'resume', 'share-gate', 'validation', 'watchdog/contract', 'watchdog/finance',
   'watchdog/mail-contract', 'watchdog/mail-store', 'watchdog/model', 'watchdog/notifications',
   'watchdog/recognition', 'watchdog/sentinel', 'watchdog/store',
-  'watchdog/templates',
+  'watchdog/templates', 'webmail-contract',
 ];
 
 test('domain runtime modules are complete, current and loadable by Node', async () => {
   const files = await runtimeFiles();
+  const sources = await readdir(new URL('../src/', import.meta.url), { recursive: true });
+  const scripts = sources.filter(path => /\.[cm]?js$/.test(path)).map(path => path.replaceAll('\\', '/'));
+  assert.deepEqual(scripts.sort(), [...files.keys()].sort(), 'all src JavaScript must come from the domain generator');
   assert.deepEqual([...files.keys()].sort(), modules.map(name => name + '.mjs'));
   for (const [path, expected] of files) {
     const url = new URL('../src/' + path, import.meta.url);

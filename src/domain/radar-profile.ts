@@ -22,7 +22,7 @@ export const pilotProfile: Profile = {
   timezone: 'America/Campo_Grande', hour: 8, email: false,
 };
 
-export function personalRadarEnabled(env: {PRAXIS_PERSONAL_RADAR?: string; PRAXIS_RADAR_RESUMES?: unknown}, identity?: {role: string} | null) {
+export function personalRadarEnabled(env: {PRAXIS_PERSONAL_RADAR?: string; PRAXIS_RADAR_RESUMES?: unknown}, identity?: {role: string | undefined} | null) {
   return env.PRAXIS_PERSONAL_RADAR === 'true' && Boolean(env.PRAXIS_RADAR_RESUMES) && identity?.role === 'member';
 }
 

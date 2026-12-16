@@ -1,141 +1,126 @@
-import { scanQuery } from './watchdog/mail-contract.mjs';
-import { attachmentName, base64FileSize, maxMailFiles, maxMailFileBytes, maxMailFilesBytes } from './mail-attachments.mjs';
-import { contentId, mailNodes, mailPlainText, maxMailHtml, serializeMail } from './mail-html.mjs';
-import { mailSettings } from './mail-providers.mjs';
-
+// Generated from src/domain/webmail-contract.ts by scripts/domain-runtime.mjs.
+import { scanQuery } from "./watchdog/mail-contract.mjs";
+import { attachmentName, base64FileSize, maxMailFiles, maxMailFileBytes, maxMailFilesBytes } from "./mail-attachments.mjs";
+import { contentId, mailNodes, mailPlainText, maxMailHtml, serializeMail } from "./mail-html.mjs";
+import { mailSettings } from "./mail-providers.mjs";
 export const maxMailboxes = 5;
 export function configuredMailboxLimit(value) {
-  return typeof value === 'string' && /^(?:[5-9]|1[0-9]|20)$/.test(value) ? Number(value) : maxMailboxes;
+  return typeof value === "string" && /^(?:[5-9]|1[0-9]|20)$/.test(value) ? Number(value) : maxMailboxes;
 }
 export const maxMessageBytes = 8 * 1024 * 1024;
 export const maxMailRequestBytes = 160 * 1024;
-export const webmailActions = new Set(['verify', 'list-folders', 'list-messages', 'get-message', 'attachment', 'inline-image', 'flags', 'send', 'send-rich', 'watchdog-scan']);
+export const webmailActions = /* @__PURE__ */ new Set(["verify", "list-folders", "list-messages", "get-message", "attachment", "inline-image", "flags", "send", "send-rich", "watchdog-scan"]);
 const email = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i;
 const control = /[\u0000-\u001f\u007f]/u;
 const messageId = /^<[^<>\s\u0000-\u001f\u007f]+>$/u;
 const uuid = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i;
-
 export class WebmailError extends Error {
   constructor(code, status) {
     super(code);
     this.status = status;
   }
 }
-
-const invalid = () => new WebmailError('mail_invalid', 400);
-export const providerUnavailable = () => new WebmailError('mail_unavailable', 503);
-export const missingMessage = () => new WebmailError('not_found', 404);
-export const folderChanged = () => new WebmailError('mail_folder_changed', 409);
-export const validMailboxId = value => typeof value === 'string' && uuid.test(value);
-
+const invalid = () => new WebmailError("mail_invalid", 400);
+export const providerUnavailable = () => new WebmailError("mail_unavailable", 503);
+export const missingMessage = () => new WebmailError("not_found", 404);
+export const folderChanged = () => new WebmailError("mail_folder_changed", 409);
+export const validMailboxId = (value) => typeof value === "string" && uuid.test(value);
 export function workspaceMailWrite(method, path) {
   const [, id, action] = /^accounts(?:\/([^/]+)(?:\/(send|messages\/[1-9]\d{0,9}))?)?$/.exec(path) ?? [];
-  if (method === 'POST' && path === 'accounts') return true;
+  if (method === "POST" && path === "accounts") return true;
   if (!validMailboxId(id)) return false;
-  return (method === 'POST' && action === 'send') || (method === 'DELETE' && !action) ||
-    (method === 'PUT' && action?.startsWith('messages/'));
+  return method === "POST" && action === "send" || method === "DELETE" && !action || method === "PUT" && action?.startsWith("messages/");
 }
-
 function validEmail(value) {
-  return typeof value === 'string' && value.length <= 254 && email.test(value);
+  return typeof value === "string" && value.length <= 254 && email.test(value);
 }
-
 export function mailboxInput(input) {
-  if (!input || !validEmail(input.email) || !['gmail', 'custom'].includes(input.provider)
-      || typeof input.label !== 'string' || input.label.length > 40 || control.test(input.label)) throw invalid();
+  if (!input || !validEmail(input.email) || !["gmail", "custom"].includes(input.provider) || typeof input.label !== "string" || input.label.length > 40 || control.test(input.label)) throw invalid();
   let settings;
   try {
     settings = mailSettings(input.provider, input, input.email);
   } catch {
-    throw new WebmailError('mail_server_invalid', 400);
+    throw new WebmailError("mail_server_invalid", 400);
   }
-  return { email:input.email, label:input.label.trim() || input.email, provider:input.provider, settings };
+  return { email: input.email, label: input.label.trim() || input.email, provider: input.provider, settings };
 }
-
 function sendFiles(input = []) {
   if (!Array.isArray(input) || input.length > maxMailFiles) throw invalid();
-  const cids = new Set();
+  const cids = /* @__PURE__ */ new Set();
   let total = 0;
-  const files = input.map(file => {
-    if (!file || typeof file.name !== 'string' || file.name.length > 180 ||
-        typeof file.data !== 'string' || file.data.length > Math.ceil(maxMailFileBytes / 3) * 4) throw invalid();
+  const files = input.map((file) => {
+    if (!file || typeof file.name !== "string" || file.name.length > 180 || typeof file.data !== "string" || file.data.length > Math.ceil(maxMailFileBytes / 3) * 4) throw invalid();
     const bytes = base64FileSize(file.data);
     if (!bytes || bytes > maxMailFileBytes || (total += bytes) > maxMailFilesBytes) throw invalid();
-    const cid = file.cid == null ? undefined : contentId(file.cid);
+    const cid = file.cid == null ? void 0 : contentId(file.cid);
     if (file.cid != null && (!cid || cids.has(cid))) throw invalid();
     if (cid) cids.add(cid);
-    return { name:attachmentName(file.name), data:file.data, ...(cid ? {cid} : {}) };
+    return { name: attachmentName(file.name), data: file.data, ...cid ? { cid } : {} };
   });
   return { files, cids };
 }
-
 export function sendInput(input, rich = false) {
-  if (!input || input.confirmed !== true || !validMailboxId(input.requestId) || !validEmail(input.to)
-      || typeof input.subject !== 'string' || input.subject.length > 200 || control.test(input.subject)
-      || typeof input.text !== 'string' || input.text.length > 24000 || input.text.includes('\0')
-      || (!rich && (!input.text.trim() || input.html !== undefined || input.attachments !== undefined))
-      || (input.inReplyTo != null && (typeof input.inReplyTo !== 'string' ||
-        input.inReplyTo.length > 512 || !messageId.test(input.inReplyTo)))) throw invalid();
-  const result = { to:input.to, subject:input.subject.trim(), text:input.text, inReplyTo:input.inReplyTo ?? undefined,
-    requestId:input.requestId, confirmed:true };
+  if (!input || input.confirmed !== true || !validMailboxId(input.requestId) || !validEmail(input.to) || typeof input.subject !== "string" || input.subject.length > 200 || control.test(input.subject) || typeof input.text !== "string" || input.text.length > 24e3 || input.text.includes("\0") || !rich && (!input.text.trim() || input.html !== void 0 || input.attachments !== void 0) || input.inReplyTo != null && (typeof input.inReplyTo !== "string" || input.inReplyTo.length > 512 || !messageId.test(input.inReplyTo))) throw invalid();
+  const result = {
+    to: input.to,
+    subject: input.subject.trim(),
+    text: input.text,
+    inReplyTo: input.inReplyTo ?? void 0,
+    requestId: input.requestId,
+    confirmed: true
+  };
   if (!rich) return result;
-
   const { files, cids } = sendFiles(input.attachments);
   const html = input.html;
-  if (html !== undefined && (typeof html !== 'string' || html.length > maxMailHtml)) throw invalid();
-  const nodes = html === undefined ? [] : mailNodes(html, { outgoingCids:cids });
+  if (html !== void 0 && (typeof html !== "string" || html.length > maxMailHtml)) throw invalid();
+  const nodes = html === void 0 ? [] : mailNodes(html, { outgoingCids: cids });
   const clean = serializeMail(nodes);
-  // The second validation in the gateway must accept the normalized document.
   if (clean.length > maxMailHtml) throw invalid();
-  const used = new Set();
+  const used = /* @__PURE__ */ new Set();
   function images(entries) {
     for (const node of entries) {
-      if (node.tag === 'img') used.add(node.attrs.src.slice(4));
+      if (node.tag === "img") used.add(node.attrs.src.slice(4));
       if (node.children) images(node.children);
     }
   }
   images(nodes);
-  if (html !== undefined) result.text = mailPlainText(nodes).slice(0,24000).replace(/\0/g, '');
+  if (html !== void 0) result.text = mailPlainText(nodes).slice(0, 24e3).replace(/\0/g, "");
   if (!result.text.trim() && !files.length) throw invalid();
-  return { ...result, ...(clean ? { html:clean } : {}), attachments:files.map(({cid,...file}) =>
-    cid && used.has(cid) ? {...file,cid} : file) };
+  return { ...result, ...clean ? { html: clean } : {}, attachments: files.map(({ cid, ...file }) => cid && used.has(cid) ? { ...file, cid } : file) };
 }
-
 function uid(value) {
-  if (!/^[1-9]\d{0,9}$/.test(value || '') || Number(value) > 0xffffffff) throw invalid();
+  if (!/^[1-9]\d{0,9}$/.test(value || "") || Number(value) > 4294967295) throw invalid();
   return Number(value);
 }
-
 export function folderQuery(action, query) {
-  if (action === 'watchdog-scan') return { ...scanQuery(query),folder:'INBOX' };
-  if (action === 'verify' || action === 'list-folders') return {};
-  if (action === 'send' || action === 'send-rich') return sendInput(query, action === 'send-rich');
+  if (action === "watchdog-scan") return { ...scanQuery(query), folder: "INBOX" };
+  if (action === "verify" || action === "list-folders") return {};
+  if (action === "send" || action === "send-rich") return sendInput(query, action === "send-rich");
   const { folder, validity, before } = query;
-  if (typeof folder !== 'string' || !folder || folder.length > 512 || control.test(folder)) throw invalid();
-  if (validity != null && (typeof validity !== 'string' || !/^[1-9]\d{0,19}$/.test(validity))) throw invalid();
-  if (action === 'list-messages' && before == null) return { folder };
+  if (typeof folder !== "string" || !folder || folder.length > 512 || control.test(folder)) throw invalid();
+  if (validity != null && (typeof validity !== "string" || !/^[1-9]\d{0,19}$/.test(validity))) throw invalid();
+  if (action === "list-messages" && before == null) return { folder };
   if (!validity) throw invalid();
-  if (action === 'list-messages') return { folder, validity, before:uid(before) };
-  const result = { folder, validity, uid:uid(query.uid) };
-  if (action === 'attachment' || action === 'inline-image') {
-    if (!/^\d{1,2}$/.test(query.index ?? '') || Number(query.index) >= 32) throw invalid();
+  if (action === "list-messages") return { folder, validity, before: uid(before) };
+  const result = { folder, validity, uid: uid(query.uid) };
+  if (action === "attachment" || action === "inline-image") {
+    if (!/^\d{1,2}$/.test(query.index ?? "") || Number(query.index) >= 32) throw invalid();
     result.index = Number(query.index);
   }
-  if (action === 'flags') {
-    if (typeof query.read !== 'boolean') throw invalid();
+  if (action === "flags") {
+    if (typeof query.read !== "boolean") throw invalid();
     result.read = query.read;
   }
   return result;
 }
-
 export async function readMailJson(request, limit = maxMailRequestBytes) {
-  if (request.headers.get('Content-Type')?.split(';')[0] !== 'application/json' || !request.body) throw invalid();
+  if (request.headers.get("Content-Type")?.split(";")[0] !== "application/json" || !request.body) throw invalid();
   const reader = request.body.getReader();
-  const decoder = new TextDecoder('utf-8', { fatal:true });
+  const decoder = new TextDecoder("utf-8", { fatal: true });
   let count = 0;
-  let data = '';
+  let data = "";
   try {
-    for (;;) {
+    for (; ; ) {
       const { done, value } = await reader.read();
       if (done) break;
       count += value.byteLength;
@@ -143,7 +128,7 @@ export async function readMailJson(request, limit = maxMailRequestBytes) {
         await reader.cancel();
         throw invalid();
       }
-      data += decoder.decode(value, { stream:true });
+      data += decoder.decode(value, { stream: true });
     }
     return JSON.parse(data + decoder.decode());
   } catch {
