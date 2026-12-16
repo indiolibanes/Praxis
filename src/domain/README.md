@@ -24,3 +24,10 @@ projections and batch order. They cannot validate SQL or authorize a user.
 Run `node --test tests/persistence.test.mjs` for cross-account checks over
 synthetic SQLite databases. Use distinct authenticated principals for
 application idempotency, as the request handler does.
+
+Stage 15 covers application lifecycle transactions, opportunity ingestion
+and decisions, and posting availability. The generated modules keep the
+existing ESM entry points. Run `node --test tests/lifecycle-domain.test.mjs`
+for synthetic checks of alternate URLs, account isolation, explicit
+confirmation, stale revisions, idempotency and cancelled posting checks.
+These checks inject responses and do not contact providers.
