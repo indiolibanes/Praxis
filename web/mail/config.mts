@@ -73,15 +73,15 @@ const opaque = (value: unknown, max = 512): value is string => typeof value === 
 export function mailRequest(input: MailRequest) {
   if (!input || !praxisAccount.test(input.account || '') || !mailRoutes.has(input.action)) throw new TypeError('Invalid mail request');
   const { account, action, connection, folder, id, offset = 0 } = input;
-  if (action === 'accounts') return { account, action };
+  if (action === 'accounts') return { account, action } as const;
   if (typeof connection !== 'string' || !key.test(connection)) throw new TypeError('Invalid connection');
-  if (action === 'folders') return { account, action, connection };
-  if (action === 'watchdog-scan') return {account,action,connection,...scanQuery(input)};
+  if (action === 'folders') return { account, action, connection } as const;
+  if (action === 'watchdog-scan') return {account,action,connection,...scanQuery(input)} as const;
   if (!opaque(folder)) throw new TypeError('Invalid folder');
   if (action === 'message') {
     if (!opaque(id, 200)) throw new TypeError('Invalid message');
-    return { account, action, connection, folder, id };
+    return { account, action, connection, folder, id } as const;
   }
   if (!Number.isInteger(offset) || offset < 0 || offset > 100000) throw new TypeError('Invalid offset');
-  return { account, action, connection, folder, offset };
+  return { account, action: action as 'messages', connection, folder, offset };
 }

@@ -10,6 +10,8 @@ import type { Connection, readMailConfig } from './config.mjs';
 declare const Buffer: { from(value: string): Uint8Array };
 type Config = ReturnType<typeof readMailConfig>;
 type MailQuery = ReturnType<typeof mailRequest>;
+type ProviderQuery = Exclude<MailQuery, { action: 'accounts' }>;
+type SelectedReader = (box: Connection, query: ProviderQuery) => Promise<object & { item?: unknown }>;
 type WorkspaceQuery = ReturnType<typeof workspaceRequest>;
 type WorkspaceInput = {
   mode: 'workspace';
@@ -89,7 +91,8 @@ export function createMailGateway(config: Config, adapters = { imap:readImap, jm
         }
         return reply(200,result);
       }
-      const result = await adapters[(box as Connection).protocol](box as Connection,query as MailQuery);
+      // The protocol selects the matching reader. Account listings have already returned above.
+      const result = await (adapters[(box as Connection).protocol] as SelectedReader)(box as Connection,query as ProviderQuery);
       if (query.action === 'message' && !result.item) return reply(404,{error:'not_found'});
       return reply(200,result);
     } catch (error) {
