@@ -88,3 +88,10 @@ pilot access before reading the account's resume metadata or file. Exercise
 the real middleware and the streamed upload boundary with
 `node --test tests/standalone-write.test.mjs tests/personal-radar.test.mjs`.
 These tests use synthetic data, SQLite and an in-memory object store.
+
+Stage 26 includes the scheduled entry point web/radar/worker.mts.
+Regenerate it with `node scripts/mail-runtime.mjs --write`. Wrangler still
+loads web/radar/worker.mjs. Run `node --test tests/radar-worker.test.mjs`
+for synthetic scheduling, batching, retry, consent and cleanup checks.
+The batch test serializes transactions on its single SQLite connection
+while allowing concurrent fetches. No remote D1 or delivery service is used.
