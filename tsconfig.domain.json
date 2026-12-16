@@ -4,6 +4,7 @@
   "compilerOptions": {
     "module": "ESNext",
     "moduleResolution": "Bundler",
+    "paths": { "nodemailer": ["./web/mail/nodemailer.d.mts"] },
     "lib": ["ES2022", "ES2024.String", "WebWorker", "WebWorker.Iterable"]
   }
 }

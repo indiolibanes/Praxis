@@ -4,7 +4,7 @@ import test from 'node:test';
 import ts from 'typescript';
 import { mailRuntimeFiles } from '../scripts/mail-runtime.mjs';
 
-const modules = ['mail/config', 'mail/gateway', 'mail/watchdog-scan', 'mail/worker', 'praxis/mail-accounts', 'praxis/mail-api', 'praxis/mail-links-api', 'praxis/mail-workspace-api'];
+const modules = ['mail/config', 'mail/gateway', 'mail/server', 'mail/watchdog-scan', 'mail/worker-transport', 'mail/worker', 'praxis/mail-accounts', 'praxis/mail-api', 'praxis/mail-links-api', 'praxis/mail-workspace-api'];
 
 test('the Webmail runtime matches the strict sources and loads without a TypeScript loader', async () => {
   const config = ts.getParsedCommandLineOfConfigFile('tsconfig.domain.json', {}, ts.sys);
