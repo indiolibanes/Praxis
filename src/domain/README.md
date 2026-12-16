@@ -81,3 +81,10 @@ Edit web/praxis/watchdog-api.mts and regenerate it with
 and web/praxis. The runtime test enumerates the expected modules, checks
 their generated text and imports each public ESM path. Use
 `node scripts/domain-runtime.mjs` to check the separate domain inventory.
+
+Stage 25 includes web/praxis/radar-api.mts in the same Pages inventory.
+The standalone guard resolves the active account. The Radar handler checks
+pilot access before reading the account's resume metadata or file. Exercise
+the real middleware and the streamed upload boundary with
+`node --test tests/standalone-write.test.mjs tests/personal-radar.test.mjs`.
+These tests use synthetic data, SQLite and an in-memory object store.
