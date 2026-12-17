@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.domain.json",
+  "include": ["mcp/**/*.mts", "mcp/**/*.d.ts"],
+  "exclude": ["mcp/remote/node_modules"],
+  "compilerOptions": {
+    "types": ["node"],
+    "typeRoots": ["./mcp/remote/node_modules/@types"],
+    "skipLibCheck": true
+  }
+}

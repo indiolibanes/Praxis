@@ -118,3 +118,13 @@ test('CI runs the full mail links inventory exactly once', () => {
     'PRAXIS_TEST_CHROMIUM="$(command -v google-chrome)" node scripts/ui-mail-links-check.mjs --verify',
   ]);
 });
+
+test('CI type checks the MCP against its locked dependencies before the worker tests', async () => {
+  const { steps } = parse(workflow).jobs.test;
+  const install = steps.findIndex(step => step.run === 'npm ci --no-audit --no-fund' && step['working-directory'] === 'mcp/remote');
+  const check = steps.findIndex(step => step.run === 'npm run typecheck:mcp');
+  const tests = steps.findIndex(step => step.run === 'node --test *.test.mjs' && step['working-directory'] === 'mcp/remote');
+  assert.ok(install >= 0 && install < check && check < tests);
+  const { scripts } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.equal(scripts['typecheck:mcp'], 'tsc -p tsconfig.mcp.json');
+});
