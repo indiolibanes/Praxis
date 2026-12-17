@@ -60,6 +60,6 @@ export function describeRefresh({ previousIds, items, runs = [], configured = fa
 }
 
 /** Values of the filter controls, so a reload does not throw away what the person had selected. */
-export function captureView({ query, platform, selects, relevance, from, sort, panelOpen, fitOnly = false }: View) {
-  return { query, platform, selects: { ...selects }, relevance, from, sort, panelOpen, fitOnly };
+export function captureView({ query, platform, selects, relevance, from, sort, grouping, panelOpen, fitOnly = false }: View) {
+  return { query, platform, selects: { ...selects }, relevance, from, sort, ...(grouping ? { grouping } : {}), panelOpen, fitOnly };
 }
