@@ -96,9 +96,35 @@ function sorted(a: Opportunity, b: Opportunity, sort: Sort, matches: Feed['match
   return (typeof left === 'number' && typeof right === 'number' ? right - left : String(right).localeCompare(String(left))) || byDate;
 }
 
+const groupingLabels = { mode: 'Modalidade', contract: 'Vínculo', origin: 'Origem da oportunidade' } as const;
+type Grouping = keyof typeof groupingLabels | '';
+
+function groupLabel(item: Opportunity, grouping: Exclude<Grouping, ''>) {
+  if (grouping === 'mode') {
+    const mode = fold(item.work_mode ?? '');
+    if (/remote|remot|home.?office/.test(mode)) return 'Remotas';
+    if (/hybrid|hibrid/.test(mode)) return 'Híbridas';
+    if (/onsite|on.site|presencial/.test(mode)) return 'Presenciais';
+    return 'Modalidade não informada';
+  }
+  if (grouping === 'contract') {
+    const contract = fold(item.employment_type ?? '');
+    if (/tempor/.test(contract)) return 'Temporárias';
+    if (/\bclt\b/.test(contract)) return 'CLT';
+    if (/\bpj\b/.test(contract)) return 'PJ';
+    if (/freelan|autonom/.test(contract)) return 'Freelancer';
+    if (/contrat|project|projeto/.test(contract)) return 'Contrato ou projeto';
+    return item.employment_type || 'Vínculo não informado';
+  }
+  const origin = fold(item.location ?? '').split(' · ')[0];
+  if (origin === 'internacional') return 'Internacionais';
+  if (origin === 'nacional') return 'Nacionais';
+  return 'Origem não informada';
+}
+
 export type View = {
   query: string; platform: string; selects: Partial<Record<FilterKey, string>>;
-  relevance: string; from: string; fitOnly: boolean; sort: Sort; panelOpen: boolean; restoreFocus?: boolean;
+  relevance: string; from: string; fitOnly: boolean; sort: Sort; grouping?: Grouping; panelOpen: boolean; restoreFocus?: boolean;
 };
 
 function OpportunityList({ data, history, refresh, waiting, message, kept }: {
@@ -116,6 +142,7 @@ function OpportunityList({ data, history, refresh, waiting, message, kept }: {
   const [from, setFrom] = useState(kept?.from ?? '');
   const [fit, setFit] = useState(kept?.fitOnly ?? false);
   const [sort, setSort] = useState<Sort>(kept?.sort ?? (data.matches.size ? 'match' : 'relevance'));
+  const [grouping, setGrouping] = useState<Grouping>(kept?.grouping ?? '');
   const panel = useRef<HTMLDetailsElement>(null);
   const categoryControls = useRef<Partial<Record<FilterKey, HTMLSelectElement>>>({});
   const sortControl = useRef<HTMLSelectElement>(null);
@@ -152,10 +179,19 @@ function OpportunityList({ data, history, refresh, waiting, message, kept }: {
     && (!fit || matches.get(item.id)?.fit !== false)
     && relevanceMatches(item.relevance, relevance));
   shown.sort((a, b) => sorted(a, b, activeSort, matches));
+  const groups = new Map<string, Opportunity[]>();
+  if (grouping) for (const item of shown) {
+    const label = groupLabel(item, grouping);
+    const members = groups.get(label);
+    if (members) members.push(item);
+    else groups.set(label, [item]);
+  }
+  const renderCard = (item: Opportunity) =>
+    <Card key={generation + item.id} item={item} match={matches.get(item.id)} writable={Boolean(status.ownerWrite)} />;
   const current = useRef<View>(null);
   useLayoutEffect(() => {
     current.current = { query, platform: activePlatform, selects: Object.fromEntries(currentFilters.map(f => [f.key, f.value])),
-      relevance, from, sort: activeSort, fitOnly: fit, panelOpen: panel.current!.open };
+      relevance, from, sort: activeSort, grouping, fitOnly: fit, panelOpen: panel.current!.open };
   });
   function clear() {
     resetCards(n => n + 1);
@@ -212,6 +248,10 @@ function OpportunityList({ data, history, refresh, waiting, message, kept }: {
         <label>Ordenar por<select ref={sortControl} onChange={event => setSort(event.currentTarget.value as Sort)}>
           {Object.entries(sortValues).filter(([value]) => value !== 'match' || matches.size).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select></label>
+        <label>Agrupar por<select value={grouping} onChange={event => setGrouping(event.currentTarget.value as Grouping)}>
+          <option value="">Sem agrupamento</option>
+          {Object.entries(groupingLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select></label>
         <label className="praxis-check" hidden={!matches.size}><input type="checkbox" checked={fit}
           onChange={event => setFit(event.currentTarget.checked)} />Só vagas na minha modalidade e região</label>
       </div>
@@ -220,7 +260,12 @@ function OpportunityList({ data, history, refresh, waiting, message, kept }: {
     {data.incompleteProfile ? <p className="control-hint">Preencha cargos, experiências ou competências no <a href="?view=resume">seu currículo</a> para a Praxis ordenar as vagas pelo que combina com você.</p>
       : matches.size > 0 && <p className="control-hint">Ordenadas pelo que combina com o seu currículo e as vagas que você busca. <a href="?view=resume&secao=preferencias">Ajustar preferências</a></p>}
     <p className="praxis-count" role="status">{resultsCount(shown.length)}</p>
-    <div ref={grid} className="praxis-list">{shown.map(item => <Card key={generation + item.id} item={item} match={matches.get(item.id)} writable={Boolean(status.ownerWrite)} />)}</div>
+    <div ref={grid} className="praxis-list">{grouping
+      ? [...groups].map(([label, members]) => <section key={label}>
+        <h3>{label}</h3>
+        {members.map(renderCard)}
+      </section>)
+      : shown.map(renderCard)}</div>
   </>;
 }
 
