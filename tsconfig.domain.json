@@ -1,6 +1,6 @@
 {
   "extends": "./tsconfig.shared.json",
-  "include": ["src/domain/**/*.ts", "web/praxis/*.mts", "web/mail/*.mts", "web/radar/*.mts", "web/mail/platform.d.ts"],
+  "include": ["src/domain/**/*.ts", "web/praxis/*.mts", "web/praxis/functions/*.mts", "web/praxis/functions/*.d.ts", "web/mail/*.mts", "web/radar/*.mts", "web/mail/platform.d.ts"],
   "compilerOptions": {
     "module": "ESNext",
     "moduleResolution": "Bundler",

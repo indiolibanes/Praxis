@@ -1,3 +1,1 @@
-export function redact(text: string): { text: string; count: number };
-
-export const destinations: Record<'gemini' | 'claude' | 'chatgpt', { label: string; url: string }>;
+export { blocked, buildPackage, destinations, redact, templates } from '../browser/praxis-handoff-core.js';

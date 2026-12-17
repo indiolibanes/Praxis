@@ -33,6 +33,7 @@ jobs:
       - run: npm run typecheck
       - run: npm ci --no-audit --no-fund
         working-directory: mcp/remote
+      - run: npm run typecheck:mcp
       - run: node --test *.test.mjs
         working-directory: mcp/remote
         env:

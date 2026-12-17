@@ -194,3 +194,10 @@ Forks are welcome under the AGPL, and so are issues describing a task you would 
   <sub>Released under the <a href="LICENSE">GNU Affero General Public License v3.0</a>.</sub><br>
   <sub>Set in <a href="https://brailleinstitute.org/freefont">Atkinson Hyperlegible</a>, designed for legibility. Banner lettering is converted to outlines so it renders the same everywhere.</sub>
 </p>
+
+The standalone runtime and MCP have checked TypeScript sources. The checked-in
+JavaScript entry points keep the existing Pages, Worker and Node paths. Run
+`node scripts/mail-runtime.mjs --write` after editing their sources. Install the
+MCP lockfile dependencies with `npm ci --prefix mcp/remote` before running
+`npm run typecheck:mcp`. The Share copy and historical JavaScript references
+retain their existing validation.
