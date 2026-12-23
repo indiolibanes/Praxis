@@ -95,10 +95,10 @@ const hashText = async (value) => Array.from(new Uint8Array(await crypto.subtle.
 export function ingestVerifiedOpportunities(db, account, payload, dryRun = false) {
   return ingestOpportunities(db, account, payload, dryRun, verifyJobPostings);
 }
-export async function ingestOpportunities(db, account, payload, dryRun = false, verifyPostings) {
+export async function ingestOpportunities(db, account, payload, dryRun = false, verifyPostings, collectionIssues = []) {
   requireAccount(account);
   if (!payload || typeof payload !== "object" || Array.isArray(payload) || Object.keys(payload).some((k) => !["schema_version", "run_id", "items"].includes(k)) || payload.schema_version !== 1 || typeof payload.run_id !== "string" || !/^[a-zA-Z0-9_-]{16,100}$/.test(payload.run_id) || !Array.isArray(payload.items) || payload.items.length > 50) throw new TypeError("Invalid batch");
-  const hash = await hashText(JSON.stringify(payload));
+  const hash = await hashText(JSON.stringify(collectionIssues.length ? { payload, collectionIssues } : payload));
   const previous = await db.prepare("SELECT * FROM praxis_feed_sync_runs WHERE id=?").bind(payload.run_id).first();
   if (previous && previous.account_id !== account) throw new TypeError("Run ID is already in use");
   if (previous) {
@@ -107,7 +107,7 @@ export async function ingestOpportunities(db, account, payload, dryRun = false, 
     return { received: previous.received, created: previous.created, updated: previous.updated, duplicates: previous.duplicates, rejected: previous.rejected, errors: JSON.parse(previous.errors_json), replayed: true, dry_run: dryRun };
   }
   const now = (/* @__PURE__ */ new Date()).toISOString();
-  const result = { received: payload.items.length, created: 0, updated: 0, duplicates: 0, rejected: 0, errors: [], replayed: false, dry_run: dryRun };
+  const result = { received: payload.items.length, created: 0, updated: 0, duplicates: 0, rejected: 0, errors: [...collectionIssues], replayed: false, dry_run: dryRun };
   const parsed = [];
   for (const [index, input] of payload.items.entries()) {
     try {
