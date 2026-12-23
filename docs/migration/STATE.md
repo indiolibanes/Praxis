@@ -45,3 +45,7 @@ The owner decides on the merge and on the pre-existing partial-paint flake in th
 Stage 9 / PR #44 merged as `e91616eb09a4d9f30cdcb4e1e65b10109d7c922219316442a0c6b300537af0d8` on 14 December 2026. Parents are `e641ca7fe033801ab664b89737116f3c7d4f10259c414219f23944567e02bc05` and final PR head `370bc125f26f4c023134065a36f20407b8380b6f8b9bb1df2f1f6beb5cd45a0f`; ancestry was verified after fetch. PR Test 49382119620 and push Test 49383679414 passed. The [S9 audit](audit/S9.md) and [round log](log/S9-R02.md) retain that stage's findings.
 
 Stage 8 / PR #43 merged at `e641ca7fe033801ab664b89737116f3c7d4f10259c414219f23944567e02bc05`; PR Test 49341053947 and push Test 49343746949 passed. Owner acceptance of V-2 was for Stage 8 only and is not extended here.
+
+## Profile editor refresh and hand-off removal
+
+The “Open with Gemini” view, its résumé button, the Limits Lab package offer and the matching MCP tool were removed on purpose. The profile editor gained a completion overview, section jumps and a save bar. `tests/profile-observations.json` (and its hash in `tests/react-cleanup.test.mjs`) and `tests/limits-observations.json` were re-recorded from this tree for those changes only.

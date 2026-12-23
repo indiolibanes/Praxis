@@ -2,8 +2,8 @@
   "accounts": [
     {
       "key": "invalid",
-      "text": "a5eb1620073375af81a935da1c0cf555d3885b9a1ecb53116789eb94fa587042",
-      "dom": "db1ffd3f9ceb2398d0fc3fecdb5462315a84b45df64df2858984c9a4f33b3179",
+      "text": "e4f1f9750b4d380708d1d3b99d3d4438c7e88ca14a3f18733d5df93022f09794",
+      "dom": "742b52b0e8846044fee25cc46a9c074f496d2ebf6c6ff62f5e9cf08e25209e5e",
       "extra": null,
       "dialogs": [],
       "requests": [
@@ -36,8 +36,8 @@
     },
     {
       "key": "created",
-      "text": "ddd708b3cd7fad879a3b0bc2ca4fd49d149d66871dc1ef2d8539bd5d76959ac6",
-      "dom": "32f7fb35cb28ff85067e84b4ddb8fd0015a957cba515f1e01cb74ae8eae86d3f",
+      "text": "8506ed21604394174ec660ef8dca0740c40ad41ffc5bc64e7a2c822e2c39fa2e",
+      "dom": "936a22308ef1a276f7c9960d03192845737731bb2681c57812f755428133c92e",
       "extra": null,
       "dialogs": [],
       "requests": [
@@ -55,8 +55,8 @@
     },
     {
       "key": "duplicate",
-      "text": "058c7bf7fcbcd68025b902fab3fc2f7e506f8ac769621e869117e66a15b63581",
-      "dom": "77f9b0b4c1086cff2e42839bf82922a7eeec2e842f0675f4f963a2ce4eb3ab24",
+      "text": "3de99c145c9ef84e6caf4f0a0503f3d5f8c1eb49c87777f1d011ed9bd7b0d466",
+      "dom": "f4341131449d402c830548acdb00f9157829d0bcb5def6c88e0a0e948cb70076",
       "extra": null,
       "dialogs": [],
       "requests": [
@@ -69,8 +69,8 @@
     },
     {
       "key": "cancel",
-      "text": "058c7bf7fcbcd68025b902fab3fc2f7e506f8ac769621e869117e66a15b63581",
-      "dom": "2c7b5e42ea9429e06b9178fb5616bef61561d9b8eca800ecaee5e6ce4ecb424f",
+      "text": "3de99c145c9ef84e6caf4f0a0503f3d5f8c1eb49c87777f1d011ed9bd7b0d466",
+      "dom": "639a7e4d430cbbf65846fa6d28d477bf97b3d3a84da78ade2b35300944554dfb",
       "extra": null,
       "dialogs": [
         [
@@ -82,8 +82,8 @@
     },
     {
       "key": "pause",
-      "text": "6449cde1803c218baa7ea66a504542714917e78c5b060a91abdbbf01e5798142",
-      "dom": "71087ac0bebed4edb2da875b79bffa99d4821c0999a77077db554b6fb676fbd1",
+      "text": "9849d71b859da8ecd142fd24d2551a336bd2e70eb6ddafe1444014774ed3e4aa",
+      "dom": "4ddede99e9aecd09afb4663dc69dc61f9f8c76ab8b9812ca3d2967a6ece1917d",
       "extra": null,
       "dialogs": [
         [
@@ -106,8 +106,8 @@
     },
     {
       "key": "restore",
-      "text": "058c7bf7fcbcd68025b902fab3fc2f7e506f8ac769621e869117e66a15b63581",
-      "dom": "95c1496e4f97ca1c0df70065510f33e4b80a3f71bb94a44de86b335b75156920",
+      "text": "3de99c145c9ef84e6caf4f0a0503f3d5f8c1eb49c87777f1d011ed9bd7b0d466",
+      "dom": "4e06f5c1f246a69d7c3e47298ecde2be321c2bb08e9ad3a4a8426896031ca59d",
       "extra": null,
       "dialogs": [],
       "requests": [
@@ -127,8 +127,8 @@
   "member": [
     {
       "key": "permissions",
-      "text": "79f3613e56be833ddd8480787a58d10ff2c9cfccd9ff5428fca7d883878eddbc",
-      "dom": "8a89c36750e1f9d16f9682f6de17da09a4c22ec6946cc7a8e8919194caf90871",
+      "text": "7f2fdbd392fc296c830741a1283fa6e59d9b9f24dfd14de0c9e70c1a9e005cbe",
+      "dom": "716aefebc1b90ab37bbda2dc5ad5e60603b1b1d75cc19fcdca3bfed7378a9430",
       "extra": [
         405,
         400,
@@ -212,8 +212,8 @@
   "profile": [
     {
       "key": "stale",
-      "text": "89d0fe1ae1031f5fac8e5a66b0177344a4f655c734f663650ac24960a9901aff",
-      "dom": "7fd7b4460c4da58e99ac773833c32456d5533c98235f0bf0dff148a855d9e983",
+      "text": "23af9ef855dff9859e28644e7b977ff365aff912c3cbabe514fee40bfaeddd83",
+      "dom": "e172e25bf816ac1a6682022b048dd35fac55a64124c9a36c3fca5c6fc62ea6c2",
       "extra": null,
       "dialogs": [],
       "requests": [
@@ -251,8 +251,8 @@
     },
     {
       "key": "decline",
-      "text": "89d0fe1ae1031f5fac8e5a66b0177344a4f655c734f663650ac24960a9901aff",
-      "dom": "ae387ef8670ede8c519c457feef7b915e4fe8ed557137295e60cc0f802fcfac2",
+      "text": "23af9ef855dff9859e28644e7b977ff365aff912c3cbabe514fee40bfaeddd83",
+      "dom": "f8a6b670b439cca93ea6365b8e401408e7dd6c80439e0ba78e81f0bcacdaf215",
       "extra": null,
       "dialogs": [
         [
@@ -264,8 +264,8 @@
     },
     {
       "key": "reload",
-      "text": "a5eb1620073375af81a935da1c0cf555d3885b9a1ecb53116789eb94fa587042",
-      "dom": "00ad494d928831442960bc688514ec211e1da8ab786bc23295efd00b3ebc4ae4",
+      "text": "a6131ca969178188f60cd55b618aa146b1f2fc8b96356421af6328bac3d662d7",
+      "dom": "1ed3ef725af26450f7c4439dda85cd3e95a26a3dc4ccc22b798ef5d5cc588e4a",
       "extra": null,
       "dialogs": [
         [
@@ -285,8 +285,8 @@
   "conflict": [
     {
       "key": "stale",
-      "text": "2a72f4a8c23b6ab49d1ef32faf3cd3730114d2c2035df43f43e39d12d06dfba7",
-      "dom": "7becc64264b53ac40f9bc1c97ba3d2410d8fe0783653af1b7ad13bf079af26d0",
+      "text": "dd0c8e8c93cf2b1577a3fb614266154e6e5e7b1b79910d62702260ac7e140376",
+      "dom": "0d59d5a7df5bbf72fde40f917bc3c4164a489c2da9adbce16bbe308aee6e1553",
       "extra": null,
       "dialogs": [],
       "requests": [
@@ -321,8 +321,8 @@
   "photo": [
     {
       "key": "removed",
-      "text": "d54dcb8ee31e6e62989a1c02d9439f9ed567215d18d8be0fdf1055c53bfa7fdd",
-      "dom": "deaf45f1c3a94498835b4f5a5763a2d0f9a600c8614ee22c5f60912c34002feb",
+      "text": "3d3ee91d0ff70877eb96a7cc7bf35749e06f1abaa882ee924b301b7ded7868c0",
+      "dom": "f40bb841a1b68ea44e487720e4a540cf35fa84138efdb15335e3367ea36d4044",
       "extra": null,
       "dialogs": [],
       "requests": [
@@ -372,8 +372,8 @@
   "profilefaults": [
     {
       "key": "invalid-2xx",
-      "text": "7597d6fd21b080129eb0d624c8a597ac65766a7a33c6b2de3376ace022421f30",
-      "dom": "cad1c766eee058f3faf87ac93c9a9af8ca186843db78e89815af256dee092f81",
+      "text": "f1eed76ff91f2a0ba7b5db1d6a47be4c4684e0abe2c9a1eb8e1c4f0abccd983c",
+      "dom": "a0e76e5bab6784cc4f70acd96488a41e02680b229994354b2d20b91c179b1d6d",
       "extra": null,
       "dialogs": [],
       "requests": [
@@ -491,8 +491,8 @@
   "sections": [
     {
       "key": "dados",
-      "text": "2dadc44ed54cad61d787c338c56dcd5a44ca8a837bbcc20c4ed841cc7f7cbacb",
-      "dom": "234af2c997949bdef424951ae74c64d5e21f7ed69b4839ac0054c52e084a0eb2",
+      "text": "11b85f3cf1a5d8ed113b6b8b253e0357b1e106c85e3857234a4c5b7feba860f0",
+      "dom": "dc80a62a3422ec80cfa91aebfc45d41b37451c9b1ba681cf97384fd163ad1207",
       "extra": null,
       "dialogs": [],
       "requests": [
@@ -530,8 +530,8 @@
     },
     {
       "key": "resumo",
-      "text": "2f2bdc8408fb83c5591bdf2c2a888d939031d977408a8ac84e0863ff51d9ec0d",
-      "dom": "65a4b5a8a4759abacdf108955ce013780841ea337f0579a72d901e7e58183af8",
+      "text": "0be3070390fbbff49869bdcc680387fe11c5e33b3564996eaec98f711a2697b9",
+      "dom": "d25c636c754b9b642387759b4cb1847232bd9f57ae3e16086fef2bb8af625982",
       "extra": null,
       "dialogs": [],
       "requests": [
@@ -549,64 +549,64 @@
     },
     {
       "key": "experiencias",
-      "text": "dfa38096e8d6e9325516751376a399891d9d16831178b7bf543ed8e4739596a8",
-      "dom": "746fca897add535eb2778ad38439deeac962acde2d5cc6d77e6df4fcf2afcdb2",
+      "text": "c236b164528634e3e2e447ed429044b325de2daa513ed495a23c4a9487b71934",
+      "dom": "2fab5dbdb1f285efa701eea15d0e6364d49d2fd339d37fb3b2e88fb7892ab961",
       "extra": null,
       "dialogs": [],
       "requests": []
     },
     {
       "key": "formacao",
-      "text": "8d2c05777c081b4baeec9dddf30c601ead31b84932e13da9eecc22ef36a93379",
-      "dom": "104b439a8c9692a7e52352f1f89118dbcb999e8095f911fca18c98b8df513a0d",
+      "text": "cac7d14538a30c0f452f6cdf8c679e27475ef278ecde1eb8bc4c7a60bbb5e242",
+      "dom": "1fc16b4784cfd9b1738e1d694a98d18cd8c611e680f5338e3f7bb91b6a007da0",
       "extra": null,
       "dialogs": [],
       "requests": []
     },
     {
       "key": "cursos",
-      "text": "d3c0bc9227d6daf717a1998ea4cb7dace356aafd529ba1783fbf70d0d163c90e",
-      "dom": "e03fc6a1651a3c2305402a54216a50147b1129046b4bfc6e55e33ea4f10b501e",
+      "text": "f4ff01165a28095a94ff06a130b84e53a0c99643b8fcaa2e9752179929d5ae7f",
+      "dom": "b1ab149c9900490fbeccf32a467e8016fd26ef588c4fa4df6da0aaa7bce18e8f",
       "extra": null,
       "dialogs": [],
       "requests": []
     },
     {
       "key": "competencias",
-      "text": "9ed41baea96a2a3131d0ff52f93b0d357e91711a4cc8880b366618a19647140f",
-      "dom": "d2af6a5dec5bcbea77f860db94cbfe92f3824991cdfb83f8c3005bf6025fa50c",
+      "text": "6a9b9e1c2f2db3c8ce930318394257e0f7e4b89fdd394dbe399d2d25f12f5917",
+      "dom": "604c2b4a0d2ede67f51276f055f5fa611f4649cf5904498e2c09f2e775948052",
       "extra": null,
       "dialogs": [],
       "requests": []
     },
     {
       "key": "preferencias",
-      "text": "61b702be7efc530013cfd92fcabb4a536dd2f02f6bf81a350a308ba84ed51069",
-      "dom": "7315117da889b7d9635cf2f0387705f082bc8dd7a15c704a47f152aacbd85f08",
+      "text": "91ffaacdef8333c7779431c45d05184616962533cf08600ca84395f360cf30a2",
+      "dom": "256c4ac1ae4de6125a3c3a6f41ca15627dd0e0ddd87fc948821790a549781404",
       "extra": null,
       "dialogs": [],
       "requests": []
     },
     {
       "key": "visao",
-      "text": "91eec7e99c1854f97b135ef7a0239b30b79f230e259de0ce75bdf98b6141c516",
-      "dom": "1b2f2d3eb2b80cfcfd90749abf54ba0d3af45428bf2db382a60d69f5682d51ce",
+      "text": "20b801bd1c873d46aa392aa4304389db900a179238fff97992e754c9351693da",
+      "dom": "333e819003d89863735eed2f48bee830c602bc7f7f9aa36ce123692d6f853d2c",
       "extra": null,
       "dialogs": [],
       "requests": []
     },
     {
       "key": "arrow",
-      "text": "61b702be7efc530013cfd92fcabb4a536dd2f02f6bf81a350a308ba84ed51069",
-      "dom": "ced32e12e9765e0a0a81ee7062750edec8213de9618d626037814d8d52fbc563",
+      "text": "91ffaacdef8333c7779431c45d05184616962533cf08600ca84395f360cf30a2",
+      "dom": "e049640d95c3ee3c461189a86d3c7037c90f8747676d83560a6c241d685253f9",
       "extra": null,
       "dialogs": [],
       "requests": []
     },
     {
       "key": "restore",
-      "text": "61b702be7efc530013cfd92fcabb4a536dd2f02f6bf81a350a308ba84ed51069",
-      "dom": "028a808a31b4e3b4814333647c1fff76bdc2e75d3d05926b5ff5a4c95f14b9aa",
+      "text": "91ffaacdef8333c7779431c45d05184616962533cf08600ca84395f360cf30a2",
+      "dom": "63d722d5fdd93b97fc9cad318451f0292a83c939caecdc19af81f7cd9325e219",
       "extra": null,
       "dialogs": [],
       "requests": [
@@ -634,8 +634,8 @@
     },
     {
       "key": "back",
-      "text": "61b702be7efc530013cfd92fcabb4a536dd2f02f6bf81a350a308ba84ed51069",
-      "dom": "7dc8f4d6e2fd7332e42391d2ba2f70ac1e60ef5066c04e2d6784a34328a00b1e",
+      "text": "91ffaacdef8333c7779431c45d05184616962533cf08600ca84395f360cf30a2",
+      "dom": "7b14f8221a07faadb7b0a6996c3fa09dfda04fee52997c60ed2ff4a64a6c2b8d",
       "extra": null,
       "dialogs": [],
       "requests": [
@@ -688,8 +688,8 @@
     },
     {
       "key": "forward",
-      "text": "a5eb1620073375af81a935da1c0cf555d3885b9a1ecb53116789eb94fa587042",
-      "dom": "c616bd89cffa28596e06c7a57009139181282ae1ae0d2b84cebf33176c4bb708",
+      "text": "e4f1f9750b4d380708d1d3b99d3d4438c7e88ca14a3f18733d5df93022f09794",
+      "dom": "ac590dee16a12f6bd5112883089162b3aa196b5c970142987c09b57a6e1c9f3b",
       "extra": null,
       "dialogs": [],
       "requests": [
@@ -724,8 +724,8 @@
   "dirty": [
     {
       "key": "failure",
-      "text": "28a4ec682147fbed1e6712a52122ff1ba6087a69a46e52096fb13943c73b93ab",
-      "dom": "0f643fbbbaab67d940daff282bf3d63607ad18a8af9edabcb60bac12ae22a2db",
+      "text": "8ad38323153ae3b2647cb6f3a8336a87fd1d004da7f9142d49aa0f086ba66d21",
+      "dom": "b0bc453176b89cb95ad4acaa7b8b143e17d097bed73fbf089fc358fef127385d",
       "extra": null,
       "dialogs": [
         [
@@ -763,8 +763,8 @@
     },
     {
       "key": "retry",
-      "text": "0ccb134c9d5560bf0e109b27be02d7cdc629add08dc3f2d01c6e864a8ea6b60f",
-      "dom": "6fb9dbe3e782b5df3e3e491e8e5a88557151fb289b6bbeffd1b488377a8d9b3b",
+      "text": "cdd9aec6e36fabb982efe37c1a96a6cee327b0c7ef181914af390298a6fdfe59",
+      "dom": "93a6fc4d35870cd9d51f14f51a6e52f03cf2c2ce4de5358c9e37326d5bbc3571",
       "extra": null,
       "dialogs": [],
       "requests": [
@@ -784,8 +784,8 @@
   "entries": [
     {
       "key": "cancel",
-      "text": "c8d9d8d2b3c50e72d1108eed5311780a5c68aebf782974722f05102917a4f7a2",
-      "dom": "6f94c4dc39ec930a6372e2102583085d298c343141a53adf8c1128b77c87e3b6",
+      "text": "eab833de83b2f7024ed53a5b27d8e4eb6bdd67aac67762e9708b42867fba4ff3",
+      "dom": "7d616ab1e4389b3c96892f66681a45b075872d9ebade9062821c6db93a6a71c1",
       "extra": null,
       "dialogs": [
         [
@@ -818,8 +818,8 @@
     },
     {
       "key": "formacao",
-      "text": "24a87a8d74a0683ab70e3fbed8efc78edbba061288ecde930421c096bb0af550",
-      "dom": "83af139d27b18547597e3c34f94fd3b78201311d6e072efcc3998c646cd78985",
+      "text": "7d063916fa5222b74c6898c164d15df084e803773c655cfc2c88d682c6b1977c",
+      "dom": "885315a5bd1482da9895356fcfc2884420cf6da0d80826e5e77651d1484218a4",
       "extra": null,
       "dialogs": [
         [
@@ -831,16 +831,16 @@
     },
     {
       "key": "cursos",
-      "text": "5cab22d6c430cd3a1c677dd23cd42239f74ca1e5a07e101b1864541c17a210f4",
-      "dom": "36909153df9a553850ddbc3dbd010842407f628d64d914f02f8beed86faed808",
+      "text": "1768a890111f337e6f76aeae2eca9469cba08aee9bdbc075d6fe43d1502c06a2",
+      "dom": "5e0e5b0d6acd47837a4b3440af2445e95569fc55a421f372fbfb7dcf6ca438b1",
       "extra": null,
       "dialogs": [],
       "requests": []
     },
     {
       "key": "entries",
-      "text": "6d8cdc43c1e05fcbfe4a6ac1cea295d6c74d5e52843b805915348249e0be3db3",
-      "dom": "0e62af743e8df6b560b798d66774ecc62f905c1462c81280d1f7bce73285bb80",
+      "text": "f0c1a4a2fc913381a1ce1871560483a17704705981803a743c00dc1f7389defa",
+      "dom": "973ad73f2ea285585a4027d3de1ff90c1e24577e34f3e35cd52bbeb34e179996",
       "extra": null,
       "dialogs": [],
       "requests": [
@@ -855,8 +855,8 @@
   "skills": [
     {
       "key": "levels",
-      "text": "b354da2e6e06b016afb1e81ef11d18bdc43ac13d05924c2aac4f12b8af1a22a3",
-      "dom": "e9bf39c0549062ed61c0f293764420f6400069c051b22b176e56c27bd0ca5c7c",
+      "text": "23af19d7ecee094b8e3404c8ee7d01907c886dc1f0b98c01c9834161b753fa32",
+      "dom": "7b115a7c7ac5801fabe846a98db1cef83ac693305d5bc56abae8877252f21edc",
       "extra": null,
       "dialogs": [],
       "requests": [
@@ -889,8 +889,8 @@
     },
     {
       "key": "remove",
-      "text": "167b72a9ddd27328e2c1a670850376ef43fa1f53491cddcd045eaf747f6ae6f4",
-      "dom": "0bd168d1362b4f00804b29b9c39d2caf57e96db9731f7f6423e330c64032058e",
+      "text": "daeaf44553675a2975d79726b1cb6ba0272c1948b8f4fad22bd7c827530f30d2",
+      "dom": "7034426d15434275ac329cc9349fe4b982440af4f80d422af4c273a9b2997d0a",
       "extra": null,
       "dialogs": [],
       "requests": []
@@ -899,8 +899,8 @@
   "suggestions": [
     {
       "key": "none",
-      "text": "04d6b3db8649bb93648d42097274a5cbe5712c3445c8a4371d978c1b861dfe48",
-      "dom": "08bb7046d8e47d20836ef39e5366cb1f83635ff180e64735d43df2583fc860d3",
+      "text": "db40ac086f586d76eb6312ff419a20ce3889742e662b22006b8b9bbaaa3dcaf1",
+      "dom": "15d3703f687270f4a0a06834b657c953303fe4d7da95adf90a355dfb5a58409d",
       "extra": null,
       "dialogs": [],
       "requests": [
@@ -928,16 +928,16 @@
     },
     {
       "key": "fill",
-      "text": "00cadf733e210d7eeef96a52593e436e586cb6d0ec367df2cf4732bec627a949",
-      "dom": "20e20eb51db75de51cbe562ed3f6063c738fd7719ea196bd44fd51586d86bbed",
+      "text": "697b7d8b7ff272392f595e56b72c07c0d58ba6920267afd392c4a371cf8f2572",
+      "dom": "25913f0298f8cf8ec9a8043b2e6446ff8a4c909ca59aeb42118f46bd19dd772e",
       "extra": null,
       "dialogs": [],
       "requests": []
     },
     {
       "key": "cancel",
-      "text": "30c12485c3aa0f1a4c8a56d2cbf44c9344e7ed034db77ef01c13676b2081cb30",
-      "dom": "3f00e1421ec6d3b5d93de7e416e09f9a24e8a9cbeb282e09323b959d457422e9",
+      "text": "e8fffca54bee0feb9788e30c23e127a969fb07d6d03504ed508ef9b175776d72",
+      "dom": "0b2bb65cb6b6c55f3fd63b1db41965e085c6a2a264507668bae91b9cf0a34d98",
       "extra": null,
       "dialogs": [
         [
@@ -949,8 +949,8 @@
     },
     {
       "key": "replace",
-      "text": "00cadf733e210d7eeef96a52593e436e586cb6d0ec367df2cf4732bec627a949",
-      "dom": "20e20eb51db75de51cbe562ed3f6063c738fd7719ea196bd44fd51586d86bbed",
+      "text": "697b7d8b7ff272392f595e56b72c07c0d58ba6920267afd392c4a371cf8f2572",
+      "dom": "25913f0298f8cf8ec9a8043b2e6446ff8a4c909ca59aeb42118f46bd19dd772e",
       "extra": null,
       "dialogs": [
         [
@@ -964,8 +964,8 @@
   "markdown": [
     {
       "key": "blocked",
-      "text": "f67b8639567f587b28df9bfd59c8e476909339a978b66810f5fb4afa48bf161d",
-      "dom": "942b7fcb9e246c705ccccf7e424278f953c1b3bd1d1102c0689d122e1c7df508",
+      "text": "abde3fb60969e5ffb349f3a692a9cf07b8a4e46d4afdd83a25e5fdb99143d49f",
+      "dom": "c26b9b89c9044c61d55d616ee009862144cbb511013852aa42915c2f2a5529a3",
       "extra": null,
       "dialogs": [],
       "requests": [
@@ -993,8 +993,8 @@
     },
     {
       "key": "bytes",
-      "text": "db7debd69ba1133490e97ebc5188057559d16fb4c1d7c652efc41c7d6b3066d3",
-      "dom": "e8b368d2c31072263097300b3f122f776f54d96321282cf5cabf0ce7d89ab65e",
+      "text": "34c7993dd009ad31b4d86bf4c116fc58e59f94a5a81c80719e230a380281f58e",
+      "dom": "e575b924286d442ef07ae52a01cf8c21acdc12150f96f6e2c780519caf906f9d",
       "extra": "38c745be74cef8e21e4be38578c07c03d781ebc17a1227178496a983b9e50971",
       "dialogs": [],
       "requests": [
@@ -1012,8 +1012,8 @@
     },
     {
       "key": "error",
-      "text": "f45990e07dbb77f05653b0cc450c60f1a624f435adf569b67d519c0c8e1ceb2a",
-      "dom": "3a70d5bbe448e1b5b6c745998a040c83365fd7bca330f58671d25fd31f8891eb",
+      "text": "ecee9571f8dede278ae487f00caefb0332e7fe2558f745c5fbc9c52212ed6845",
+      "dom": "593f5c034732bc32797a2bebfd639450e3b1633115846a19ec76c0205c8c819c",
       "extra": null,
       "dialogs": [],
       "requests": [
@@ -1028,8 +1028,8 @@
   "preferences": [
     {
       "key": "match",
-      "text": "021abc37b6ce1a10b595e5786dde82f713f1a27524207059db217f0bfd163dc3",
-      "dom": "8b211df2a3084a267d2e510e828ff003264389613a4c3c903f83e82369a6b49e",
+      "text": "72e99845994d3282256a75f351009dc39b317734fe438904d0fc7aff115271ef",
+      "dom": "ad74585bb6354121b7324bfd5903a1013484d65952b51fa6fe99b806b7e0d3f7",
       "extra": [
         "LT\nEletricista\nLuna Test · Fixture\nRelevância 90/100 · descoberta em 15/06/2026\nNova\n\nPouco compatível · 12%\n\nCandidatura enviada\nDescartar oportunidade\nPreparar candidatura",
         "NT\nOperador\nNox Test · Plataforma Beta\nRelevância 72/100 · descoberta em 15/06/2026\nNova\n\nPouco compatível · 12%\n\nCandidatura enviada\nDescartar oportunidade",
@@ -1139,8 +1139,8 @@
   "faults": [
     {
       "key": 401,
-      "text": "746e749b04cf0760bb5c3b696448db0bf980dc8a67d7ce5cabe69314744a660f",
-      "dom": "b93c9c45f85499b246f14c38fa735c1e866e240c5ae5654d6bd364db1f1f45ce",
+      "text": "0ba400c15dbc87b8a599a27fc9e261407f9eb7370446bbe84d1deb988c1a959d",
+      "dom": "d4f3ba0b215a6d792628754d329c76b8deb46503c68143bb89046ba9d913368b",
       "extra": null,
       "dialogs": [],
       "requests": [
@@ -1173,8 +1173,8 @@
     },
     {
       "key": 403,
-      "text": "746e749b04cf0760bb5c3b696448db0bf980dc8a67d7ce5cabe69314744a660f",
-      "dom": "b93c9c45f85499b246f14c38fa735c1e866e240c5ae5654d6bd364db1f1f45ce",
+      "text": "0ba400c15dbc87b8a599a27fc9e261407f9eb7370446bbe84d1deb988c1a959d",
+      "dom": "d4f3ba0b215a6d792628754d329c76b8deb46503c68143bb89046ba9d913368b",
       "extra": null,
       "dialogs": [],
       "requests": [
@@ -1187,8 +1187,8 @@
     },
     {
       "key": 405,
-      "text": "746e749b04cf0760bb5c3b696448db0bf980dc8a67d7ce5cabe69314744a660f",
-      "dom": "b93c9c45f85499b246f14c38fa735c1e866e240c5ae5654d6bd364db1f1f45ce",
+      "text": "0ba400c15dbc87b8a599a27fc9e261407f9eb7370446bbe84d1deb988c1a959d",
+      "dom": "d4f3ba0b215a6d792628754d329c76b8deb46503c68143bb89046ba9d913368b",
       "extra": null,
       "dialogs": [],
       "requests": [
@@ -1201,8 +1201,8 @@
     },
     {
       "key": 409,
-      "text": "746e749b04cf0760bb5c3b696448db0bf980dc8a67d7ce5cabe69314744a660f",
-      "dom": "b93c9c45f85499b246f14c38fa735c1e866e240c5ae5654d6bd364db1f1f45ce",
+      "text": "0ba400c15dbc87b8a599a27fc9e261407f9eb7370446bbe84d1deb988c1a959d",
+      "dom": "d4f3ba0b215a6d792628754d329c76b8deb46503c68143bb89046ba9d913368b",
       "extra": null,
       "dialogs": [],
       "requests": [
@@ -1215,8 +1215,8 @@
     },
     {
       "key": 413,
-      "text": "746e749b04cf0760bb5c3b696448db0bf980dc8a67d7ce5cabe69314744a660f",
-      "dom": "b93c9c45f85499b246f14c38fa735c1e866e240c5ae5654d6bd364db1f1f45ce",
+      "text": "0ba400c15dbc87b8a599a27fc9e261407f9eb7370446bbe84d1deb988c1a959d",
+      "dom": "d4f3ba0b215a6d792628754d329c76b8deb46503c68143bb89046ba9d913368b",
       "extra": null,
       "dialogs": [],
       "requests": [
@@ -1229,8 +1229,8 @@
     },
     {
       "key": 429,
-      "text": "746e749b04cf0760bb5c3b696448db0bf980dc8a67d7ce5cabe69314744a660f",
-      "dom": "b93c9c45f85499b246f14c38fa735c1e866e240c5ae5654d6bd364db1f1f45ce",
+      "text": "0ba400c15dbc87b8a599a27fc9e261407f9eb7370446bbe84d1deb988c1a959d",
+      "dom": "d4f3ba0b215a6d792628754d329c76b8deb46503c68143bb89046ba9d913368b",
       "extra": null,
       "dialogs": [],
       "requests": [
@@ -1243,8 +1243,8 @@
     },
     {
       "key": 500,
-      "text": "746e749b04cf0760bb5c3b696448db0bf980dc8a67d7ce5cabe69314744a660f",
-      "dom": "b93c9c45f85499b246f14c38fa735c1e866e240c5ae5654d6bd364db1f1f45ce",
+      "text": "0ba400c15dbc87b8a599a27fc9e261407f9eb7370446bbe84d1deb988c1a959d",
+      "dom": "d4f3ba0b215a6d792628754d329c76b8deb46503c68143bb89046ba9d913368b",
       "extra": null,
       "dialogs": [],
       "requests": [
@@ -1257,8 +1257,8 @@
     },
     {
       "key": 503,
-      "text": "746e749b04cf0760bb5c3b696448db0bf980dc8a67d7ce5cabe69314744a660f",
-      "dom": "b93c9c45f85499b246f14c38fa735c1e866e240c5ae5654d6bd364db1f1f45ce",
+      "text": "0ba400c15dbc87b8a599a27fc9e261407f9eb7370446bbe84d1deb988c1a959d",
+      "dom": "d4f3ba0b215a6d792628754d329c76b8deb46503c68143bb89046ba9d913368b",
       "extra": null,
       "dialogs": [],
       "requests": [
@@ -1271,8 +1271,8 @@
     },
     {
       "key": "invalid",
-      "text": "746e749b04cf0760bb5c3b696448db0bf980dc8a67d7ce5cabe69314744a660f",
-      "dom": "b93c9c45f85499b246f14c38fa735c1e866e240c5ae5654d6bd364db1f1f45ce",
+      "text": "0ba400c15dbc87b8a599a27fc9e261407f9eb7370446bbe84d1deb988c1a959d",
+      "dom": "d4f3ba0b215a6d792628754d329c76b8deb46503c68143bb89046ba9d913368b",
       "extra": null,
       "dialogs": [],
       "requests": [
@@ -1285,8 +1285,8 @@
     },
     {
       "key": "abort",
-      "text": "746e749b04cf0760bb5c3b696448db0bf980dc8a67d7ce5cabe69314744a660f",
-      "dom": "b93c9c45f85499b246f14c38fa735c1e866e240c5ae5654d6bd364db1f1f45ce",
+      "text": "0ba400c15dbc87b8a599a27fc9e261407f9eb7370446bbe84d1deb988c1a959d",
+      "dom": "d4f3ba0b215a6d792628754d329c76b8deb46503c68143bb89046ba9d913368b",
       "extra": null,
       "dialogs": [],
       "requests": [
@@ -1299,8 +1299,8 @@
     },
     {
       "key": "late",
-      "text": "746e749b04cf0760bb5c3b696448db0bf980dc8a67d7ce5cabe69314744a660f",
-      "dom": "afa67b1d0da9920523a51271c49ed5f66382381fe238c3fdf657584c4c6a6a3d",
+      "text": "0ba400c15dbc87b8a599a27fc9e261407f9eb7370446bbe84d1deb988c1a959d",
+      "dom": "4daed6af95e4154982cbfa3ddff1060b8585e8f2297d1f1e9238ffa2ee5bbedb",
       "extra": null,
       "dialogs": [],
       "requests": [
@@ -1330,8 +1330,8 @@
   "pending": [
     {
       "key": "latest",
-      "text": "b635c2b42c85f35ebb3ee1fb4cb98aa208a8ea95c59b60bf9a885ae4fd1e1925",
-      "dom": "3a69ba89a0ad64ba8760e998ac88fcbc89382d60f7e132075017f183ae455c41",
+      "text": "eeebe77ae15ec71bd02c292a4156a7e20e57f6494e6977c679dee994b273124a",
+      "dom": "02cb8c159fd39f1b17f6377f4c0145feb9c77d1bc7fd518f2aee0095ed8c5fa7",
       "extra": null,
       "dialogs": [],
       "requests": [
@@ -1364,8 +1364,8 @@
     },
     {
       "key": "profile",
-      "text": "a232485b48eb23f3faa1f7b07806d98243d2067f08746629cb6a961bc00b9bdb",
-      "dom": "e8d98c3e5648a2da6ffd94d9c3cb2f78f2a051b718e08426e0620f51ce9c7c70",
+      "text": "9372e36e8068d6eebaf2be11e32dac79c62a3418349860b0e5e0077400e4649c",
+      "dom": "9659a1bb3f7bad967fffedd905aacbffe764b979d69cd737539b2336ad9163ce",
       "extra": null,
       "dialogs": [],
       "requests": [
@@ -1405,16 +1405,10 @@
   "local": [
     {
       "key": "local",
-      "text": "6a201f26607a14e01935dfa4a71365b49c641d9f6db103176f776ee3ccf9d769",
-      "dom": "e0991d2fd4675dac63bd8b4f6259fa035ba94041e813348ca2c1e71ddd8c6a19",
+      "text": "0be3070390fbbff49869bdcc680387fe11c5e33b3564996eaec98f711a2697b9",
+      "dom": "98bf1790e3c023bf2ac2d6069b5281f0441beb4613509a297002b7ebe38849ce",
       "extra": [
-        "",
-        "# Pedido\n\nRevise o meu currículo abaixo em português do Brasil. Para cada experiência, sugira tópicos mais claros começando por verbos de ação e com resultados mensuráveis, sem inventar fatos. Aponte competências que faltam para os cargos desejados e diga o que eu deveria cortar. Não reescreva dados pessoais.\n\n# Arquivos (1)\n\n- `curriculo.md`\n\n## curriculo.md\n\n```markdown\n\n```\n",
-        [
-          "https://gemini.google.com/app",
-          "_blank",
-          "noopener"
-        ]
+        ""
       ],
       "dialogs": [],
       "requests": [

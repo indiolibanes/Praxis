@@ -4,6 +4,12 @@ compatibility_date = "2026-12-02"
 compatibility_flags = ["global_fetch_strictly_public"]
 workers_dev = false
 preview_urls = false
+# Keeps variables set in the dashboard when [vars] below is deployed.
+keep_vars = true
+
+# Daily collection of openings that fit the owner's résumé (see daily-feed.mts).
+[vars]
+PRAXIS_DAILY_FEED = "true"
 
 [[kv_namespaces]]
 binding = "OAUTH_KV"

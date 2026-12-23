@@ -1,0 +1,153 @@
+/* Visual refresh, phase 1. Loaded last: it retunes the existing tokens and layout, it adds no markup.
+   Ideas borrowed from the Olympus workspace (tinted layered surfaces, serif headings, one clear primary
+   action, work areas on cards); Praxis keeps its own purple and gold and imports no code from there. */
+
+/* Tinted surfaces instead of neutral black and white. */
+html[data-mode="autoral"]:has(.praxis-workspace) {
+  --nx-bg: #140d1e;
+  --nx-card: #1d142b;
+  --nx-soft: #281c3a;
+  --nx-soft-hover: #35264c;
+  --nx-ink: #f6efe1;
+  --nx-muted: #c6bad4;
+  --nx-rule: #3c2c55;
+  --nx-link: #d9b6fb;
+  --color-text-muted: var(--nx-muted);
+}
+html[data-mode="autoral"][data-theme="light"]:has(.praxis-workspace) {
+  --nx-bg: #f5eee2;
+  --nx-card: #fffaf1;
+  --nx-soft: #ece2d3;
+  --nx-soft-hover: #e1d4c0;
+  --nx-ink: #241a30;
+  --nx-muted: #5e5270;
+  --nx-rule: #ddcfba;
+  --nx-link: #6c0cae;
+}
+.praxis-workspace { --nx-serif: 'EB Garamond', 'Source Serif 4', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif; }
+
+/* Header: depth instead of one flat purple. */
+.praxis-hero {
+  background:
+    radial-gradient(30rem 16rem at 88% 0%, rgb(244 201 93 / .26), transparent 70%),
+    radial-gradient(34rem 18rem at 8% 120%, rgb(190 90 240 / .38), transparent 70%),
+    linear-gradient(135deg, #2c0a4a, #5b1190 60%, #6e14a8);
+}
+.praxis-workspace .praxis-hero h1,
+.praxis-workspace :is(.praxis-heading, .praxis-subheading) {
+  font-family: var(--nx-serif);
+  font-style: italic;
+  font-weight: 600;
+}
+.praxis-workspace .praxis-heading { font-size: 1.9rem; }
+.praxis-workspace .praxis-subheading { font-size: 1.4rem; border-top-color: var(--nx-card); }
+
+/* Shortcuts: one centred row whatever their number, so none is left alone on a second line. */
+html:not([data-mail-view]) .praxis-workspace [data-praxis-nav]:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: .9rem .25rem;
+}
+html:not([data-mail-view]) .praxis-workspace [data-praxis-nav] > :is(a, details) { flex: 0 1 7.5rem; min-width: 3.6rem; }
+html:not([data-mail-view]) .praxis-workspace [data-praxis-nav] > a[hidden] { display: none; }
+.praxis-career-menu > summary { gap: .5rem; }
+/* The chevron hangs below the label without pushing the disc out of line with its neighbours. */
+.praxis-career-menu > summary { position: relative; }
+html:not([data-mail-view]) .praxis-career-menu > summary::after { position: absolute; inset-block-end: -.6rem; }
+
+/* Buttons: rounded rectangles; only the primary one is filled. */
+.praxis-button, .opportunity-action { border: 1px solid var(--nx-rule); border-radius: .75rem; background: var(--nx-soft); }
+.praxis-workspace :is(.praxis-button--primary, .opportunity-action--primary) { border-color: transparent; }
+
+/* Numbers and records sit on cards. */
+.praxis-metric { border: 1px solid var(--nx-rule); background: var(--nx-card); border-radius: 1rem; }
+.opportunity-card {
+  margin-block-start: .9rem;
+  padding: 0 1.1rem;
+  border: 1px solid var(--nx-rule);
+  border-radius: 1rem;
+  background: var(--nx-card);
+}
+.opportunity-card:hover { border-color: color-mix(in srgb, var(--nx-link) 55%, var(--nx-rule)); }
+.opportunity-platform { border: 1px solid var(--nx-rule); }
+.opportunity-platform[aria-pressed='true'] { border-color: transparent; }
+
+/* In a list, "sent" is a record kept afterwards, not the next step: outlined, while preparing is the filled action. */
+.praxis-workspace .praxis-offer__extra > .opportunity-actions > .opportunity-action--primary:first-child:not(:only-child) {
+  background: transparent;
+  color: var(--nx-ink);
+  box-shadow: inset 0 0 0 1px var(--nx-gold-deep);
+}
+.praxis-workspace .praxis-offer__extra > .opportunity-actions > .opportunity-action--primary:first-child:not(:disabled):hover { background: var(--nx-soft-hover); }
+.praxis-workspace .praxis-offer__extra > .opportunity-actions > .praxis-button {
+  border-color: transparent;
+  background: var(--nx-purple);
+  color: #fff;
+}
+.praxis-workspace .praxis-offer__extra > .opportunity-actions > .praxis-button:hover { background: var(--nx-purple-strong); }
+
+@media (max-width: 560px) {
+  .opportunity-card { padding-inline: .85rem; }
+  .opportunity-card .praxis-offer__extra { padding-inline-start: 0; }
+}
+@media (forced-colors: active) {
+  .opportunity-card { border-color: CanvasText; }
+}
+/* Phones: every shortcut shares one row. */
+@media (max-width: 40rem) {
+  html:not([data-mail-view]) .praxis-workspace [data-praxis-nav]:not([hidden]) { flex-wrap: nowrap; gap: .15rem; }
+  html:not([data-mail-view]) .praxis-workspace [data-praxis-nav] > :is(a, details) { flex: 1 1 0; min-width: 0; max-width: 7.5rem; }
+  html:not([data-mail-view]) .praxis-workspace [data-praxis-nav] :is(a, summary) { font-size: .68rem; }
+}
+/* "Vagas" is a summary: drop the generic summary padding so its disc lines up with the others. */
+html:not([data-mail-view]) .praxis-workspace .praxis-career-menu > summary { padding-block: 0; }
+
+/* Profile editor: a progress overview, one card per subject and a save bar that stays within reach. */
+.praxis-profile-photo { padding: 1.1rem; border: 1px solid var(--nx-rule); border-radius: 1rem; background: var(--nx-card); }
+.praxis-profile-photo .praxis-profile-avatar { width: 6rem; height: 6rem; box-shadow: 0 0 0 3px var(--nx-gold-deep); }
+.praxis-profile-photo input[type='file']::file-selector-button {
+  margin-inline-end: .75rem; padding: .45rem .8rem; border: 1px solid var(--nx-rule); border-radius: .6rem;
+  background: var(--nx-soft); color: var(--nx-ink); font: inherit; cursor: pointer;
+}
+.praxis-profile-overview { display: grid; gap: .5rem; }
+.praxis-profile-overview p { margin: 0; color: var(--nx-muted); }
+.praxis-profile-overview progress {
+  width: 100%; height: .5rem; overflow: hidden; border: 0; border-radius: 1rem; background: var(--nx-soft); appearance: none;
+}
+.praxis-profile-overview progress::-webkit-progress-bar { background: var(--nx-soft); }
+.praxis-profile-overview progress::-webkit-progress-value { border-radius: 1rem; background: linear-gradient(90deg, #7a1cc0, var(--nx-gold, #f4c95d)); }
+.praxis-profile-overview progress::-moz-progress-bar { background: var(--nx-gold, #f4c95d); }
+.praxis-profile-jumps { display: flex; flex-wrap: wrap; gap: .5rem; }
+.praxis-profile .praxis-profile-fields,
+.praxis-profile details { border: 1px solid var(--nx-rule); border-radius: 1rem; background: var(--nx-card); }
+.praxis-profile .praxis-profile-fields { gap: 1rem; padding: 1.1rem; scroll-margin-block-start: 1rem; }
+.praxis-profile .praxis-profile-fields legend { font: italic 600 1.2rem var(--nx-serif); }
+.praxis-profile .praxis-profile-fields > p { margin: 0; }
+.praxis-profile details { padding-inline: 1.1rem; }
+.praxis-profile details .praxis-profile-fields { padding-inline: 0; border: 0; }
+.praxis-profile :is(input, textarea):focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-link) 35%, transparent); }
+.praxis-profile-savebar {
+  position: sticky; inset-block-end: .5rem; z-index: 2; align-items: center; padding: .7rem;
+  border: 1px solid var(--nx-rule); border-radius: 1rem; background: var(--nx-card);
+}
+.praxis-profile-savebar--pending { border-color: var(--nx-gold-deep); }
+.praxis-profile-pending { margin-inline-end: auto; color: var(--nx-muted); }
+
+/* Motion: short, only to show that something arrived or changed, and off when the person asks for less. */
+@media (prefers-reduced-motion: no-preference) {
+  .praxis-workspace :is(.praxis-metric, .opportunity-card, .praxis-profile-fields, .praxis-profile-photo) { animation: praxis-rise .32s ease-out both; }
+  .praxis-workspace :is(.praxis-metric, .opportunity-card):nth-of-type(2) { animation-delay: .05s; }
+  .praxis-workspace :is(.praxis-metric, .opportunity-card):nth-of-type(3) { animation-delay: .1s; }
+  .praxis-workspace :is(.praxis-button, .opportunity-action, .opportunity-card, input, textarea) {
+    transition: background-color .15s, border-color .15s, box-shadow .15s, transform .15s;
+  }
+  .praxis-workspace :is(.praxis-button, .opportunity-action):active { transform: scale(.97); }
+  .praxis-profile-pending { animation: praxis-rise .2s ease-out both; }
+}
+@keyframes praxis-rise { from { opacity: 0; transform: translateY(.4rem); } }
+/* The same headings on the subscriptions and mail surfaces that share the workspace. */
+.praxis-workspace :is(h2, h3) { font-family: var(--nx-serif); }
+/* The résumé already keeps its own save bar in reach; two stuck bars would cover each other. */
+.praxis-resume-panel .praxis-profile-savebar { position: static; }

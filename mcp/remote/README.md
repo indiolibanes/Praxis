@@ -9,7 +9,7 @@
 | Issuer | `https://praxis-mcp.horologiarius.com` |
 | Authorization server metadata | `https://praxis-mcp.horologiarius.com/.well-known/oauth-authorization-server` |
 | Protected resource metadata | `https://praxis-mcp.horologiarius.com/.well-known/oauth-protected-resource/mcp` |
-| Client registration | Published OAuth identities (CIMD) and dynamic registration (DCR) for Claude and ChatGPT |
+| Client registration | Published OAuth identities (CIMD) and dynamic registration (DCR) for Claude, ChatGPT and Antigravity |
 | Authorization | Code + PKCE S256, browser identity from Cloudflare Access, account consent |
 | Revocation | RFC 7009 at the metadata's `revocation_endpoint` (/token) |
 
@@ -32,6 +32,22 @@ ingestion is shown to the owner only and stays unchecked by default.
 In ChatGPT, add the URL under **Plugins → Add custom MCP server**, or refresh
 the existing Praxis plugin. Workspace policies govern installation and access
 to write tools.
+
+For Antigravity (app, CLI and IDE), add the server to
+`~/.gemini/config/mcp_config.json` and approve the Praxis consent screen:
+
+```json
+{ "mcpServers": { "praxis": { "serverUrl": "https://praxis-mcp.horologiarius.com/mcp" } } }
+```
+
+Local surfaces identify themselves with
+`https://antigravity.google/oauth/client-metadata.json`, or register dynamically;
+both use the exact callback `https://antigravity.google/oauth-callback`. Remote
+Agents register with `https://antigravity.google.com/oauth/callback`. See the
+[Antigravity documentation](https://antigravity.google/docs/build-mcp-servers/).
+This replaces the local stdio bridge for daily use: no computer has to stay on.
+ChatGPT apps that use a per-app callback under
+`https://chatgpt.com/connector/oauth/` are accepted as registered clients.
 
 For independent testing in an isolated environment, set
 `PRAXIS_MCP_LOOPBACK_CLIENT=true`. Register a public client using
@@ -150,7 +166,8 @@ claim the owner account and use the curator tools. See `docs/accounts.md`.
 
 Tools added in 2.0: `praxis_search_knowledge`, `praxis_get_knowledge_history`,
 `praxis_save_knowledge`, `praxis_export_application_markdown` and
-`praxis_build_handoff_package` (an Open with Gemini package; nothing is sent anywhere).
+`praxis_get_search_profile`. Version 2.1 adds Antigravity sign-in and the daily
+collection, and removes the hand-off package tool.
 
 Required Worker bindings: `ACCESS_TEAM_DOMAIN`, `PRAXIS_MCP_OWNER_AUD`,
 `PRAXIS_MCP_OWNER_EMAIL`, `PRAXIS_MCP_ENVIRONMENT`,
@@ -188,6 +205,19 @@ the inaugural JSON. If it was already recorded, do not submit it again.
 Praxis owns only the applications workspace and opportunity feed. Its remote MCP is a direct optional transport for ChatGPT; no RHEA, Relay, Drive, shared OAuth grant, inter-Worker RPC, or cross-project service binding is required. The dedicated Feed API remains the sole persistence boundary for curator updates. Do not activate unrelated collection writes.
 
 Connect the existing Praxis endpoint directly as a custom MCP connection only if using this transport. Verify an authenticated status call and a dry-run before enabling or attempting production ingestion. The owner must explicitly connect the custom app in ChatGPT. Verify the existing scheduled curation task can invoke the write tool under its real permissions; do not claim unattended sync until a scheduled run is confirmed in the Feed API and D1. If approvals or tool availability prevent unattended execution, report that limitation instead of introducing another project's credentials or gateway. Retain daily curation in ChatGPT until a supported delivery channel is validated.
+
+## Daily collection
+
+With `PRAXIS_DAILY_FEED=true` (set in `wrangler.toml`), the Worker’s schedule
+collects openings for the owner account at 07:00 in Mato Grosso do Sul, retrying
+at 09:00 and 11:00 while Gupy does not answer. It searches Gupy’s public portal
+for the résumé’s target roles, profession and experience titles, keeps openings
+published in the last 45 days that score at least 45 against the résumé, checks
+each one on the employer’s page and records them as run
+`auto-feed-YYYY-MM-DD`. It needs `PRAXIS_APPLICATIONS_DB`,
+`PRAXIS_MCP_OWNER_EMAIL` and a saved résumé. The portal response format has not
+been confirmed against the live service; check the first run with
+`praxis_get_feed_status` and the Worker logs.
 
 ## Daily curation without a new ChatGPT app
 

@@ -9,16 +9,22 @@ export const chatgptRedirect = "https://chatgpt.com/connector_platform_oauth_red
 export const claudeMetadataClient = "https://claude.ai/oauth/mcp-oauth-client-metadata";
 export const claudeConfidentialClient = claudeMetadataClient + "/confidential_client";
 export const claudeRedirect = "https://claude.ai/api/mcp/auth_callback";
+export const antigravityRedirect = "https://antigravity.google/oauth-callback";
+export const antigravityRemoteRedirect = "https://antigravity.google.com/oauth/callback";
+export const antigravityClient = "https://antigravity.google/oauth/client-metadata.json";
+const chatgptAppRedirect = /^https:\/\/chatgpt\.com\/connector\/oauth\/[A-Za-z0-9_-]{1,128}$/;
 export const localClientRedirect = "http://127.0.0.1:8765/callback";
 export const read = "praxis:opportunities:read";
 export const write = "praxis:opportunities:write";
 export const scopes = [read, write, applicationRead, applicationWrite, applicationMerge, opportunityManage, financialRead, financialWrite];
 export const connectionScopes = [read, write, applicationRead, applicationWrite].join(" ");
-const registeredRedirects = [chatgptRedirect, claudeRedirect, localClientRedirect];
+const registeredRedirects = [chatgptRedirect, claudeRedirect, antigravityRedirect, antigravityRemoteRedirect, localClientRedirect];
+export const knownRedirect = (value) => registeredRedirects.includes(value) || typeof value === "string" && chatgptAppRedirect.test(value);
 const metadataRedirects = /* @__PURE__ */ new Map([
   [chatgptClient, chatgptRedirect],
   [claudeMetadataClient, claudeRedirect],
-  [claudeConfidentialClient, claudeRedirect]
+  [claudeConfidentialClient, claudeRedirect],
+  [antigravityClient, antigravityRedirect]
 ]);
 export const requiresClientAssertion = (clientId) => clientId === chatgptClient || clientId === claudeConfidentialClient;
 export const toolScopes = new Map([
@@ -39,7 +45,7 @@ export function validRedirect(clientId, redirect, env) {
   if (!validClientId(clientId)) return false;
   const metadataRedirect = metadataRedirects.get(clientId);
   if (metadataRedirect) return redirect === metadataRedirect;
-  return registeredRedirects.includes(redirect) && (redirect !== localClientRedirect || env.PRAXIS_MCP_LOOPBACK_CLIENT === "true");
+  return knownRedirect(redirect) && (redirect !== localClientRedirect || env.PRAXIS_MCP_LOOPBACK_CLIENT === "true");
 }
 export async function boundedText(request, max) {
   if (!request.body || Number(request.headers.get("Content-Length")) > max) return null;
@@ -74,7 +80,7 @@ export async function boundedForm(request, max) {
 }
 export function registrationPolicy({ clientMetadata: client }) {
   const redirects = client.redirect_uris;
-  if (!Array.isArray(redirects) || redirects.length !== 1 || !registeredRedirects.includes(redirects[0])) {
+  if (!Array.isArray(redirects) || redirects.length !== 1 || !knownRedirect(redirects[0])) {
     return { code: "invalid_redirect_uri", description: "The callback must match a Praxis configured client redirect." };
   }
   if (redirects[0] === localClientRedirect && client.token_endpoint_auth_method !== "none") {

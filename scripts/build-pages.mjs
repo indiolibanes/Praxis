@@ -25,7 +25,6 @@ const reactOptions = {
 const routeEntries = new Map([
   ['./ApplicationRoutes', './applications.js'],
   ['./Opportunities', './opportunities.js'],
-  ['./Handoff', './handoff.js'],
   ['./LimitsLab', './limits.js'],
   ['./Accounts', './accounts.js'],
   ['./Resume', './resume.js'],
@@ -73,7 +72,6 @@ await Promise.all([
       standalone: resolve(root, 'ui/Shell.tsx'),
       applications: resolve(root, 'ui/ApplicationRoutes.tsx'),
       opportunities: resolve(root, 'ui/Opportunities.tsx'),
-      handoff: resolve(root, 'ui/Handoff.tsx'),
       limits: resolve(root, 'ui/LimitsLab.tsx'),
       accounts: resolve(root, 'ui/Accounts.tsx'),
       resume: resolve(root, 'ui/Resume.tsx'),
@@ -92,7 +90,7 @@ await Promise.all([
   copyFile(resolve(site, '_routes.json'), resolve(output, '_routes.json')),
   copyFile(resolve(root, 'docs/assets/praxis-mark.svg'), resolve(output, 'assets/mark.svg')),
   build({
-    stdin: { contents: "@import './shell.css';\n@import '../share/src/styles/praxis-workspace.css';\n@import './resume.css';\n@import './mail.css';\n@import './watchdog.css';\n@import './career-menu.css';" + matchWidths + '\n' + areaWeights, loader: 'css', resolveDir: site },
+    stdin: { contents: "@import './shell.css';\n@import '../share/src/styles/praxis-workspace.css';\n@import './resume.css';\n@import './mail.css';\n@import './watchdog.css';\n@import './career-menu.css';\n@import './identity.css';" + matchWidths + '\n' + areaWeights, loader: 'css', resolveDir: site },
     bundle: true,
     outfile: resolve(output, 'assets/praxis.css'),
   }),

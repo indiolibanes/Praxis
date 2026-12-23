@@ -41,9 +41,10 @@ const saveErrors = {
   private_fields_unavailable: 'O armazenamento de CPF e endereço ficou indisponível. Seus campos continuam aqui.',
 };
 
-function Group({ title, definitions, controls, disabled }: { title: string; definitions: Definition[]; controls: Controls; disabled: boolean }) {
-  return <fieldset className="praxis-profile-fields">
+function Group({ id, title, note, definitions, controls, disabled }: { id?: string; title: string; note?: string; definitions: Definition[]; controls: Controls; disabled: boolean }) {
+  return <fieldset className="praxis-profile-fields" id={id}>
     <legend>{title}</legend>
+    {note && <p className="control-hint praxis-profile-wide">{note}</p>}
     {definitions.map(([name, label, type, max, autocomplete]) => {
       const bind = (node: Control | null) => { if (node) controls.set(name, node); else controls.delete(name); };
       if (type === 'textarea') return <label key={name} className="praxis-profile-wide">{label}
@@ -53,6 +54,16 @@ function Group({ title, definitions, controls, disabled }: { title: string; defi
         {...(type === 'number' && { min: '0', max: '100', step: '1' })} /></label>;
     })}
   </fieldset>;
+}
+
+const sections = [['praxis-profile-identity', 'Identificação'], ['praxis-profile-career', 'Histórico']] as const;
+const countable = [...identityFields, ...careerFields];
+const filledFields = (controls: Controls) => countable.filter(([name]) => controls.get(name)?.value.trim()).length;
+function jump(id: string) {
+  const target = document.getElementById(id);
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  target?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+  target?.querySelector<HTMLElement>('input, textarea')?.focus({ preventScroll: true });
 }
 
 function applyValues(controls: Controls, values: Values) {
@@ -168,6 +179,9 @@ export function PersonalProfile({ keep: shared }: { keep?: ProfileKeep }) {
   const [status, setStatus] = useState('');
   const [retries, setRetries] = useState<number[]>([]);
   const [hint, setHint] = useState('');
+  const [filled, setFilled] = useState(0);
+  const [pending, setPending] = useState(false);
+  const measure = () => { setFilled(filledFields(normal)); setPending(unsaved(keep)); };
   function render(profile: StoredProfile) {
     applyValues(normal, profile.details);
     applyValues(sensitive, profile.private_details ?? {});
@@ -198,6 +212,7 @@ export function PersonalProfile({ keep: shared }: { keep?: ProfileKeep }) {
       owned.current = true;
       shown.current = true;
       setLoaded(true);
+      measure();
       setReload(false);
       setStatus('');
     } catch {
@@ -236,6 +251,7 @@ export function PersonalProfile({ keep: shared }: { keep?: ProfileKeep }) {
         Object.assign(keep, { saved: generation, normal: undefined, sensitive: undefined });
         if (live.current) render(saved);
       }
+      if (live.current) measure();
       if (live.current) { setReload(false); setStatus('Perfil salvo.'); }
     } catch (error) {
       if (!live.current) return;
@@ -247,15 +263,24 @@ export function PersonalProfile({ keep: shared }: { keep?: ProfileKeep }) {
     <h3 className="praxis-subheading">Meu perfil</h3>
     <p className="control-hint">Os campos são opcionais e ficam na sua conta. Você pode reaproveitar os dados profissionais ao preparar uma candidatura.</p>
     <PhotoEditor />
-    <form className="praxis-form" hidden={!loaded} onInput={() => { keep.generation++; }} onSubmit={event => { event.preventDefault(); void submit(); }}>
-      <Group title="Identificação e contato" definitions={identityFields} controls={normal} disabled={busy} />
-      <Group title="Histórico profissional" definitions={careerFields} controls={normal} disabled={busy} />
+    <form className="praxis-form praxis-profile-form" hidden={!loaded} onInput={() => { keep.generation++; measure(); }} onSubmit={event => { event.preventDefault(); void submit(); }}>
+      <div className="praxis-profile-overview">
+        <p><strong>{filled}</strong> de {countable.length} campos preenchidos</p>
+        <progress max={countable.length} value={filled} aria-label="Campos do perfil preenchidos" />
+        <div className="praxis-profile-jumps">{sections.map(([id, label]) =>
+          <button key={id} type="button" className="praxis-button" onClick={() => jump(id)}>{label}</button>)}</div>
+      </div>
+      <Group id={sections[0][0]} title="Identificação e contato" note="Como as empresas vão encontrar você."
+        definitions={identityFields} controls={normal} disabled={busy} />
+      <Group id={sections[1][0]} title="Histórico profissional" note="Usado para comparar vagas e preparar candidaturas."
+        definitions={careerFields} controls={normal} disabled={busy} />
       <details>
         <summary>CPF e endereço</summary>
         <Group title="Dados privados" definitions={privateFields} controls={sensitive} disabled={busy || !available} />
         <p className="control-hint">{hint}</p>
       </details>
-      <div className="praxis-actions">
+      <div className={'praxis-actions praxis-profile-savebar' + (pending ? ' praxis-profile-savebar--pending' : '')}>
+        {pending && <span className="praxis-profile-pending">Alterações não salvas</span>}
         <button type="submit" className="praxis-button praxis-button--primary" disabled={busy}>Salvar perfil</button>
         <button type="button" className="praxis-button" hidden={!reload} disabled={busy}
           onClick={() => { if (!busy && confirm('Carregar a versão salva e descartar as alterações ainda não salvas?')) void load(true); }}>Carregar perfil salvo</button>

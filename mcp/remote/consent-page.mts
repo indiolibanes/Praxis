@@ -25,7 +25,7 @@ export function consentError(status: number, code: keyof typeof messages) {
     <h1>Não foi possível conectar a Praxis</h1>
     <p>${messages[code]}</p><p>Volte ao conector Praxis no aplicativo em que iniciou a conexão e selecione Conectar novamente.</p>
     <p>Referência: PRAXIS-${code.toUpperCase()}</p>
-    <p><a href="https://claude.ai/customize/connectors">Conectores do Claude</a> · <a href="https://chatgpt.com/plugins">Plugins do ChatGPT</a></p>
+    <p><a href="https://claude.ai/customize/connectors">Conectores do Claude</a> · <a href="https://chatgpt.com/plugins">Plugins do ChatGPT</a> · <a href="https://antigravity.google/docs/mcp/">MCP no Antigravity</a></p>
     </main></body></html>`, {status, headers:{
     'Content-Type':'text/html; charset=utf-8', 'Cache-Control':'no-store', 'Referrer-Policy':'no-referrer',
     'Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'",

@@ -10,7 +10,7 @@ const entries = [
   ['shared/praxis-resume-assist.mjs', 'browser/praxis-resume-assist.ts', 'ui/tsconfig.json'],
   ['web/praxis/functions/_middleware.js', 'web/praxis/functions/_middleware.mts', 'tsconfig.domain.json'],
   ...['application-tools', 'stdio', 'tools', 'watchdog-tools',
-    'remote/consent-page', 'remote/curator-inbox', 'remote/oauth-policy', 'remote/replay', 'remote/worker']
+    'remote/consent-page', 'remote/curator-inbox', 'remote/daily-feed', 'remote/oauth-policy', 'remote/replay', 'remote/worker']
     .map(name => ['mcp/' + name + '.mjs', 'mcp/' + name + '.mts', 'tsconfig.mcp.json']),
 ];
 

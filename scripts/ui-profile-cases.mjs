@@ -710,9 +710,8 @@ export const cases = {
       Object.defineProperty(navigator,'clipboard',{value:{writeText:async text => {window.actions.push(text);}}});
     });
     await click(p,'Imprimir ou salvar PDF');
-    await click(p,'Revisar com o Gemini');
     const actions = await p.evaluate(() => window.actions);
-    assert.equal(actions.length,3);
+    assert.equal(actions.length,1);
     await capture('local',actions);
   },
 };

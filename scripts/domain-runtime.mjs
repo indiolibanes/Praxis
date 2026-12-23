@@ -7,11 +7,12 @@ import { transform } from 'esbuild';
 
 const root = new URL('../src/', import.meta.url);
 
-export function runtimeImports(code) {
-  // Runtime imports outside domain/ move up one fewer level.
+export function runtimeImports(code, depth = 1) {
+  // Outputs live one level above their sources, so a specifier that leaves domain/ moves up one fewer level.
   return code.replace(/^(import (?:.* from )?)"([.][.]?[/][^"]+)";$/gm, (_, prefix, specifier) => {
-    const target = specifier.endsWith('.mjs') ? specifier.replace(/^\.\.\/(?=\.\.\/)/, '') : specifier + '.mjs';
-    return prefix + '"' + target + '";';
+    const ups = specifier.match(/^(?:\.\.\/)*/)[0].length / 3;
+    const moved = ups > depth ? specifier.slice(3).replace(/^(?![.][.]\/)/, './') : specifier;
+    return prefix + '"' + (/\.m?js$/.test(moved) ? moved : moved + '.mjs') + '";';
   });
 }
 
@@ -25,7 +26,7 @@ export async function runtimeFiles() {
     const path = source.replace(/\.ts$/, '.mjs');
     const text = await readFile(new URL(source, domain), 'utf8');
     const { code } = await transform(text, { loader: 'ts', target: 'es2022', charset: 'utf8' });
-    const esm = runtimeImports(code);
+    const esm = runtimeImports(code, source.split('/').length - 1);
     outputs.set(path, '// Generated from src/domain/' + source + ' by scripts/domain-runtime.mjs.\n' + esm);
   }
   return outputs;
