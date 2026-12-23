@@ -7,6 +7,25 @@ export function date(value: string) {
   const d = new Date(value);
   return value && Number.isFinite(d.getTime()) ? dates.format(d) : '';
 }
+// Web addresses in plain text become links that open in a new tab, built without parsing markup.
+function showPlainText(parent: HTMLElement, text: string) {
+  const nodes: (Node | string)[] = [];
+  let last = 0;
+  for (const match of text.matchAll(/https?:\/\/[^\s<>"']+/g)) {
+    const url = match[0].replace(/[.,;:!?)\]]+$/, '');
+    if (!URL.canParse(url)) continue;
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.textContent = url;
+    anchor.target = '_blank';
+    anchor.rel = 'noopener noreferrer';
+    anchor.referrerPolicy = 'no-referrer';
+    nodes.push(text.slice(last, match.index), anchor);
+    last = match.index + url.length;
+  }
+  nodes.push(text.slice(last));
+  parent.replaceChildren(...nodes.filter(Boolean));
+}
 const addr = (entries: Message['from']) =>
   entries.map((item) => (item.name ? item.name + ' <' + item.address + '>' : item.address)).join(', ');
 export function MailReader({
@@ -38,7 +57,8 @@ export function MailReader({
       block(display.blocked);
       if (display.rendered) return;
     }
-    el.textContent = m.oversized ? s.oversized : m.text;
+    if (m.oversized) el.textContent = s.oversized;
+    else showPlainText(el, m.text);
   }, [m, formatted, external]);
   return (
     <>

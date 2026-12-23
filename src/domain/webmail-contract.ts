@@ -16,7 +16,7 @@ import { attachmentName, base64FileSize, maxMailFiles, maxMailFileBytes, maxMail
 import { contentId, mailNodes, mailPlainText, maxMailHtml, serializeMail } from './mail-html';
 import { mailSettings } from './mail-providers';
 
-export const maxMailboxes = 5;
+export const maxMailboxes = 10;
 export function configuredMailboxLimit(value: unknown) {
   return typeof value === 'string' && /^(?:[5-9]|1[0-9]|20)$/.test(value) ? Number(value) : maxMailboxes;
 }

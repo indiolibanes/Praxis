@@ -9,6 +9,7 @@ import {
 import { escapeMailHtml, mailNodes, mailPlainText, maxMailHtml, serializeMail } from '../src/domain/mail-html';
 import { s, rich, lang, api, code, explain, type Draft, type Account, type FilePart } from './mail-copy';
 import { renderMailContent } from './mail-content';
+import { markdownToHtml } from './mail-markdown';
 type Props = { sender: Account; draft: Draft };
 const label = (file: FilePart) =>
   file.name + ' · ' + new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(file.size / 1024) + ' KiB';
@@ -19,11 +20,21 @@ const fileData = (file: File) =>
     reader.onerror = reader.onabort = reject;
     reader.readAsDataURL(file);
   });
-export function Composer({ sender, draft, review }: Props & { review: (d: Draft) => void }) {
+type Mode = 'plain' | 'markdown' | 'html';
+export function Composer({
+  sender,
+  draft,
+  review,
+  accounts,
+  from,
+}: Props & { review: (d: Draft) => void; accounts: Account[]; from: (account: Account) => void }) {
   const body = useRef<HTMLTextAreaElement>(null),
     to = useRef<HTMLInputElement>(null),
     subject = useRef<HTMLInputElement>(null);
-  const [htmlMode, mode] = useState(draft.html !== undefined),
+  const [format, mode] = useState<Mode>(
+      draft.markdown !== undefined ? 'markdown' : draft.html !== undefined ? 'html' : 'plain',
+    ),
+    htmlMode = format === 'html',
     [files, change] = useState(draft.files ?? []),
     [status, error] = useState(''),
     [busy, lock] = useState(false);
@@ -35,12 +46,12 @@ export function Composer({ sender, draft, review }: Props & { review: (d: Draft)
       pendingImage.current = '';
     }
   }, [files, htmlMode]);
-  function update(next: boolean) {
+  function update(next: Mode) {
     const field = body.current!;
-    if ((field.maxLength === maxMailHtml) !== next)
-      field.value = next
-        ? escapeMailHtml(field.value).replace(/\n/g, '<br>\n')
-        : mailPlainText(mailNodes(field.value)).slice(0, 24000);
+    if (next === 'html' && format !== 'html')
+      field.value =
+        format === 'markdown' ? markdownToHtml(field.value) : escapeMailHtml(field.value).replace(/\n/g, '<br>\n');
+    else if (next !== 'html' && format === 'html') field.value = mailPlainText(mailNodes(field.value)).slice(0, 24000);
     mode(next);
   }
   function insert(before: string, after = '') {
@@ -83,7 +94,7 @@ export function Composer({ sender, draft, review }: Props & { review: (d: Draft)
       }
       if (!input.isConnected) return;
       if (inline) {
-        update(true);
+        update('html');
         const file = next[0]!;
         pendingImage.current = '<img src="cid:' + file.cid + '" alt="' + escapeMailHtml(file.name) + '">';
       }
@@ -96,7 +107,24 @@ export function Composer({ sender, draft, review }: Props & { review: (d: Draft)
   }
   return (
     <>
-      <p>{s.from + ' · ' + sender.email}</p>
+      {accounts.length > 1 ? (
+        <label className="mail-field">
+          {s.from}
+          <select
+            aria-label={s.from}
+            value={sender.id}
+            onChange={(e) => from(accounts.find((a) => a.id === e.target.value)!)}
+          >
+            {accounts.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.email}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        <p>{s.from + ' · ' + sender.email}</p>
+      )}
       <form
         className="mail-form"
         onSubmit={(e) => {
@@ -104,11 +132,14 @@ export function Composer({ sender, draft, review }: Props & { review: (d: Draft)
           if (busy) return;
           const value = body.current!.value;
           if (htmlMode && value.length > maxMailHtml) return error(s.invalid);
-          const nodes = htmlMode
-            ? mailNodes(value, { outgoingCids: new Set(files.map((f) => f.cid).filter(Boolean)) })
+          const rendered = format !== 'plain';
+          const nodes = rendered
+            ? mailNodes(format === 'markdown' ? markdownToHtml(value) : value, {
+                outgoingCids: new Set(files.map((f) => f.cid).filter(Boolean)),
+              })
             : [];
-          const html = htmlMode ? serializeMail(nodes) : undefined,
-            text = htmlMode ? mailPlainText(nodes).slice(0, 24000) : value;
+          const html = rendered ? serializeMail(nodes) : undefined,
+            text = rendered ? mailPlainText(nodes).slice(0, 24000) : value;
           if ((!text.trim() && !files.length) || (html?.length ?? 0) > maxMailHtml || text.length > 24000)
             return error(s.invalid);
           review({
@@ -116,6 +147,7 @@ export function Composer({ sender, draft, review }: Props & { review: (d: Draft)
             subject: subject.current!.value,
             text,
             html,
+            markdown: format === 'markdown' ? value : undefined,
             files,
             inReplyTo: draft.inReplyTo,
           });
@@ -133,10 +165,11 @@ export function Composer({ sender, draft, review }: Props & { review: (d: Draft)
           {rich.format}
           <select
             aria-label={rich.format}
-            value={htmlMode ? 'html' : 'plain'}
-            onChange={(e) => update(e.target.value === 'html')}
+            value={format}
+            onChange={(e) => update(e.target.value as Mode)}
           >
             <option value="plain">{rich.plain}</option>
+            <option value="markdown">{rich.markdown}</option>
             <option value="html">{rich.html}</option>
           </select>
         </label>
@@ -153,12 +186,13 @@ export function Composer({ sender, draft, review }: Props & { review: (d: Draft)
           ))}
           <small>{rich.htmlHint}</small>
         </div>
+        {format === 'markdown' && <small>{rich.markdownHint}</small>}
         <label className="mail-field">
           {s.body}
           <textarea
             ref={body}
             rows={9}
-            defaultValue={draft.html ?? draft.text ?? ''}
+            defaultValue={draft.markdown ?? draft.html ?? draft.text ?? ''}
             maxLength={htmlMode ? maxMailHtml : 24000}
           />
         </label>
@@ -209,13 +243,19 @@ export function Review({
   edit,
   close,
   notice,
-}: Props & { edit: () => void; close: () => void; notice: (message: string, error?: boolean) => void }) {
+  sent,
+}: Props & {
+  edit: () => void;
+  close: () => void;
+  notice: (message: string, error?: boolean) => void;
+  sent: (to: string, copy: boolean) => void;
+}) {
   const [requestId] = useState(() => crypto.randomUUID());
   const claimed = useRef(false),
     preview = useRef<HTMLDivElement>(null);
   const [status, report] = useState(''),
     [locked, lock] = useState(false);
-  const { files = [], ...payload } = draft;
+  const { files = [], markdown: _source, ...payload } = draft;
   useLayoutEffect(() => {
     if (draft.html)
       renderMailContent(preview.current!, draft.html, {
@@ -240,6 +280,7 @@ export function Review({
       });
       if (button.isConnected) close();
       notice(result.sentCopy ? s.sentStatus : s.noCopy);
+      sent(draft.to, result.sentCopy);
     } catch (e) {
       if (['mail_invalid', 'mail_send_rejected', 'mail_rich_unavailable', 'rate_limited'].includes(code(e))) {
         const message = explain(e);

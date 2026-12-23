@@ -45,7 +45,7 @@ const attack = [
   'a'.repeat(65537),
   '&bad; &#xZZ; &#0; \u202eRTL <a href="https://example.org/">раypal</a><img src="cid:../secret"><img src="https://fixture.example.org/pixel" width="1" height="1">',
 ];
-const groups = ['accounts', 'reader', 'hostile', 'compose', 'success', 'rejected', 'uncertain', 'limited', 'mobile', 'late-rejected', 'account-recovery'];
+const groups = ['accounts', 'reader', 'hostile', 'compose', 'success', 'rejected', 'uncertain', 'limited', 'mobile', 'late-rejected', 'account-recovery', 'unified'];
 async function exercise(origin, tree, locale, group, replaceDraft = false) {
   const key = [tree, locale, group].join('-') + (replaceDraft ? '-replacement' : '');
   const page = await browser.newPage({
@@ -57,6 +57,8 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
     reducedMotion: 'reduce',
   });
   page.setDefaultTimeout(6000);
+  // The send receipt shows a time of day.
+  await page.clock.setFixedTime(new Date('2026-01-01T16:00:00Z'));
   const calls = [],
     errors = [],
     assets = [],
@@ -151,9 +153,11 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
       status = 200;
     if (group === 'account-recovery' && path === 'accounts' && method === 'GET') {
       status = [503,404,200][calls.length - 1] ?? 500;
-      json = status === 200 ? {items:[],limit:5} : {error:status === 503 ? 'mail_unavailable' : 'not_found'};
+      json = status === 200 ? {items:[],limit:10} : {error:status === 503 ? 'mail_unavailable' : 'not_found'};
+    } else if (group === 'unified' && path === 'accounts' && method === 'POST') {
+      json = { id: 'three', email: body.email, label: body.email, provider: body.provider };
     } else if (path === 'accounts' && method === 'GET')
-      json = { items: group === 'accounts' ? [] : [account, other], limit: 5 };
+      json = { items: group === 'accounts' ? [] : [account, other], limit: 10 };
     else if (path === 'accounts' && method === 'POST') {
       if (invalid) {
         status = 400;
@@ -258,6 +262,65 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
       assert.deepEqual(await page.evaluate(() => window.violations), []);
       return locale + '-account-recovery';
     }
+    if (group === 'unified') {
+      await wait('.mail-row');
+      await click('.mail-all');
+      await wait('.mail-row:nth-child(4)');
+      assert.deepEqual((await L('.mail-row small').allTextContents()).sort(), [account.email, account.email, other.email, other.email]);
+      assert.equal(await L('.mail-badge').count(), 2);
+      // The choice is remembered, and both inboxes are read again.
+      await page.reload();
+      await wait('.mail-row:nth-child(4)');
+      assert.equal(await L('.mail-all[aria-pressed=true]').count(), 1);
+      const inboxReads = () => calls.filter(([method, path]) => method === 'GET' && path.includes('/messages?')).length;
+      const before = inboxReads();
+      await page.clock.setFixedTime(new Date('2026-01-01T16:05:00Z'));
+      const refreshed = page.waitForResponse((response) => response.url().includes('accounts/two/messages'));
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await refreshed;
+      await page.waitForFunction(() => !document.querySelector('.mail-list-top button').disabled);
+      assert.equal(inboxReads(), before + 2, 'returning to the tab reads every inbox once');
+      scenario = { text: 'Read https://example.org/a?b=1.' };
+      await L('.mail-row').first().click();
+      await wait('.mail-body-text a');
+      assert.equal(await L('.mail-body-text a').getAttribute('href'), 'https://example.org/a?b=1');
+      assert.equal(await L('.mail-body-text a').getAttribute('rel'), 'noopener noreferrer');
+      await click('.mail-header .mail-primary');
+      await L('dialog input[type=email]').fill('to@example.test');
+      await L('dialog select').first().selectOption('two');
+      await L('dialog select').nth(1).selectOption('markdown');
+      await L('textarea').fill('**Hello** https://example.org');
+      await click('dialog [type=submit]');
+      await wait('.mail-review-text strong');
+      assert.equal(await L('.mail-review-text a').getAttribute('href'), 'https://example.org/');
+      // Going back keeps the Markdown source.
+      await click('dialog .mail-actions button:first-child');
+      assert.equal(await L('textarea').inputValue(), '**Hello** https://example.org');
+      await click('dialog [type=submit]');
+      await click('dialog .mail-primary');
+      await wait('.mail-receipt');
+      assert.match(await L('.mail-receipt').textContent(), /two@example\.test → to@example\.test/);
+      assert.equal(sends.length, 1);
+      assert.match(sends[0].html, /<strong>Hello<\/strong>/);
+      assert.ok(!('markdown' in sends[0]), 'the source stays in the browser');
+      await click('.mail-receipt button:first-child');
+      await wait('.mail-folder[aria-pressed=true]:nth-child(2)');
+      await click('.mail-add');
+      await click('input[value=purelymail]');
+      await L('.mail-credentials input[type=email]').fill('three@example.test');
+      await L('.mail-credentials input[type=password]').first().fill('fixture');
+      await click('.mail-add-another');
+      await wait('dialog .mail-success');
+      assert.equal(await L('.mail-credentials input[type=email]').inputValue(), '');
+      assert.equal(await L('.mail-credentials input[type=password]').first().inputValue(), '');
+      const added = calls.find(([method, path]) => method === 'POST' && path === 'accounts')[3];
+      assert.deepEqual([added.provider, added.imap, added.smtp, added.serverSavesSent], [
+        'custom', { host: 'imap.purelymail.com', port: 993 }, { host: 'smtp.purelymail.com', port: 465 }, false,
+      ]);
+      assert.deepEqual(errors, []);
+      assert.deepEqual(await page.evaluate(() => window.violations), []);
+      return locale + '-unified';
+    }
     if (group === 'accounts') {
       await wait('.mail-empty');
       await record('empty');
@@ -265,7 +328,7 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
         await click(provider === 'gmail' ? '.mail-empty button' : '.mail-add');
         await wait('.mail-provider-list');
         assert.equal(await L('.mail-provider-list input:disabled').count(), 2);
-        assert.equal(await L('.mail-provider-list input:focus').getAttribute('value'), 'gmail');
+        assert.equal(await L('.mail-provider-list input:focus').getAttribute('value'), 'purelymail');
         await record(provider + '-picker');
         await click('input[value=' + provider + ']');
         await L('.mail-credentials input[type=email]').fill(provider === 'gmail' ? account.email : other.email);
@@ -401,13 +464,13 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
         await compose();
         if (group === 'compose') {
           await record('plain');
-          await L('dialog select').selectOption('html');
+          await L('dialog select[aria-label="' + ({ 'pt-BR': 'Formato da mensagem', en: 'Message format', it: 'Formato del messaggio' })[locale] + '"]').selectOption('html');
           assert.equal(await L('textarea').inputValue(), 'A &amp; B<br>\nC');
           await L('textarea').evaluate((el) => el.setSelectionRange(0, 1));
           await click('.mail-format-tools button:first-child');
           assert.equal(await L('textarea').evaluate((el) => el.selectionStart), 18);
           await record('html');
-          await L('dialog select').selectOption('plain');
+          await L('dialog select[aria-label="' + ({ 'pt-BR': 'Formato da mensagem', en: 'Message format', it: 'Formato del messaggio' })[locale] + '"]').selectOption('plain');
           await record('converted');
           const files = L('input[multiple]'),
             file = (size) => ({ name: 'data.txt', mimeType: 'text/plain', buffer: Buffer.alloc(size, 65) });
@@ -526,7 +589,7 @@ try {
   for (const lang of v.locale ? [v.locale] : ['pt-BR', 'en', 'it'])
     for (const group of v.scenario ? [v.scenario] : groups) {
       const key = lang + '-' + group;
-      if (group === 'account-recovery') {
+      if (group === 'account-recovery' || group === 'unified') {
         completed.push(await preview(v.head, (o) => exercise(o, 'head', lang, group)));
         continue;
       }

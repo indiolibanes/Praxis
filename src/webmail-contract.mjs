@@ -3,7 +3,7 @@ import { scanQuery } from "./watchdog/mail-contract.mjs";
 import { attachmentName, base64FileSize, maxMailFiles, maxMailFileBytes, maxMailFilesBytes } from "./mail-attachments.mjs";
 import { contentId, mailNodes, mailPlainText, maxMailHtml, serializeMail } from "./mail-html.mjs";
 import { mailSettings } from "./mail-providers.mjs";
-export const maxMailboxes = 5;
+export const maxMailboxes = 10;
 export function configuredMailboxLimit(value) {
   return typeof value === "string" && /^(?:[5-9]|1[0-9]|20)$/.test(value) ? Number(value) : maxMailboxes;
 }

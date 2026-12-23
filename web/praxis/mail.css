@@ -167,6 +167,13 @@ html[data-mail-view] body {
 .mail-more { margin: .65rem; }
 .mail-reader .mail-back { display: none; }
 .mail-attachment { max-width: 100%; overflow-wrap: anywhere; text-align: left; }
+.mail-account .mail-badge { margin-left: auto; min-width: 1.4rem; padding: .05rem .4rem; border-radius: 1rem; background: #dcc8ff33; font-size: .72rem; font-weight: 800; text-align: center; }
+.mail-all .mail-account-text strong { white-space: normal; }
+.mail-row-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mail-muted); font-size: .7rem; }
+.mail-receipt { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; padding: .7rem 1rem; border-block: 1px solid var(--mail-line); background: #9bebea14; font-size: .86rem; }
+.mail-receipt p { display: grid; gap: .1rem; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.mail-success { margin: 0; font-size: .86rem; }
+.mail-body-text a { color: var(--nx-link); text-decoration: underline; overflow-wrap: anywhere; }
 .mail-status { margin: 0; padding: .6rem 1rem; font-size: .88rem; border-top: 1px solid var(--mail-line); }
 .mail-status:empty,.mail-error:empty,.mail-rows:empty { display: none; }
 .mail-error { color: #ffbbce; }

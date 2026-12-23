@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { mailConnection, providerNames } from '../src/domain/mail-providers';
 import { s, providers, api, explain, type Account } from './mail-copy';
 export type AccountScreen = { kind: 'providers' | 'manage' | 'add' } | { kind: 'remove'; account: Account };
@@ -31,8 +31,8 @@ function Cards({ select }: { select?: (value: string) => void }) {
               onChange={() => select(id)}
             />
           )}
-          <span className="mail-provider-mark" aria-hidden={id === 'custom' || undefined}>
-            {id === 'custom' ? '✉︎' : <img src={'/assets/mail-' + id + '.png'} alt="" width={32} height={32} />}
+          <span className="mail-provider-mark" aria-hidden={id === 'custom' || id === 'purelymail' || undefined}>
+            {id === 'custom' || id === 'purelymail' ? '✉︎' : <img src={'/assets/mail-' + id + '.png'} alt="" width={32} height={32} />}
           </span>
           <span className="mail-provider-copy">
             <strong>{name}</strong>
@@ -46,7 +46,9 @@ function Cards({ select }: { select?: (value: string) => void }) {
 export function AccountsDialog({ screen, accounts, limit, show, close, remove, added }: Props) {
   const [provider, set] = useState(''),
     [status, error] = useState(''),
-    [busy, lock] = useState(false);
+    [busy, lock] = useState(false),
+    [done, confirm] = useState('');
+  const another = useRef(false);
   const manual = provider === 'custom',
     config = provider && !manual ? mailConnection(provider) : null;
   const feedback = (
@@ -115,6 +117,8 @@ export function AccountsDialog({ screen, accounts, limit, show, close, remove, a
         onSubmit={async (e) => {
           e.preventDefault();
           if (!provider || busy) return;
+          const again = another.current;
+          another.current = false;
           const form = e.currentTarget;
           const [email, name, password, imapHost, smtpHost, sent, imapUser, smtpUser, smtpPassword] = Array.from(
             form.querySelectorAll<HTMLInputElement>('.mail-credentials input'),
@@ -123,7 +127,7 @@ export function AccountsDialog({ screen, accounts, limit, show, close, remove, a
           const data = {
             email: email!.value,
             label: name!.value,
-            provider,
+            provider: provider === 'purelymail' ? 'custom' : provider,
             password: password!.value,
             imapUser: imapUser!.value.trim(),
             smtpUser: smtpUser!.value.trim(),
@@ -134,15 +138,27 @@ export function AccountsDialog({ screen, accounts, limit, show, close, remove, a
                   smtp: { host: smtpHost!.value, port: Number(smtpPort!.value) },
                   serverSavesSent: sent!.checked,
                 }
-              : {}),
+              : provider === 'purelymail' && config
+                ? {
+                    imap: { host: config.imap.host, port: config.imap.port },
+                    smtp: { host: config.smtp.host, port: config.smtp.port },
+                    serverSavesSent: false,
+                  }
+                : {}),
           };
           password!.value = smtpPassword!.value = '';
           lock(true);
+          confirm('');
           error(s.loading);
           try {
             const a = await api<Account>('accounts', 'POST', data);
-            if (form.isConnected) close();
             added(a);
+            if (!form.isConnected) return;
+            if (!again) return close();
+            email!.value = name!.value = imapUser!.value = smtpUser!.value = '';
+            error('');
+            confirm(s.added + ' ' + a.email);
+            email!.focus();
           } catch (e) {
             error(explain(e));
           } finally {
@@ -214,8 +230,25 @@ export function AccountsDialog({ screen, accounts, limit, show, close, remove, a
             </label>
           </details>
           {feedback}
+          {done && (
+            <p className="mail-success" role="status">
+              {done}
+            </p>
+          )}
           <button type="submit" className="mail-button mail-primary" disabled={busy}>
             {s.connect}
+          </button>
+          <button
+            type="button"
+            className="mail-button mail-add-another"
+            disabled={busy}
+            onClick={(e) => {
+              const form = e.currentTarget.form!;
+              another.current = form.checkValidity();
+              form.requestSubmit();
+            }}
+          >
+            {s.addAnother}
           </button>
         </fieldset>
       </form>

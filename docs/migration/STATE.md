@@ -53,3 +53,7 @@ The “Open with Gemini” view, its résumé button, the Limits Lab package off
 ## Mobile alpha refinement follow-up
 
 The visual refresh in PR #72 is kept. Compact navigation wraps at 360 CSS pixels or less, with larger labels, and the regression checks exercise 320 pixels in both themes. The frozen profile and limits observations are not re-recorded. The daily feed now retains partial results, records a source-search issue atomically with the batch, and allows the next scheduled attempt after incomplete searches or unavailable posting verification. Portal responses are streamed with a size bound and checked before parsing. A generic unauthenticated public portal query confirmed the replacement Gupy endpoint and the corresponding direct employer page; the old endpoint responded with 404. Real Worker ingestion, OAuth clients, device QA and live deployment remain outside synthetic qualification.
+
+## Webmail priority follow-up
+
+Webmail gained a one-step Purelymail connection, a default limit of ten mailboxes, a unified inbox with visible-tab refresh, a Markdown composer, links in plain-text messages and a send receipt. `tests/webmail-observations.json` (and its hash in `tests/react-cleanup.test.mjs`) was re-recorded from the current tree for these intentional changes, and `unified` was added as a live-assertion journey in all three languages. No gateway source changed; the published gateway predates rich messages and needs a redeploy by the owner.
