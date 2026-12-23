@@ -8,7 +8,7 @@ import { listOpportunities, getFeedStatus } from '../src/opportunities.mjs';
 import { dailyFeedDue, runDailyFeed } from '../mcp/remote/daily-feed.mjs';
 
 const at = '2026-12-23T11:00:00.000Z';
-const row = { id: 7, name: 'Redator Técnico', careerPageName: 'Empresa Sintética', workplaceType: 'remote',
+const row = { id: 7, name: 'Redator Técnico', careerPageName: 'Empresa Sintética', workplaceType: 'remote', type: 'vacancy_type_effective',
   jobUrl: 'https://sintetica.gupy.io/job/abc?jobBoardSource=gupy_portal', publishedDate: '2026-12-20T00:00:00Z', description: '<p>Documentação</p>' };
 
 test('a portal row becomes the canonical posting of the employer', () => {
@@ -16,6 +16,8 @@ test('a portal row becomes the canonical posting of the employer', () => {
   assert.equal(item.job_url, 'https://sintetica.gupy.io/jobs/7');
   assert.equal(item.summary, 'Documentação');
   assert.equal(item.work_mode, 'remote');
+  assert.equal(item.employment_type, 'Efetivo');
+  assert.equal(portalPosting({ ...row, type: 'unknown' }, at).employment_type, null);
 });
 
 test('rows from other hosts, incomplete rows and old rows are left out', () => {
@@ -56,12 +58,15 @@ async function ownerWithResume() {
 const open = async urls => new Map(urls.map(url => [url, 'open']));
 const unavailable = async urls => new Map(urls.map(url => [url, 'unverified_posting']));
 const later = new Date('2026-12-23T13:00:00Z');
-const completePortal = async () => Response.json({ data: [row] });
+const completePortal = async url => {
+  assert.equal(new URL(url).origin + new URL(url).pathname, 'https://portal.gupy.io/api/job-search/jobs');
+  return Response.json({ data: [row] });
+};
 
 test('partial portal results are saved, remain partial, and retry without duplicating jobs', async () => {
   const db = await ownerWithResume();
   const fetcher = async url => new URL(url).searchParams.get('jobName') === 'Editor'
-    ? new Response(null, { status: 503 }) : completePortal();
+    ? new Response(null, { status: 503 }) : completePortal(url);
   const first = await collectDailyFeed(db, 'acct_owner', { now: new Date(at), fetcher, verify: open });
   assert.deepEqual(first, { state: 'partial', searched: 2, answered: 1, found: 1, created: 1, updated: 0, rejected: 0 });
   const [run] = await getFeedStatus(db, 'acct_owner');

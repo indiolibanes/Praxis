@@ -5,7 +5,7 @@ import { getResume } from "./resume.mjs";
 import { getCareerDetails } from "./personal-profile.mjs";
 import { ingestOpportunities } from "./opportunities.mjs";
 import { verifyJobPostings } from "./posting-availability.mjs";
-const portal = "https://portal.api.gupy.io/api/v1/jobs";
+const portal = "https://portal.gupy.io/api/job-search/jobs";
 const maximumTerms = 8;
 const maximumItems = 30;
 const maximumPortalBytes = 2 * 1024 * 1024;
@@ -41,6 +41,7 @@ export function portalPosting(row, discoveredAt) {
     platform: "Gupy",
     external_id: String(id),
     job_url: url.origin + "/jobs/" + id,
+    employment_type: row.type === "vacancy_type_effective" ? "Efetivo" : null,
     work_mode: workModes[String(row.workplaceType)] ?? (row.isRemoteWork === true ? "remote" : null),
     location: [city, region].filter(Boolean).join(", ").slice(0, 300) || null,
     summary: text(typeof row.description === "string" ? row.description.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ") : null, 1200),

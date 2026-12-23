@@ -219,8 +219,12 @@ publication date older than 45 days, scores them against the résumé and checks
 each candidate on the employer’s page. Each attempt has a distinct
 `auto-feed-YYYY-MM-DD-HHMM` run ID (local collection date, UTC attempt time), so retries
 do not overwrite the audit trail. It needs `PRAXIS_APPLICATIONS_DB`,
-`PRAXIS_MCP_OWNER_EMAIL` and a saved résumé. The portal response format has not
-been confirmed against the live service; check the first run with
+`PRAXIS_MCP_OWNER_EMAIL` and a saved résumé. On 23 December 2026 a generic public
+browser query confirmed the JSON envelope at `https://portal.gupy.io/api/job-search/jobs`
+and a canonical employer posting with an active application link. The previous
+`portal.api.gupy.io/api/v1/jobs` route returned 404. This is the public portal,
+not the authenticated employer API; its format may change. The deployed Worker
+and its posting verifier still need live qualification: check the first run with
 `praxis_get_feed_status` and the Worker logs.
 
 ## Daily curation without a new ChatGPT app

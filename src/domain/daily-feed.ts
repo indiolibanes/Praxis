@@ -8,7 +8,7 @@ import { verifyJobPostings } from './posting-availability';
 
 // The daily collection for one account: search Gupy's public job portal for the roles on the résumé, keep the
 // openings that fit, confirm each one on its own posting page and record them in the feed. Nothing is applied to.
-const portal = 'https://portal.api.gupy.io/api/v1/jobs';
+const portal = 'https://portal.gupy.io/api/job-search/jobs';
 const maximumTerms = 8;
 const maximumItems = 30;
 const maximumPortalBytes = 2 * 1024 * 1024;
@@ -47,6 +47,7 @@ export function portalPosting(row: PortalRow, discoveredAt: string) {
   const city = text(row.city, 100), region = text(row.state, 100);
   return {
     company, role, platform: 'Gupy', external_id: String(id), job_url: url.origin + '/jobs/' + id,
+    employment_type: row.type === 'vacancy_type_effective' ? 'Efetivo' : null,
     work_mode: workModes[String(row.workplaceType)] ?? (row.isRemoteWork === true ? 'remote' : null),
     location: [city, region].filter(Boolean).join(', ').slice(0, 300) || null,
     summary: text(typeof row.description === 'string' ? row.description.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ') : null, 1200),
