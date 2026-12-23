@@ -2,7 +2,7 @@ import type { FeedStatus, Opportunity } from './opportunity-data';
 import type { View } from './Opportunities';
 // Pure helpers for the "reload opportunities" button. No DOM access, so they can be tested with plain Node.
 //
-// Reloads can follow a manual ingestion on the standalone site. Neither action searches job boards.
+// Reloads can follow an ingestion on the standalone site, which may also consult official employer boards.
 
 const latestRun: Record<string, string> = { partial: 'A tentativa mais recente foi parcial.', failed: 'A tentativa mais recente falhou.', running: 'Há uma tentativa em andamento.' };
 
@@ -21,12 +21,15 @@ export function radarDay(value: string | null | undefined): string {
 export const radarTime = (date: Date) => radarClock.format(date);
 export const dateLabel = (value?: string | null) => radarDay(value).split('-').reverse().join('/') || null;
 
-export function describeSync({ created, updated, applied, pending, rejected }: {created: number; updated: number; applied: number; pending: number; rejected: number}) {
+export function describeSync({ created, updated, applied, pending, rejected, checkedSources, failedSources }: {created: number; updated: number; applied: number; pending: number; rejected: number; checkedSources?: number; failedSources?: number}) {
   const parts = [];
   if (applied) parts.push('Gravação confirmada: ' + plural(created, 'vaga inserida', 'vagas inseridas') +
     ' e ' + plural(updated, 'vaga atualizada', 'vagas atualizadas') + '.');
   if (pending) parts.push('Há lote sendo processado pelo radar.');
-  if (rejected) parts.push('Há lote do radar que precisa de revisão.');
+  if (rejected) parts.push('Há resultados que precisam de revisão.');
+  if (checkedSources) parts.push(plural(checkedSources, 'fonte oficial consultada', 'fontes oficiais consultadas') + '.');
+  if (failedSources) parts.push(plural(failedSources, 'fonte indisponível', 'fontes indisponíveis') + '.');
+  if (checkedSources && !applied && !rejected) parts.push('Nenhuma vaga nova elegível para gravar.');
   if (!parts.length) parts.push('Nenhum lote recente aguardava gravação.');
   return parts.join(' ');
 }
@@ -49,7 +52,7 @@ export function describeRefresh({ previousIds, items, runs = [], configured = fa
   const lastComplete = runs.find(run => run.status === 'complete');
   const completedOn = lastComplete && dateLabel(lastComplete.completed_at);
   if (!last) {
-    parts.push('O radar ainda não registrou nenhuma sincronização: este botão só recarrega o que já está no banco.');
+    parts.push('O banco ainda não tem uma sincronização registrada.');
   } else {
     parts.push(completedOn ? 'Última sincronização do radar: ' + completedOn + '.' : 'Nenhuma sincronização do radar foi concluída até agora.');
     if (last.status !== 'complete') parts.push(latestRun[last.status] || 'A tentativa mais recente não foi concluída.');

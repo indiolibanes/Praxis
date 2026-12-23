@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { ingestOpportunities, listOpportunities, updateOpportunity, confirmOpportunityApplication } from '../src/opportunities.mjs';
 import { guardCurator } from '../src/feed-gate.mjs';
-import { syncRecentBatches } from '../web/praxis/sync.mjs';
+import { syncOpportunityFeed, syncRecentBatches } from '../web/praxis/sync.mjs';
 import { onRequest as feedRequest } from '../web/share/functions/api/praxis-feed/v1/[[path]].js';
 
 const ACCOUNT = 'acct_owner';
@@ -325,4 +325,20 @@ test('a confirmation that loses a double-click race reports the saved applicatio
   assert.deepEqual(results.map(result=>result.error),[undefined,undefined]);
   assert.equal(results[0].application_id,results[1].application_id);
   assert.equal(db.sql.prepare('SELECT COUNT(*) AS n FROM applications').get().n,1);
+});
+
+test('reload consults official boards only when no curator batch is waiting', async t => {
+  const db = database(t);
+  const id = '01234567-89ab-cdef-0123-456789abcdef';
+  const posting = { id, text: 'Brazilian Portuguese Linguist', workplaceType: 'remote', categories: { location: 'Brazil' },
+    hostedUrl: 'https://jobs.lever.co/weloglobal/' + id,
+    applyUrl: 'https://jobs.lever.co/weloglobal/' + id + '/apply' };
+  const fetcher = async url => String(url).endsWith(id + '?mode=json') ? Response.json(posting)
+    : String(url).includes('weloglobal') ? Response.json([posting]) : new Response('', { status: 503 });
+  const inbox = { async get() { return null; } };
+  const now = new Date('2026-12-23T12:00:00Z');
+  const first = await syncOpportunityFeed(db, inbox, now, fetcher);
+  assert.deepEqual([first.created, first.applied, first.checkedSources, first.failedSources], [1, 1, 1, 2]);
+  const second = await syncOpportunityFeed(db, inbox, now, fetcher);
+  assert.deepEqual([second.created, second.applied], [0, 0]);
 });

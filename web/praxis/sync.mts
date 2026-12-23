@@ -1,5 +1,6 @@
-import { ingestVerifiedOpportunities } from '../../src/domain/opportunities';
-import { onlyAvailabilityRejections } from '../../src/domain/posting-availability';
+import { ingestOpportunities, ingestVerifiedOpportunities } from '../../src/domain/opportunities';
+import { discoverCareerOpportunities } from '../../src/domain/career-boards';
+import { onlyAvailabilityRejections, verifyJobPostings } from '../../src/domain/posting-availability';
 import { OWNER_ACCOUNT } from '../../src/domain/accounts';
 
 import type { Database } from '../../src/persistence-types';
@@ -77,5 +78,32 @@ export async function syncRecentBatches(db: Database, inbox: Inbox, now = Date.n
       else if (authoritative?.status !== 'complete') report.rejected++;
     }
   }
+  return report;
+}
+
+/** Curator batches first; when none is waiting or applied, consult the official employer boards. */
+export async function syncOpportunityFeed(db: Database, inbox: Inbox, now = new Date(), fetcher: typeof fetch = fetch) {
+  const report: Awaited<ReturnType<typeof syncRecentBatches>> & { checkedSources?: number; failedSources?: number } =
+    await syncRecentBatches(db, inbox, now.getTime());
+  if (report.applied || report.pending) return report;
+
+  const { items, checkedSources, failedSources } = await discoverCareerOpportunities(fetcher, now);
+  Object.assign(report, { checkedSources, failedSources });
+  if (!items.length) return report;
+
+  const placeholders = items.map(() => '?').join(',');
+  const { results } = await db.prepare<{ canonical_url: string }>(`SELECT canonical_url FROM praxis_opportunities
+    WHERE account_id=? AND canonical_url IN (${placeholders})`).bind(OWNER_ACCOUNT, ...items.map(item => item.job_url)).all();
+  const existing = new Set(results.map(row => row.canonical_url));
+  const fresh = items.filter(item => !existing.has(item.job_url));
+  if (!fresh.length) return report;
+
+  const payload = { schema_version: 1 as const, run_id: 'praxis-live-' + dayFormat.format(now) + '-' + crypto.randomUUID(), items: fresh };
+  const result = await ingestOpportunities(db, OWNER_ACCOUNT, payload, false,
+    urls => verifyJobPostings(urls, { fetcher, now: now.getTime() }));
+  report.created += result.created;
+  report.updated += result.updated;
+  if (result.created || result.updated) report.applied++;
+  if (result.rejected || result.errors.length) report.rejected++;
   return report;
 }
