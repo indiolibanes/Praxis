@@ -113,6 +113,40 @@ export async function verifyInstall(browser, origin) {
       assert.deepEqual(errors, []);
     } finally { await page.close(); }
   }
+  await verifyCompactNavigation(browser, origin);
+}
+
+// Exercise the compact navigation in both themes without changing the frozen captures.
+export async function verifyCompactNavigation(browser, origin) {
+  for (const theme of ['dark', 'light']) {
+    const page = await browser.newPage({ viewport: { width: 320, height: 700 }, reducedMotion: 'reduce' });
+    try {
+      await page.goto(origin + '/?view=integrations', { waitUntil: 'networkidle' });
+      await page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, theme);
+      const nav = page.locator('[data-praxis-nav]');
+      const bounds = await nav.locator(':scope > a:visible, :scope > details > summary:visible').evaluateAll(elements =>
+        elements.map(element => {
+          const rect = element.getBoundingClientRect();
+          return { x: rect.x, y: rect.y, right: rect.right, bottom: rect.bottom, width: rect.width,
+            height: rect.height, font: parseFloat(getComputedStyle(element).fontSize) };
+        }));
+      assert.ok(bounds.length >= 4);
+      for (const [i, rect] of bounds.entries()) {
+        assert.ok(rect.width >= 44 && rect.height >= 44 && rect.font >= 12, theme + ' compact target size');
+        assert.ok(rect.x >= 0 && rect.right <= 320, theme + ' compact target in viewport');
+        for (const other of bounds.slice(i + 1)) {
+          assert.ok(rect.right <= other.x || other.right <= rect.x || rect.bottom <= other.y || other.bottom <= rect.y,
+            theme + ' navigation targets overlap');
+        }
+      }
+      await nav.locator('summary').click();
+      const menu = await nav.locator('.praxis-career-links').boundingBox();
+      assert.ok(menu && menu.x >= 0 && menu.x + menu.width <= 320, theme + ' compact menu in viewport');
+      assert.equal(await nav.locator('[aria-current="page"]').count(), 1);
+      await page.keyboard.press('Escape');
+      assert.equal(await nav.locator('details').evaluate(element => element.open), false);
+    } finally { await page.close(); }
+  }
 }
 
 // Behaviour of the migrated views for data the preview fixtures never contain. Each case must match what the
