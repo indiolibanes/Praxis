@@ -49,3 +49,7 @@ Stage 8 / PR #43 merged at `e641ca7fe033801ab664b89737116f3c7d4f10259c414219f239
 ## Profile editor refresh and hand-off removal
 
 The “Open with Gemini” view, its résumé button, the Limits Lab package offer and the matching MCP tool were removed on purpose. The profile editor gained a completion overview, section jumps and a save bar. `tests/profile-observations.json` (and its hash in `tests/react-cleanup.test.mjs`) and `tests/limits-observations.json` were re-recorded from this tree for those changes only.
+
+## Mobile alpha refinement follow-up
+
+The visual refresh in PR #72 is kept. Compact navigation wraps at 360 CSS pixels or less, with larger labels, and the regression checks exercise 320 pixels in both themes. The frozen profile and limits observations are not re-recorded. The daily feed now retains partial results, records a source-search issue atomically with the batch, and allows the next scheduled attempt after incomplete searches or unavailable posting verification. Portal responses are streamed with a size bound and checked before parsing. Real provider responses, device QA and live deployment remain outside synthetic qualification.

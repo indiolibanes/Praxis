@@ -210,11 +210,15 @@ Connect the existing Praxis endpoint directly as a custom MCP connection only if
 
 With `PRAXIS_DAILY_FEED=true` (set in `wrangler.toml`), the Worker’s schedule
 collects openings for the owner account at 07:00 in Mato Grosso do Sul, retrying
-at 09:00 and 11:00 while Gupy does not answer. It searches Gupy’s public portal
-for the résumé’s target roles, profession and experience titles, keeps openings
-published in the last 45 days that score at least 45 against the résumé, checks
-each one on the employer’s page and records them as run
-`auto-feed-YYYY-MM-DD`. It needs `PRAXIS_APPLICATIONS_DB`,
+at 09:00 and 11:00 after unavailable or incomplete searches or unverified postings.
+Successful searches stop the remaining attempts; definitively closed postings
+are rejected without triggering a retry. Partial results are retained and marked
+partial in the feed status. It searches Gupy’s public portal for the résumé’s
+target roles, profession and experience titles, excludes openings with a known
+publication date older than 45 days, scores them against the résumé and checks
+each candidate on the employer’s page. Each attempt has a distinct
+`auto-feed-YYYY-MM-DD-HHMM` run ID (local collection date, UTC attempt time), so retries
+do not overwrite the audit trail. It needs `PRAXIS_APPLICATIONS_DB`,
 `PRAXIS_MCP_OWNER_EMAIL` and a saved résumé. The portal response format has not
 been confirmed against the live service; check the first run with
 `praxis_get_feed_status` and the Worker logs.
