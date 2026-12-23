@@ -3,7 +3,6 @@ import { settle } from './motion';
 
 function Roadmap() {
   const entries = [
-    ['Abrir com o Gemini', 'Disponível: pacote único com arquivos e pedido, sem segredos.'],
     ['Correio', 'Leitura do histórico completo, respostas ligadas às candidaturas e rascunhos.'],
     ['Perfil e currículos', 'Um perfil-mestre que gera currículos e cartas por trilha, em português, inglês e italiano.'],
     ['Radar de vagas', 'Vagas criativas de software, design, animação, QA, escrita e roteiro, com nota de aderência.'],

@@ -69,7 +69,6 @@ export function Overview({ items, section }: { items: Application[]; section: HT
     <div className="praxis-actions">
       <a href="?view=applications" className="praxis-button praxis-button--primary">Ver todas as candidaturas</a>
       <a href="?view=history" className="praxis-button">Histórico de candidaturas</a>
-      <a href="?view=handoff" className="praxis-button">Abrir com o Gemini</a>
     </div>
   </>;
 }

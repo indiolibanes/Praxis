@@ -13,7 +13,6 @@ if (mode === '--capture') {
   console.log('source', execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim());
 }
 const browser = await chromium.launch({ executablePath:process.env.PRAXIS_TEST_CHROMIUM || 'google-chrome' });
-const key = 'praxis.limits.v1';
 const matrix = {};
 const titles = { 'pt-BR':'Laboratório de limites', en:'Limits Lab', it:'Laboratorio dei limiti' };
 async function navigation(origin, lang, width) {
@@ -40,8 +39,8 @@ async function navigation(origin, lang, width) {
     const menu = page.locator('[data-career-menu]');
     const summary = menu.locator('summary');
     const link = menu.locator('a[href="/?view=limits"]');
-    const handoff = menu.locator('a[href="/?view=handoff"]');
-    await page.goto(origin+'/?view=handoff&lang='+lang, {waitUntil:'commit'});
+    const before = menu.locator('a[href="/?view=documents"]');
+    await page.goto(origin+'/?view=documents&lang='+lang, {waitUntil:'commit'});
     await summary.press('Enter');
     assert.equal(await menu.evaluate(el => el.open),true);
     assert.equal(await link.count(),0);
@@ -49,11 +48,11 @@ async function navigation(origin, lang, width) {
     await link.waitFor();
     assert.ok(held);
     assert.equal(await link.innerText(),titles[lang]);
-    await handoff.focus();
+    await before.focus();
     await page.keyboard.press('Tab');
     assert.ok(await link.evaluate(el => el === document.activeElement));
     await page.keyboard.press('Shift+Tab');
-    assert.ok(await handoff.evaluate(el => el === document.activeElement));
+    assert.ok(await before.evaluate(el => el === document.activeElement));
     await page.keyboard.press('Escape');
     await link.waitFor({state:'detached'});
     assert.ok(await summary.evaluate(el => el === document.activeElement));
@@ -170,48 +169,11 @@ async function exercise(origin, lang, width) {
     await route.continue();
   });
   try {
-    await page.goto(origin+'/?view=handoff');
-    const handoff = page.locator('.praxis-handoff');
-    await handoff.locator('textarea').fill('SENTINEL PHRASE — café ☕ password=SYNTHETICSECRET');
-    await handoff.locator('input[type=file]').first().setInputFiles([
-      {name:'private-sentinel.txt',mimeType:'text/plain',buffer:Buffer.from('PACKAGE SENTINEL')},
-      {name:'.env',mimeType:'text/plain',buffer:Buffer.from('hidden')},
-    ]);
-    const copy = handoff.locator('button').nth(1);
-    await page.waitForFunction(() => !document.querySelector('.praxis-handoff button').disabled &&
-      document.querySelector('.praxis-handoff [role=status]').textContent.includes('fora do pacote'));
-    assert.deepEqual(await page.evaluate(() => window.actions),[], 'explicit copy and open only');
-    const read = () => page.evaluate(k => JSON.parse(sessionStorage.getItem(k)),key);
-    assert.equal(await read(),null);
-    await enter(copy);
-    const [[action,characters,bytes], open] = await page.evaluate(() => window.actions);
-    assert.equal(action,'copy');
-    assert.deepEqual(open,['open']);
-    assert.equal((await page.evaluate(() => window.actions)).length,2);
-    const bridge = await read();
-    assert.deepEqual(bridge,{at:bridge.at,provider:'claude',characters,bytes,files:1,skipped:1,redactions:1},'metrics only');
-    assert.deepEqual(calls.map(c => c.slice(0,2)),[['GET','/api/praxis/v1/session']]);
-    assert.deepEqual(await page.evaluate(() => window.violations),[]);
     await page.goto(url);
-    const offer = lab.locator('fieldset > button');
-    await offer.waitFor();
-    assert.equal(await lab.locator('h2').textContent(),titles[lang]);
-    const providerLabel = { 'pt-BR':'Provedor', en:'Provider', it:'Fornitore' };
-    assert.equal(await field('provider').evaluate(el => el.labels[0].firstChild.textContent),
-      providerLabel[lang], 'missing provider label ' + lang);
-    await record('offer');
-    await page.evaluate(k => { const d=JSON.parse(sessionStorage.getItem(k)); d.at=Date.now()-1800000; sessionStorage.setItem(k,JSON.stringify(d)); },key);
-    await enter(offer);
-    assert.equal(await field('characters').inputValue(),'','expired bridge');
-    await offer.waitFor({state:'detached'});
-    assert.equal(await read(),null);
-    await record('expired');
-    await page.evaluate(([k,d]) => sessionStorage.setItem(k,JSON.stringify(d)),[key,bridge]);
-    assert.deepEqual(await page.evaluate(() => window.violations),[]);
-    await page.reload();
-    await enter(offer);
-    assert.equal(await field('provider').inputValue(),'claude');
-    for (const name of ['characters','bytes','files','redactions','skipped']) assert.equal(await field(name).inputValue(),String(bridge[name]));
+    await field('provider').selectOption('claude');
+    const bytes = 42;
+    for (const [name, value] of Object.entries({ characters:40, bytes, files:1, redactions:1, skipped:1 })) await field(name).fill(String(value));
+    await field('plan').focus();
     await focus('[name=plan]');
     await page.keyboard.type('Pro');
     await field('note').focus();

@@ -8,7 +8,6 @@ import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
 import { chromium } from 'playwright-core';
 
-import { buildPackage } from '../shared/praxis-handoff-core.mjs';
 import { cases } from './ui-opportunities-cases.mjs';
 
 const { values } = parseArgs({ options: {
@@ -128,30 +127,10 @@ async function record(browser, origin, name, scenario) {
     assert.deepEqual(errors, []);
     {
       assert.equal(await page.locator('.praxis-match__fill[style]').count(), 0);
-      if (name === 'handoff') {
-        const field = page.getByLabel('Arquivos (opcional)');
-        await field.setInputFiles({ name: 'password=SYNTHETIC_FILENAME.txt', mimeType: 'text/plain', buffer: Buffer.from('fixture') });
-        await page.getByRole('button', { name: 'Copiar e abrir o Gemini' }).click();
-        const copied = await page.evaluate(() => window.calls.find(call => call[0] === 'copy')?.[2]);
-        const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Baixar .md' }).click()]);
-        const text = await readFile(await download.path(), 'utf8');
-        assert.equal(copied, text);
-        assert.ok(text.includes('[REDACTED]'));
-        assert.ok(!text.includes('SYNTHETIC_FILENAME'));
-        // Redacting file names must not re-run the core over the assembled package: a key header in one file and a
-        // footer in the next would swallow the heading and text between them (audit finding S5-01).
-        const request = await page.getByLabel('O que você precisa').inputValue();
-        const template = await page.locator('.praxis-handoff select').inputValue();
-        const pieces = [['a-key.txt', 'start\n-----BEGIN RSA PRIVATE KEY-----\n'], ['b-end.txt', 'middle\n-----END RSA PRIVATE KEY-----\nrest\n']];
-        await field.setInputFiles(pieces.map(([name, content]) => ({ name, mimeType: 'text/plain', buffer: Buffer.from(content) })));
-        await page.getByRole('button', { name: 'Copiar e abrir o Gemini' }).click();
-        const split = await page.evaluate(() => window.calls.filter(call => call[0] === 'copy').at(-1)?.[2]);
-        assert.equal(split, buildPackage({ request, template, files: pieces.map(([name, text]) => ({ name, text })) }).text);
-      }
       for (const path of ['praxis','integration']) assert.ok(!assets.includes('/assets/' + path + '.js'), path);
       const view = name === 'card-submission' ? 'opportunities' : new URL(page.url()).searchParams.get('view');
       assert.equal(assets.includes('/assets/applications.js'), name === 'card-submission');
-      for (const chunk of ['opportunities','handoff']) {
+      for (const chunk of ['opportunities']) {
         assert.equal(assets.includes('/assets/' + chunk + '.js'), view === chunk, chunk);
       }
     }

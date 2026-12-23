@@ -8,6 +8,7 @@ import { createPraxisTools, toolDefinitions } from "../tools.mjs";
 import { applicationDefinitions, applicationToolScopes, applicationRead, applicationWrite, applicationMerge, opportunityManage, runApplicationTool } from "../application-tools.mjs";
 import { financialRead, financialWrite, watchdogDefinitions, watchdogToolScopes, runWatchdogTool } from "../watchdog-tools.mjs";
 import { consumeInbox } from "./curator-inbox.mjs";
+import { runDailyFeed } from "./daily-feed.mjs";
 import { consentError, consentPageHeaders } from "./consent-page.mjs";
 import { resolveAccount, validAccountId } from "../../src/accounts.mjs";
 import {
@@ -30,7 +31,7 @@ import {
   oauthJSON
 } from "./oauth-policy.mjs";
 export { PraxisOAuthReplay } from "./replay.mjs";
-const version = "2.0.3";
+const version = "2.1.0";
 const statusTool = {
   name: "praxis_connection_status",
   description: "Check the authenticated Praxis connection: the account role, the granted scopes and whether the application store is ready. Returns no records or credentials.",
@@ -314,7 +315,8 @@ export function createWorker({ identify = accessIdentity, tools = createPraxisTo
 const worker = createWorker();
 export default {
   fetch: worker.fetch,
-  async scheduled(_event, env) {
+  async scheduled(event, env) {
     await consumeInbox(env);
+    await runDailyFeed(env, event.scheduledTime);
   }
 };

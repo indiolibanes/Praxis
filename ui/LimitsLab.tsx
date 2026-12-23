@@ -3,7 +3,6 @@ import { recordsPath, outcomes, validMetrics } from '../src/domain/limits-contra
 import { destinations } from '../browser/praxis-handoff-core';
 import { requestPraxis } from './http';
 import { settle } from './motion';
-import { recent, type PackageSize } from './limits-bridge';
 
 const language = new URLSearchParams(location.search).get('lang');
 const lang = language === 'en' || language === 'it' ? language : 'pt-BR';
@@ -30,6 +29,7 @@ const sizes = {
   redactions: t('Segredos removidos', 'Redactions', 'Dati oscurati'),
 };
 const keys = Object.keys(sizes) as (keyof typeof sizes)[];
+type PackageSize = { provider: keyof typeof destinations; characters: number; bytes: number; files: number; skipped: number; redactions: number };
 type Entry = PackageSize & { id: string; plan: string; outcome: string; note: string; revision: number; created_at: string };
 const number = (n: number) => n.toLocaleString(lang);
 const button = 'praxis-button';
@@ -86,7 +86,6 @@ export function LimitsLab({ section }: { section: HTMLElement }) {
   const [message, setMessage] = useState(t('Consultando…', 'Loading…', 'Caricamento…'));
   const [editing, setEditing] = useState<Entry | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
-  const [offer, setOffer] = useState(() => !!recent());
   const form = useRef<HTMLFormElement>(null);
   const live = useRef(true);
   const locked = useRef(false);
@@ -179,16 +178,6 @@ export function LimitsLab({ section }: { section: HTMLElement }) {
       <form key={editing?.id ?? 'new'} ref={form} onSubmit={event => { event.preventDefault(); if (!deleting) void save(); }}>
         <fieldset className="praxis-form" disabled={busy || !!deleting}>
           <legend>{editing ? edit : t('Novo registro', 'New record', 'Nuova voce')}</legend>
-          {!editing && offer && <button type="button" className={button} onClick={() => {
-            const size = recent();
-            setOffer(false);
-            if (!size) return setMessage(t('Pacote expirado.', 'Package expired.', 'Pacchetto scaduto.'));
-            for (const key of ['provider', ...keys] as const) {
-              const field = form.current!.elements.namedItem(key) as HTMLInputElement;
-              field.value = String(size[key]);
-            }
-            focusPlan();
-          }}>{t('Usar último pacote', 'Use last package', 'Usa ultimo pacchetto')}</button>}
           <label>{t('Provedor', 'Provider', 'Fornitore')}<select name="provider" disabled={!!editing} defaultValue={editing?.provider}>
             {Object.entries(destinations).map(([id, d]) => <option key={id} value={id}>{d.label}</option>)}
           </select></label>

@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { buildPackage, destinations, MAX_FILE_BYTES, templates } from '../shared/praxis-handoff-core.mjs';
 
 const O = '/api/praxis-opportunities/v1/';
 const list = O + 'opportunities';
@@ -310,75 +309,4 @@ export const cases = {
     await p.reload();
     await see(p, 'Nenhuma sincronização registrada.');
   },
-  async handoff({ page: p, origin }) {
-    const network = await localOnly(p, origin);
-    const request = 'RequestCanary secret=SYNTHETIC_REQUEST';
-    const text = 'FileCanary password=SYNTHETIC_FILE';
-    await p.getByLabel('O que você precisa').fill(request);
-    for (const value of Object.keys(templates)) await p.getByLabel('Tipo de pedido').selectOption(value);
-    await p.getByLabel('Arquivos (opcional)').setInputFiles([
-      file('ok.txt', text), file('.env', text), file('big.txt', Buffer.alloc(MAX_FILE_BYTES + 1)), file('binary.bin', Buffer.alloc(64)),
-    ]);
-    await see(p, '2 segredos removidos · 3 fora do pacote');
-    const expected = buildPackage({ request, template: 'free', files: [{ name: 'ok.txt', text }], skipped: [
-      { name: '.env', reason: 'arquivo de credenciais, nunca incluído' },
-      { name: 'big.txt', reason: 'maior que 2 MB; anexe direto no chat' },
-      { name: 'binary.bin', reason: 'imagem ou binário; anexe direto no chat' },
-    ] });
-    assert.equal(expected.redactions, 2);
-    for (const { label, url } of Object.values(destinations)) {
-      await click(p, 'Copiar e abrir o ' + label);
-      assert.deepEqual(await p.evaluate(() => window.calls.splice(0)), [
-        ['copy', true, expected.text], ['open', true, url, '_blank', 'noopener'],
-      ]);
-    }
-    const [download] = await Promise.all([p.waitForEvent('download'), click(p, 'Baixar .md')]);
-    assert.deepEqual(await readFile(await download.path()), Buffer.from(expected.text));
-    await p.waitForLoadState('networkidle');
-    assert.deepEqual(network, []);
-  },
-  async limits({ page: p, origin }) {
-    const network = await localOnly(p, origin);
-    const send = () => click(p, 'Copiar e abrir o Gemini');
-    await send();
-    await see(p, 'Escreva o pedido');
-    await p.evaluate(() => { window.rejectCopy = true; });
-    await p.getByLabel('O que você precisa').fill('Synthetic request');
-    await send();
-    await see(p, 'Não foi possível copiar');
-    assert.equal(await p.evaluate(() => window.calls.splice(0).length), 2);
-    // A copied package with a blocked pop-up tells the person to open the destination (audit finding S5-02).
-    await p.evaluate(() => { window.rejectCopy = false; });
-    await send();
-    await see(p, 'Pacote copiado: cole no Gemini. Abra o Gemini manualmente.');
-    assert.equal(await p.evaluate(() => window.calls.splice(0).length), 2);
-    await p.getByLabel('Arquivos (opcional)').setInputFiles(['a','b'].map(name => file(name, 'a'.repeat(MAX_FILE_BYTES))));
-    await see(p, 'Grande demais');
-    await send();
-    assert.deepEqual(await p.evaluate(() => window.calls), []);
-    assert.deepEqual(network, []);
-  },
 };
-
-function file(name, content) {
-  return { name, mimeType: 'text/plain', buffer: Buffer.from(content) };
-}
-
-async function localOnly(page, origin) {
-  await page.addInitScript(() => {
-    window.calls = [];
-    let clicking = false;
-    window.addEventListener('click', () => { clicking = true; }, true);
-    window.addEventListener('click', () => { clicking = false; });
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText(text) {
-      window.calls.push(['copy', clicking, text]);
-      return window.rejectCopy ? Promise.reject(new Error('Synthetic denial')) : Promise.resolve();
-    } } });
-    window.open = (...args) => { window.calls.push(['open', clicking, ...args]); return null; };
-  });
-  await visit(page, origin + '/?view=handoff');
-  const network = [];
-  page.context().on('request', r => network.push(r.method()));
-  await page.route('**/*', r => r.abort());
-  return network;
-}

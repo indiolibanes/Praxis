@@ -40,7 +40,6 @@ async function preview(checkout) {
 const routes = {
   applications: { path: '?view=applications', data: '.praxis-list .praxis-row' },
   detail: { path: 'detail', data: '.praxis-facts dd' },
-  handoff: { path: '?view=handoff', data: '.praxis-handoff select option' },
   integrations: { path: '?view=integrations', data: '.praxis-timeline li' },
   resume: { path: '?view=resume', data: '.praxis-tabs button' },
   opportunities: { path: '?view=opportunities', data: '.praxis-list article' },

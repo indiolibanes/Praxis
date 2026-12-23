@@ -112,7 +112,7 @@ export function Accounts({ section, writer = false, fail }: Props) {
       </section>
       {writer && <PersonalProfile />}
       {manage ? <Invitations section={section} fail={fail} /> :
-        <p>Candidaturas, respostas, oportunidades e pacotes do “Abrir com o Gemini” são só seus. A pessoa responsável pela instalação gerencia os convites, mas não vê o seu conteúdo pela interface.</p>}
+        <p>Candidaturas, respostas e oportunidades são só suas. A pessoa responsável pela instalação gerencia os convites, mas não vê o seu conteúdo pela interface.</p>}
     </>}
   </>;
 }

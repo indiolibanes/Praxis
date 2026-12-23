@@ -62,8 +62,6 @@ export async function verifyRoute(page, name, controls, assets, requests, before
     application ? ['GET /assets/applications.js'] : [], name + ' application chunk');
   assert.deepEqual(assets.filter(path => path === 'GET /assets/opportunities.js'),
     ['opportunities', 'opportunity', 'handled'].includes(name) ? ['GET /assets/opportunities.js'] : [], name + ' opportunity chunk');
-  assert.deepEqual(assets.filter(path => path === 'GET /assets/handoff.js'),
-    name === 'handoff' ? ['GET /assets/handoff.js'] : [], name + ' handoff chunk');
   assert.deepEqual(assets.filter(path => path === 'GET /assets/accounts.js'),
     name === 'accounts' ? ['GET /assets/accounts.js'] : [], name + ' accounts chunk');
   assert.deepEqual(assets.filter(path => path === 'GET /assets/resume.js'),

@@ -33,21 +33,6 @@ test('an application exports to Markdown only for its own account', async () => 
   assert.deepEqual(await run(db, 'acct_someone_else', 'export_application_markdown', { id: saved.id }), { error: 'not_found' });
 });
 
-test('the hand-off package refuses credential files, redacts secrets and points to the chosen assistant', async () => {
-  const db = d1();
-  const result = await run(db, OWNER, 'build_handoff_package', {
-    template: 'review', destination: 'claude', request: 'Check this. token=abcdefghijklmnop',
-    files: [{ name: 'src/app.mjs', text: 'const key = "sk-ant-' + 'a'.repeat(30) + '";\n' }, { name: 'config/.env', text: 'SECRET=1' }],
-  });
-  assert.equal(result.destination, 'Claude');
-  assert.equal(result.open, 'https://claude.ai/new');
-  assert.deepEqual(result.skipped, ['config/.env']);
-  assert.ok(result.redactions >= 2);
-  assert.doesNotMatch(result.markdown, /abcdefghijklmnop|sk-ant-a|SECRET=1/);
-  assert.match(result.markdown, /## src\/app\.mjs/);
-  assert.ok(result.tokens > 0);
-});
-
 test('every tool is described, and none of the new ones accepts an account argument', () => {
   for (const tool of applicationDefinitions) {
     assert.ok(tool.description.length > 20, tool.name);

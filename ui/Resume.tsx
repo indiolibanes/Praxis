@@ -3,9 +3,8 @@
 // criterion): edits made while a save is pending stay on screen and dirty, and unsaved profile edits survive a
 // visit to another section. See docs/migration/design/S6-profile-resume.md.
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { buildPackage, destinations } from '../browser/praxis-handoff-core';
 import {
-  actionVerbs, completeness, experienceMonths, periodLabel, resumeOutline, reviewText, skillAreas, skillCatalog,
+  actionVerbs, completeness, experienceMonths, periodLabel, reviewText, skillAreas, skillCatalog,
   suggestDescription, suggestHeadline, suggestSkills, suggestSummary, suggestTargetRoles, yearsLabel,
 } from '../browser/praxis-resume-assist';
 import { settle } from './motion';
@@ -61,7 +60,6 @@ const orNull = (value: string) => value || null;
 const label = (choices: readonly Choice[], key: unknown) => choices.find(([name]) => name === key)?.[1];
 const findSkills = suggestSkills as unknown as (resume: Draft, details: Details) => { name: string; sources: string[] }[];
 const targetRoles = suggestTargetRoles as unknown as (resume: Draft, details: Details) => string[];
-const pack = buildPackage as unknown as (input: { request: string; files: { name: string; text: string }[] }) => { text: string };
 
 /** What every section needs; one stable object for the life of the view. */
 interface Context {
@@ -762,20 +760,6 @@ function Editor({ start }: { start: Loaded }) {
     window.print();
   }
 
-  function gemini() {
-    // Synchronous on click: the clipboard write and the new tab both need the gesture.
-    const { text } = pack({
-      request: 'Revise o meu currículo abaixo em português do Brasil. Para cada experiência, sugira tópicos mais claros começando por verbos de ação e com resultados mensuráveis, sem inventar fatos. Aponte competências que faltam para os cargos desejados e diga o que eu deveria cortar. Não reescreva dados pessoais.',
-      files: [{ name: 'curriculo.md', text: resumeOutline(cleanDraft(draft)) }],
-    });
-    const copying = navigator.clipboard.writeText(text);
-    const tab = window.open(destinations.gemini.url, '_blank', 'noopener');
-    copying.then(
-      () => { setStatus('Currículo copiado sem nome, contatos nem endereço. Cole no Gemini' + (tab ? ', na aba que abriu.' : '.')); },
-      () => { setStatus('Não foi possível copiar. Use “Abrir com o Gemini” no menu para levar o currículo baixado.'); },
-    );
-  }
-
   const keys = tabs.map(([key]) => key);
   return <>
     <Hero ctx={ctx.current} photo={photo.photo} hasPhoto={photo.hasPhoto} />
@@ -801,7 +785,6 @@ function Editor({ start }: { start: Loaded }) {
     <div className="praxis-savebar__extras">
       <Button onClick={() => void download()}>Baixar Markdown</Button>
       <Button onClick={print}>Imprimir ou salvar PDF</Button>
-      <Button onClick={gemini}>Revisar com o Gemini</Button>
     </div>
   </>;
 }

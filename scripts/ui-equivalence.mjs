@@ -12,7 +12,7 @@ import { observeShell, shellState, verifyData, verifyInstall, verifyRoute, verif
 const verify = process.argv.includes('--verify');
 const output = process.argv[2] || 'dist/equivalence';
 const fixed = '2026-06-15T15:00:00Z';
-const views = ['applications','opportunities','history','knowledge','documents','handoff','limits','integrations','accounts','resume','radar'];
+const views = ['applications','opportunities','history','knowledge','documents','limits','integrations','accounts','resume','radar'];
 const routes = {
   overview: '/', ...Object.fromEntries(views.map(name => [name, '/?view=' + name])),
   application: '/?view=applications&app=', opportunity: '/?view=opportunities&opportunity=',

@@ -25,7 +25,6 @@ const reactOptions = {
 const routeEntries = new Map([
   ['./ApplicationRoutes', './applications.js'],
   ['./Opportunities', './opportunities.js'],
-  ['./Handoff', './handoff.js'],
   ['./LimitsLab', './limits.js'],
   ['./Accounts', './accounts.js'],
   ['./Resume', './resume.js'],
@@ -73,7 +72,6 @@ await Promise.all([
       standalone: resolve(root, 'ui/Shell.tsx'),
       applications: resolve(root, 'ui/ApplicationRoutes.tsx'),
       opportunities: resolve(root, 'ui/Opportunities.tsx'),
-      handoff: resolve(root, 'ui/Handoff.tsx'),
       limits: resolve(root, 'ui/LimitsLab.tsx'),
       accounts: resolve(root, 'ui/Accounts.tsx'),
       resume: resolve(root, 'ui/Resume.tsx'),

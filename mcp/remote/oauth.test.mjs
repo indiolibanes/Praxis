@@ -99,6 +99,10 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
     })});
     await status(await register('https://chatgpt.com/other'),400);
     await status(await register(claudeRedirect + '?next=/'),400);
+    for (const callback of ['https://antigravity.google/oauth-callback', 'https://antigravity.google.com/oauth/callback',
+      'https://chatgpt.com/connector/oauth/synthetic-app_1']) await status(await register(callback),201);
+    await status(await register('https://antigravity.google/oauth-callback/x'),400);
+    await status(await register('https://chatgpt.com/connector/oauth/a/b'),400);
     const registered=await register(chatgptRedirect); await status(registered,201);
     const {client_id,client_secret}=await registered.json();
     const client={client_id,client_secret};
@@ -203,7 +207,7 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
     const handshake=await rpc('initialize',{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'local-test',version:'1'}});
     assert.equal(handshake.serverInfo.name,'praxis-mcp');
     const {tools}=await rpc('tools/list',{});
-    assert.equal(tools.length,34);
+    assert.equal(tools.length,33);
     const listApplications = {name:'praxis_list_applications',arguments:{}};
     const listSubscriptions = {name:'praxis_list_subscriptions',arguments:{}};
     const createSubscription = {name:'praxis_create_subscription',arguments:{
@@ -295,7 +299,7 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
       return sdk;
     };
     let sdk = await connect();
-    assert.equal(sdk.getServerVersion().version,'2.0.3');
+    assert.equal(sdk.getServerVersion().version,'2.1.0');
     const catalog = await sdk.listTools();
     assert.ok(!catalog.nextCursor && catalog.tools.some(tool => tool.name === 'praxis_preview_merge'));
     assert.equal((await sdk.callTool({name:'praxis_connection_status'})).structuredContent.application_storage,'empty');

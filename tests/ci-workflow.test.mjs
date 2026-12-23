@@ -62,7 +62,7 @@ test('CI verifies application scenarios after building and preserving the shell 
   assert.match(run, /node scripts\/ui-equivalence\.mjs dist\/equivalence --verify[\s\S]+node scripts\/ui-applications-check\.mjs --verify/);
 });
 
-test('CI verifies opportunity and local handoff behaviour after Applications', () => {
+test('CI verifies opportunity behaviour after Applications', () => {
   const run = parse(workflow).jobs.test.steps.find(step => step.run?.includes('node scripts/ui-check.mjs')).run;
   assert.ok(run.includes('node scripts/ui-opportunities-check.mjs --verify'));
 });
@@ -107,7 +107,7 @@ test('CI and inventories require the complete Limits Lab matrix and lazy route',
   const script = name => readFile(new URL('../scripts/' + name + '.mjs',import.meta.url),'utf8');
   assert.match(await script('ui-equivalence'), /const views = \[[^\]]*'limits'/);
   assert.match(await script('ui-check'), /'limits': \{ headings: \['Laboratório de limites'\]/);
-  assert.match(await script('ui-check'), /'handoff.js', 'limits.js', 'accounts.js'/);
+  assert.match(await script('ui-check'), /'limits.js', 'accounts.js'/);
   assert.match(await script('ui-shell-check'), /name === 'limits' \? \['GET \/assets\/limits.js'\]/);
 });
 

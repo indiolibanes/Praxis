@@ -71,7 +71,6 @@ const Navigation = memo(function Navigation({ watch, mail }: { mail: string | un
         {line(12)}<a href="/?view=resume">Currículo</a>
         {line(12)}<a href="/?view=knowledge">Banco de respostas</a>
         {line(12)}<a href="/?view=documents">Documentos</a>
-        {line(12)}<a href="/?view=handoff">Abrir com o Gemini</a>
         {menuOpen && <>{line(12)}<a href="/?view=limits" aria-current={view === 'limits' ? 'page' : undefined}>
           {params.get('lang') === 'en' ? 'Limits Lab' : params.get('lang') === 'it' ? 'Laboratorio dei limiti' : 'Laboratório de limites'}
         </a></>}
@@ -90,7 +89,7 @@ const params = new URLSearchParams(location.search);
 const requested = params.get('view') || 'overview';
 // Unrecognized views have always opened the overview.
 const view = ['history', 'knowledge', 'documents', 'integrations', 'applications', 'opportunities',
-  'handoff', 'limits', 'accounts', 'resume', 'radar', 'mail'].includes(requested) ? requested : 'overview';
+  'limits', 'accounts', 'resume', 'radar', 'mail'].includes(requested) ? requested : 'overview';
 const selected = params.get('app');
 // Self-service writes follow the role, not the global readOnly flag: an owner or member edits their own profile,
 // photo and résumé; a reader or an unknown role gets no write control (owner decision, stage 6).
@@ -108,7 +107,6 @@ function Shell({ host }: { host: HTMLElement }) {
     section: HTMLElement;
     applicationRoutes: typeof import('./ApplicationRoutes') | undefined;
     opportunities: typeof import('./Opportunities') | undefined;
-    handoff: typeof import('./Handoff') | undefined;
     limits: typeof import('./LimitsLab') | undefined;
     accounts: typeof import('./Accounts') | undefined;
     resume: typeof import('./Resume') | undefined;
@@ -171,15 +169,14 @@ function Shell({ host }: { host: HTMLElement }) {
     const sessionRequest = getVaultSession();
     const routeModule = isApplications ? import('./ApplicationRoutes') : Promise.resolve(undefined);
     const opportunitiesModule = view === 'opportunities' ? import('./Opportunities') : Promise.resolve(undefined);
-    const handoffModule = view === 'handoff' ? import('./Handoff') : Promise.resolve(undefined);
     const limitsModule = view === 'limits' ? import('./LimitsLab') : Promise.resolve(undefined);
     const accountsModule = view === 'accounts' ? import('./Accounts') : Promise.resolve(undefined);
     const resumeModule = view === 'resume' ? import('./Resume') : Promise.resolve(undefined);
     const radarModule = radar ? import('./Radar') : Promise.resolve(undefined);
-    Promise.all([sessionRequest, data, detailRequest, routeModule, opportunitiesModule, handoffModule, limitsModule, accountsModule, resumeModule, radarModule]).then(
-      async ([session, items, detail, applicationRoutes, opportunities, handoff, limits, accounts, resume, module]) => {
+    Promise.all([sessionRequest, data, detailRequest, routeModule, opportunitiesModule, limitsModule, accountsModule, resumeModule, radarModule]).then(
+      async ([session, items, detail, applicationRoutes, opportunities, limits, accounts, resume, module]) => {
         if (!session.roles.praxis) throw { code: 'collection_denied' };
-        const base = { session, items, section, applicationRoutes, opportunities, handoff, limits, accounts, resume, detail };
+        const base = { session, items, section, applicationRoutes, opportunities, limits, accounts, resume, detail };
         if (module && session.personalRadar === true && session.roles.praxis === 'member') {
           document.title = 'Radar Pessoal · Praxis';
           host.querySelector('[data-praxis-radar]')!.setAttribute('aria-current', 'page');
@@ -225,7 +222,6 @@ function Shell({ host }: { host: HTMLElement }) {
             access={page.session.mailLinks ? writer(page.session) ? 'writer' : 'reader' : undefined} detail={page.detail} section={page.section} fail={fail} />}
           {page.opportunities && <page.opportunities.Opportunities selected={params.get('opportunity')}
             history={params.get('history') === '1'} section={page.section} fail={fail} onWritable={setWritable} />}
-          {page.handoff && <page.handoff.Handoff section={page.section} />}
           {page.limits && (writer(page.session) ? <page.limits.LimitsLab section={page.section} />
             : <page.limits.LimitsReadOnly section={page.section} />)}
           {page.accounts && <page.accounts.Accounts section={page.section} writer={writer(page.session)} fail={fail} />}
