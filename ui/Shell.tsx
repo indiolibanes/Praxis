@@ -154,7 +154,10 @@ function Shell({ host }: { host: HTMLElement }) {
     if (!radar) {
       enter(section);
       for (const anchor of host.querySelectorAll<HTMLAnchorElement>('[data-praxis-nav] a')) {
-        const target = new URL(anchor.href).searchParams.get('view') || 'overview';
+        const url = new URL(anchor.href);
+        // Subscriptions and webmail are separate pages: without this they read as the overview.
+        if (url.pathname !== '/') continue;
+        const target = url.searchParams.get('view') || 'overview';
         if (target === view) anchor.setAttribute('aria-current', selected ? 'location' : 'page');
         else if (view === 'history' && target === 'applications') anchor.setAttribute('aria-current', 'location');
         else continue;
