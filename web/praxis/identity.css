@@ -149,3 +149,5 @@ html:not([data-mail-view]) .praxis-workspace .praxis-career-menu > summary { pad
 @keyframes praxis-rise { from { opacity: 0; transform: translateY(.4rem); } }
 /* The same headings on the subscriptions and mail surfaces that share the workspace. */
 .praxis-workspace :is(h2, h3) { font-family: var(--nx-serif); }
+/* The résumé already keeps its own save bar in reach; two stuck bars would cover each other. */
+.praxis-resume-panel .praxis-profile-savebar { position: static; }
