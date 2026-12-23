@@ -83,7 +83,7 @@ function safeUrl(value: unknown) {
   return url;
 }
 
-async function readJson(response: Response, limit = 2_000_000): Promise<unknown> {
+export async function readJson(response: Response, limit = 2_000_000): Promise<unknown> {
   if (!response.ok || !/^application\/(?:[a-z0-9.-]+\+)?json\b/i.test(response.headers.get('content-type') || '')) {
     await response.body?.cancel();
     throw new Error('Invalid source response');

@@ -24,7 +24,7 @@ function safeUrl(value) {
   if (url.protocol !== "https:" || url.username || url.password || url.port || !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(url.hostname) || /(?:^|\.)(?:local|test|internal|localhost)$/.test(url.hostname)) throw new TypeError("Invalid source URL");
   return url;
 }
-async function readJson(response, limit = 2e6) {
+export async function readJson(response, limit = 2e6) {
   if (!response.ok || !/^application\/(?:[a-z0-9.-]+\+)?json\b/i.test(response.headers.get("content-type") || "")) {
     await response.body?.cancel();
     throw new Error("Invalid source response");

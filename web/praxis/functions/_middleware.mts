@@ -6,7 +6,7 @@ import { feedJson, feedHeaders } from '../../../src/domain/feed-http';
 import { personalRadarEnabled } from '../../../src/domain/radar-profile';
 import { onRequest as applications } from '../../share/functions/api/praxis/v1/[[path]].js';
 import { onRequest as opportunities } from '../../share/functions/api/praxis-opportunities/v1/[[path]].js';
-import { syncRecentBatches } from '../sync.mjs';
+import { syncOpportunityFeed } from '../sync.mjs';
 import { radarApi } from '../radar-api.mjs';
 import { mailApi } from '../mail-api.mjs';
 import { watchdogApi } from '../watchdog-api.mjs';
@@ -58,7 +58,7 @@ export async function onRequest(context: PagesContext) {
         }
         if (area === 'praxis-opportunities' && path === 'sync' && request.method === 'POST') {
           if (env.PRAXIS_RADAR_SYNC !== 'true' || !env.PRAXIS_CURATOR_INBOX) return denied(503, 'service_unavailable');
-          return feedJson(await syncRecentBatches(env.PRAXIS_DB, env.PRAXIS_CURATOR_INBOX));
+          return feedJson(await syncOpportunityFeed(env.PRAXIS_DB, env.PRAXIS_CURATOR_INBOX));
         }
         if (area === 'praxis-opportunities' && path === 'status' && request.method === 'GET') {
           const status = await opportunities({ ...context, params: { path: ['status'] } });

@@ -1,6 +1,7 @@
 // Generated from web/praxis/sync.mts by scripts/mail-runtime.mjs.
-import { ingestVerifiedOpportunities } from "../../src/opportunities.mjs";
-import { onlyAvailabilityRejections } from "../../src/posting-availability.mjs";
+import { ingestOpportunities, ingestVerifiedOpportunities } from "../../src/opportunities.mjs";
+import { discoverCareerOpportunities } from "../../src/career-boards.mjs";
+import { onlyAvailabilityRejections, verifyJobPostings } from "../../src/posting-availability.mjs";
 import { OWNER_ACCOUNT } from "../../src/accounts.mjs";
 const dayFormat = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Campo_Grande" });
 const maxBatchBytes = 128 * 1024;
@@ -61,5 +62,31 @@ export async function syncRecentBatches(db, inbox, now = Date.now()) {
       else if (authoritative?.status !== "complete") report.rejected++;
     }
   }
+  return report;
+}
+export async function syncOpportunityFeed(db, inbox, now = /* @__PURE__ */ new Date(), fetcher = fetch) {
+  const report = await syncRecentBatches(db, inbox, now.getTime());
+  if (report.applied || report.pending) return report;
+  const { items, checkedSources, failedSources } = await discoverCareerOpportunities(fetcher, now);
+  Object.assign(report, { checkedSources, failedSources });
+  if (!items.length) return report;
+  const placeholders = items.map(() => "?").join(",");
+  const { results } = await db.prepare(`SELECT canonical_url FROM praxis_opportunities
+    WHERE account_id=? AND canonical_url IN (${placeholders})`).bind(OWNER_ACCOUNT, ...items.map((item) => item.job_url)).all();
+  const existing = new Set(results.map((row) => row.canonical_url));
+  const fresh = items.filter((item) => !existing.has(item.job_url));
+  if (!fresh.length) return report;
+  const payload = { schema_version: 1, run_id: "praxis-live-" + dayFormat.format(now) + "-" + crypto.randomUUID(), items: fresh };
+  const result = await ingestOpportunities(
+    db,
+    OWNER_ACCOUNT,
+    payload,
+    false,
+    (urls) => verifyJobPostings(urls, { fetcher, now: now.getTime() })
+  );
+  report.created += result.created;
+  report.updated += result.updated;
+  if (result.created || result.updated) report.applied++;
+  if (result.rejected || result.errors.length) report.rejected++;
   return report;
 }
