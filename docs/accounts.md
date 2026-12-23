@@ -26,7 +26,7 @@ Access decides who may reach the site; Praxis decides whose records they see. Bo
 
 | | Owner | Member |
 | --- | --- | --- |
-| Own applications, answers, answer bank, Open with Gemini | ✓ | ✓ |
+| Own applications, answers, answer bank | ✓ | ✓ |
 | Own opportunities (decide, confirm) | ✓ | ✓ |
 | Radar sync from the curator inbox | ✓ | — |
 | Invite, pause and restore people | ✓ | — |

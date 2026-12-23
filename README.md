@@ -5,7 +5,7 @@
 <p align="center">
   <b><a href="#the-idea">The idea</a></b> &nbsp;·&nbsp;
   <b><a href="#whats-inside">What’s inside</a></b> &nbsp;·&nbsp;
-  <b><a href="#open-with-gemini">Open with Gemini</a></b> &nbsp;·&nbsp;
+  <b><a href="#connect-an-assistant">Connect an assistant</a></b> &nbsp;·&nbsp;
   <b><a href="#how-it-fits-together">Architecture</a></b> &nbsp;·&nbsp;
   <b><a href="#principles">Principles</a></b> &nbsp;·&nbsp;
   <b><a href="#try-it">Try it</a></b> &nbsp;·&nbsp;
@@ -45,14 +45,14 @@ the last click is always a person’s.
 
 | | Module | What it does |
 | :-: | :-- | :-- |
-| ● | **Open with Gemini** | Turns files, a folder or a plain request into one clean package for Gemini, Claude or ChatGPT. Secrets are stripped on your device first. |
+| ● | **Daily collection** | Every morning the Worker searches Gupy’s public portal for the roles on the owner’s résumé, confirms each opening is still live and scores it. No computer needs to be on. |
 | ● | [**Limits Lab**](docs/limits-lab.md) | Compare observed package sizes and reported outcomes by provider and plan. Off by default. |
 | ● | **Applications** | One record per application, an immutable copy of what was really submitted, a full event history, Markdown export. |
 | ● | **Opportunities** | A curated feed of openings with relevance, platform tabs, filters and a one-tap decision. A missing listing is never assumed closed. |
 | ● | **Answers & knowledge** | Versioned answers to the questions every form asks, searchable and reusable. |
 | ● | **Personal Radar pilot** | Invited members save a search and a private résumé, browse verified listings, and opt in to a daily digest. See [pilot setup](docs/personal-radar.md). |
 | ● | **Accounts** | One installation, several people. Each account sees only its own records; the owner invites and pauses. See [accounts](docs/accounts.md). |
-| ● | **MCP server** | The same operations for AI clients — applications, the answer bank, Markdown export and Open with Gemini packages — with separate read and write scopes, per account. |
+| ● | **MCP server** | The same operations for AI clients — applications, the answer bank, the job-search brief and Markdown export — with separate read and write scopes, per account. |
 | ● | [**Mail and applications**](docs/mail-applications.md) | Link replies, record confirmed changes and prepare editable drafts. Links are off by default. Sending requires review. |
 | ○ | **Profile master** | One canonical profile that produces tailored CVs in pt-BR, English and Italian. It never invents experience. |
 | ○ | **Job radar** | Public job feeds scored for engineering, design, animation, QA, writing, screenwriting and other creative roles. |
@@ -65,41 +65,26 @@ one reviewed pull request per phase.
 
 <br>
 
-## Open with Gemini
+## Connect an assistant
 
-The anchor feature: **one tap from “I need a second pair of eyes” to a conversation that already has everything it needs.**
+One remote MCP server, `https://praxis-mcp.horologiarius.com/mcp` on the production installation, serves every client with OAuth, PKCE and per-permission consent. Nothing runs on your computer.
 
-```text
- request ──┐
- files   ──┼──▶  strip secrets  ──▶  one Markdown package  ──▶  copy + open
- folder  ──┘     (on your device)     (size and tokens shown)     Gemini · Claude · ChatGPT
+| Client | How to add it | Sign-in callback |
+| :-- | :-- | :-- |
+| **Claude** (web, desktop, mobile) | Customize → Connectors → Add custom connector | `https://claude.ai/api/mcp/auth_callback` |
+| **ChatGPT** | Plugins → Add custom MCP server | `https://chatgpt.com/connector_platform_oauth_redirect` or `https://chatgpt.com/connector/oauth/…` |
+| **Antigravity** (app, CLI, IDE) | `serverUrl` in `~/.gemini/config/mcp_config.json` | `https://antigravity.google/oauth-callback` |
+| **Antigravity Remote Agents** | The same URL | `https://antigravity.google.com/oauth/callback` |
+
+```json
+{
+  "mcpServers": {
+    "praxis": { "serverUrl": "https://praxis-mcp.horologiarius.com/mcp" }
+  }
+}
 ```
 
-- **Nothing is uploaded and no provider API is called.** Everything happens in the browser; the result goes to your clipboard and a new tab opens on the assistant you already use.
-- **Credential files never enter the package**, whatever their content: `.env*`, `.dev.vars`, private keys, `.npmrc`, `credentials*.json` and friends. Binary files are skipped, and the package says what was left out and why.
-- **Secret-shaped strings are redacted** in everything that does go in: API keys, access tokens, JWTs, `password=…` lines.
-- **Honest sizes.** Each file is capped at 2 MB; the package shows an estimated token count and warns when it is too large for a single conversation.
-- **Request templates** for the common asks: review, explain, debug, translate, summarize, generate tests, or free text. They are written in Portuguese today.
-
-A package is plain Markdown you can read before you send it:
-
-````markdown
-# Pedido
-
-Revise o material abaixo. Aponte problemas concretos com arquivo, trecho e gravidade…
-
-# Arquivos (2)
-
-- `src/session.mjs`
-- `notes/bug.md`
-
-## src/session.mjs
-
-```mjs
-const token = "[REDACTED]";
-…
-```
-````
+The **Gemini app** is not listed: Google limits custom connections there by region and account, so it is not a supported client. A self-hosted copy uses its own domain. Details are in the [remote MCP guide](mcp/remote/README.md).
 
 <br>
 

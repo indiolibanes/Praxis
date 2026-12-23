@@ -2,11 +2,11 @@
 
 Open **Vagas → Laboratório de limites** or visit `/?view=limits`. Use `&lang=en` or `&lang=it` for English or Italian. The feature is off by default.
 
-1. In Open with Gemini, choose the files and request, then explicitly copy and open the destination. You decide whether to paste or submit the package there. Praxis does not contact the provider.
-2. In the same Praxis tab, choose **Use last package** within 30 minutes. Check the provider and measurements, enter your plan and choose an outcome. You can also enter the numbers manually. Use pending if you intend to report the result later.
-3. Save once per handoff. The local suggestion is reusable until expiry. A new intentional submission creates a separate observation. Use **Edit** to update an existing report. **Delete** requires a second confirmation and cannot be undone.
+1. After a conversation with an assistant, open Limits Lab and enter the sizes of what you sent. Praxis does not contact the provider.
+2. Check the provider, enter your plan and the measurements, and choose an outcome. Use pending if you intend to report the result later.
+3. Save once per conversation. A new intentional submission creates a separate observation. Use **Edit** to update an existing report. **Delete** requires a second confirmation and cannot be undone.
 
-Sizes describe the final Markdown package, including formatting. Characters are JavaScript UTF-16 units. Bytes measure UTF-8. Files exclude skipped items. Redactions count replacements, including names. The latest successful copy can leave those numbers, the provider and a timestamp in tab storage. The app checks age before offering and importing the suggestion. Storage may survive sign-out in the same tab. Close shared tabs. No suggestion is saved to the server automatically. If storage is blocked, enter measurements manually.
+Characters are JavaScript UTF-16 units and bytes measure UTF-8. Files count what you attached.
 
 The plan and optional note are stored as entered after normalization. Never put secrets, filenames, requests or package text in them. Use at most 40 and 280 characters respectively. The app does not infer outcomes. A refusal may have other causes. Compare the largest accepted size with the smallest truncated or refused size within each plan and provider. Rate limits are counted separately. Sample sizes matter. These observations do not establish hard limits.
 
