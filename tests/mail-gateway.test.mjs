@@ -48,7 +48,7 @@ test('gateway authentication, rich mode and explicit confirmation precede dispat
   assert.equal(calls,1);
 });
 
-for (const [scope,limit] of [['rich',2],['account',3],['global',24]]) {
+for (const [scope,limit] of [['rich',2],['account',6],['global',24]]) {
   test('gateway enforces the ' + scope + ' limit and releases slots after errors', async () => {
     const release = Promise.withResolvers();
     let calls = 0;

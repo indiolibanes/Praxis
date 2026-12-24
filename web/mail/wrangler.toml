@@ -3,3 +3,7 @@ main = "worker.mjs"
 compatibility_date = "2026-12-11"
 workers_dev = false
 preview_urls = false
+
+# Every mailbox read is several round trips to the mail server, so the Worker runs next to it.
+[placement]
+host = "imap.purelymail.com:993"

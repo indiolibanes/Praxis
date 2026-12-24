@@ -58,7 +58,7 @@ export function createMailGateway(config, adapters = { imap: readImap, jmap: rea
     const box = isWorkspace ? query.box : allowed.find((item) => item.id === query.connection);
     if (!box) return reply(404, { error: "not_found" });
     const count = running.get(query.account) || 0;
-    if (count >= 3 || total >= 24) return reply(429, { error: "rate_limited" });
+    if (count >= 6 || total >= 24) return reply(429, { error: "rate_limited" });
     running.set(query.account, count + 1);
     total++;
     try {

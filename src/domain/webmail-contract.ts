@@ -9,7 +9,12 @@ type DraftInput = {
 type Query = DraftInput & {
   since?: unknown; before?: string | null; cursor?: unknown; folder?: unknown; validity?: unknown;
   uid?: string | undefined; index?: string | undefined; read?: unknown;
+  q?: unknown; uids?: unknown; operation?: unknown; destination?: unknown;
 };
+
+export const messageOperations = ['read', 'unread', 'star', 'unstar', 'pin', 'unpin', 'archive', 'spam', 'inbox', 'trash', 'move', 'delete'] as const;
+export type MessageOperation = typeof messageOperations[number];
+export const maxBulkMessages = 100;
 
 import { scanQuery } from './watchdog/mail-contract';
 import { attachmentName, base64FileSize, maxMailFiles, maxMailFileBytes, maxMailFilesBytes } from './mail-attachments';
@@ -22,7 +27,7 @@ export function configuredMailboxLimit(value: unknown) {
 }
 export const maxMessageBytes = 8 * 1024 * 1024;
 export const maxMailRequestBytes = 160 * 1024;
-export const webmailActions = new Set(['verify', 'list-folders', 'list-messages', 'get-message', 'attachment', 'inline-image', 'flags', 'send', 'send-rich', 'send-v2', 'watchdog-scan']);
+export const webmailActions = new Set(['verify', 'list-folders', 'list-messages', 'get-message', 'attachment', 'inline-image', 'flags', 'search-messages', 'update-messages', 'send', 'send-rich', 'send-v2', 'watchdog-scan']);
 const email = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i;
 const control = /[\u0000-\u001f\u007f]/u;
 const messageId = /^<[^<>\s\u0000-\u001f\u007f]+>$/u;
@@ -43,11 +48,11 @@ export const folderChanged = () => new WebmailError('mail_folder_changed', 409);
 export const validMailboxId = (value: unknown): value is string => typeof value === 'string' && uuid.test(value);
 
 export function workspaceMailWrite(method: string, path: string) {
-  const [, id, action] = /^accounts(?:\/([^/]+)(?:\/(send|messages\/[1-9]\d{0,9}))?)?$/.exec(path) ?? [];
+  const [, id, action] = /^accounts(?:\/([^/]+)(?:\/(send|messages(?:\/[1-9]\d{0,9})?))?)?$/.exec(path) ?? [];
   if (method === 'POST' && path === 'accounts') return true;
   if (!validMailboxId(id)) return false;
   return (method === 'POST' && action === 'send') || (method === 'DELETE' && !action) ||
-    (method === 'PUT' && action?.startsWith('messages/'));
+    (method === 'PUT' && (action === 'messages' || action?.startsWith('messages/')));
 }
 
 function validEmail(value: unknown): value is string {
@@ -151,7 +156,23 @@ export function folderQuery(action: string, query: Query) {
   if (typeof folder !== 'string' || !folder || folder.length > 512 || control.test(folder)) throw invalid();
   if (validity != null && (typeof validity !== 'string' || !/^[1-9]\d{0,19}$/.test(validity))) throw invalid();
   if (action === 'list-messages' && before == null) return { folder };
+  if (action === 'search-messages') {
+    const search = typeof query.q === 'string' ? query.q.trim() : '';
+    if (!search || search.length > 200 || control.test(search)) throw invalid();
+    return { folder, search };
+  }
   if (!validity) throw invalid();
+  if (action === 'update-messages') {
+    const operation = messageOperations.find(name => name === query.operation);
+    const uids = query.uids;
+    if (!operation || !Array.isArray(uids) || !uids.length || uids.length > maxBulkMessages
+        || !uids.every(value => Number.isInteger(value) && value > 0 && value <= 0xffffffff)) throw invalid();
+    const { destination } = query;
+    if (operation === 'move' && (typeof destination !== 'string' || !destination || destination.length > 512
+        || control.test(destination) || destination === folder)) throw invalid();
+    return { folder, validity, operation, uids:[...new Set(uids as number[])],
+      ...(operation === 'move' ? { destination:destination as string } : {}) };
+  }
   if (action === 'list-messages') return { folder, validity, before:uid(before) };
   const result: { folder: string; validity: string; uid: number; index?: number; read?: boolean } = { folder, validity, uid:uid(query.uid) };
   if (action === 'attachment' || action === 'inline-image') {

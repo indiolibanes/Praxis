@@ -1,7 +1,8 @@
 # Praxis Mail
 
 The standalone **Correio** view lists approved IMAP or JMAP connections,
-folders and messages. It is read-only. Opening a message does not mark it as
+folders and messages. This first view is read-only; the standalone webmail
+described below also writes. Opening a message does not mark it as
 read, load remote images, or render provider HTML. Images and downloadable
 attachments remain in the original provider. Messages are read on demand and
 are not copied into D1, R2, browser storage, or the application records.
@@ -65,6 +66,28 @@ Webmail keeps up to ten mailboxes per Praxis account by default;
 merges the newest page of each inbox and names any account that could not be
 read. While the tab is visible the list refreshes every two minutes and on
 return to the tab.
+
+Each account has its own color. Lists show the arrival time (with the day for
+older messages), pinned messages first. Messages can be selected, archived,
+moved, deleted, marked as read or unread, starred, pinned and reported as spam;
+**Reply all**, search in the current folder (in every inbox under **All
+inboxes**, latest 50 matches per folder) and unread/starred filters are
+available. Every action is an explicit click.
+
+- Archive, spam and trash use the provider's special folder, creating it when
+  it is missing. Spam also sets `$Junk`; "Not spam" sets `$NotJunk` and returns
+  the message to the inbox. Praxis has no filter of its own: filtering is the
+  provider's, and suspected messages stay in its spam folder.
+- Permanent deletion is offered only in the trash and spam folders, asks for
+  confirmation, and requires the server's `UIDPLUS` capability.
+- Pins are the `$Pinned` IMAP keyword, so they follow the account. A server
+  that refuses custom keywords reports that pinning is unavailable.
+- Scheduled sending is not implemented.
+
+Lists and opened messages are kept only in the page's memory, to make switching
+back immediate, and are discarded after any change and when the page is left.
+The Worker gateway declares a placement hint near Purelymail's IMAP server to
+shorten the round trips; publish the gateway again after changing it.
 
 Webmail supports Gmail with an app password and approved IMAP/SMTP pairs under
 the custom provider, which starts with Purelymail's servers prefilled; other

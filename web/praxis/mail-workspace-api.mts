@@ -3,7 +3,7 @@ import type { Gateway, MailEnvironment, MailIdentity } from './mail-api.mjs';
 type Box = Awaited<ReturnType<typeof openMailbox>>;
 type Query = Parameters<typeof folderQuery>[1];
 type GatewayReply = { error?: string; verified?: unknown; sentCopy?: unknown };
-type ReadAction = 'flags' | 'list-folders' | 'list-messages' | 'get-message' | 'inline-image' | 'attachment';
+type ReadAction = 'flags' | 'list-folders' | 'list-messages' | 'search-messages' | 'update-messages' | 'get-message' | 'inline-image' | 'attachment';
 
 import { inlineImageTypes, maxSendRequestBytes } from '../../src/domain/mail-attachments';
 import { feedJson } from '../../src/domain/feed-http';
@@ -20,6 +20,7 @@ const routePattern = /^accounts\/([^/]+)(?:\/(folders|send|messages)(?:\/([1-9]\
 const providerErrors = {
   mail_server_invalid:400, mail_invalid:400, mail_credentials:422, mail_folder_changed:409,
   mail_send_rejected:502, mail_send_uncertain:502, mail_server_unavailable:502,
+  mail_action_failed:502, mail_pin_unsupported:422, mail_delete_unsupported:422,
   not_found:404, rate_limited:429,
 };
 
@@ -85,6 +86,9 @@ async function provider(gateway: Gateway, env: MailEnvironment, fetcher: typeof 
   if (!response.ok) {
     if (rich && response.status === 400 && value?.error === 'invalid_input')
       throw new WebmailError('mail_rich_unavailable',503);
+    // A gateway published before these actions rejects them as unknown input.
+    if ((action === 'search-messages' || action === 'update-messages') && response.status === 400 && value?.error === 'invalid_input')
+      throw new WebmailError('mail_update_required',503);
     if (Object.hasOwn(providerErrors,value?.error!)) throw new WebmailError(value.error!,providerErrors[value.error as keyof typeof providerErrors]);
     throw unavailable();
   }
@@ -146,11 +150,19 @@ export async function workspaceMailApi(request: Request, env: MailEnvironment, i
     let action: ReadAction | undefined;
     if (section === 'folders' && !uid && request.method === 'GET') action = 'list-folders';
     if (section === 'messages') {
-      if (request.method === 'PUT' && uid && !media) {
+      if (request.method === 'PUT' && !uid) {
+        const input = await readMailJson<Query>(request) ?? {};
+        Object.assign(routeQuery,{uids:input.uids, operation:input.operation, destination:input.destination});
+        action = 'update-messages';
+      } else if (request.method === 'PUT' && uid && !media) {
         const { read } = await readMailJson<{ read?: unknown }>(request) ?? {};
         routeQuery.read = read;
         action = 'flags';
-      } else if (request.method === 'GET') action = media === 'images' ? 'inline-image' : media === 'attachments' ? 'attachment' : uid ? 'get-message' : 'list-messages';
+      } else if (request.method === 'GET') {
+        if (!uid && params.has('q')) routeQuery.q = params.get('q');
+        action = media === 'images' ? 'inline-image' : media === 'attachments' ? 'attachment' : uid ? 'get-message'
+          : params.has('q') ? 'search-messages' : 'list-messages';
+      }
     }
     if (!action) throw missingMessage();
     const result = await provider(gateway,env,fetcher,account,action,box,folderQuery(action,routeQuery));

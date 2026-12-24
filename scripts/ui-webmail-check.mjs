@@ -45,7 +45,7 @@ const attack = [
   'a'.repeat(65537),
   '&bad; &#xZZ; &#0; \u202eRTL <a href="https://example.org/">раypal</a><img src="cid:../secret"><img src="https://fixture.example.org/pixel" width="1" height="1">',
 ];
-const groups = ['accounts', 'reader', 'hostile', 'compose', 'success', 'rejected', 'uncertain', 'limited', 'mobile', 'late-rejected', 'account-recovery', 'unified'];
+const groups = ['accounts', 'reader', 'hostile', 'compose', 'success', 'rejected', 'uncertain', 'limited', 'mobile', 'late-rejected', 'account-recovery', 'unified', 'filing'];
 async function exercise(origin, tree, locale, group, replaceDraft = false) {
   const key = [tree, locale, group].join('-') + (replaceDraft ? '-replacement' : '');
   const page = await browser.newPage({
@@ -123,6 +123,10 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
     window.violations = [];
     document.addEventListener('securitypolicyviolation', (e) => window.violations.push(e.violatedDirective));
   });
+  // Messages already filed by the filing journey, and a clock that orders them by arrival.
+  const filed = new Set(),
+    favorites = new Set();
+  const dated = (uid, extra = {}) => ({ ...item(uid), date: '2026-01-01T15:0' + uid + ':00Z', ...extra });
   await page.route('**/*', async (route) => {
     const req = route.request(),
       u = new URL(req.url()),
@@ -152,7 +156,35 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
     }
     let json = {},
       status = 200;
-    if (group === 'account-recovery' && path === 'accounts' && method === 'GET') {
+    if (group === 'filing' && path !== 'accounts') {
+      const box = path.split('/')[1];
+      if (path.endsWith('/folders'))
+        json = { items: [{ path: 'INBOX' }, { path: 'Archive', specialUse: '\\Archive' }, { path: 'Junk', specialUse: '\\Junk' }, { path: 'Trash', specialUse: '\\Trash' }] };
+      else if (method === 'PUT' && path.endsWith('/messages')) {
+        if (body.operation === 'pin') {
+          status = 422;
+          json = { error: 'mail_pin_unsupported' };
+        } else {
+          if (body.operation === 'star') for (const uid of body.uids) favorites.add([box, u.searchParams.get('folder'), uid].join(':'));
+          if (['archive', 'spam', 'trash', 'move', 'delete', 'inbox'].includes(body.operation))
+            for (const uid of body.uids) filed.add([box, u.searchParams.get('folder'), uid].join(':'));
+          json = { done: true };
+        }
+      } else if (path.endsWith('/messages')) {
+        const folder = u.searchParams.get('folder');
+        const uids = u.searchParams.has('q') ? [3] : [1, 2];
+        const left = (uid) => !filed.has([box, folder, uid].join(':'));
+        json = {
+          items: uids.filter(left).map((uid) => dated(uid, favorites.has([box, folder, uid].join(':')) ? { starred: true } : {})),
+          pinned: folder === 'INBOX' && !u.searchParams.has('q') && left(9)
+            ? [dated(9, { date: '2025-12-01T15:00:00Z', pinned: true })] : [],
+          next: null,
+          uidValidity: '42',
+        };
+      } else if (/messages\/\d+$/.test(path))
+        json = dated(Number(path.split('/').pop()), { cc: [{ address: 'third@example.test' }] });
+      else errors.push(path);
+    } else if (group === 'account-recovery' && path === 'accounts' && method === 'GET') {
       status = [503,404,200][calls.length - 1] ?? 500;
       json = status === 200 ? {items:[],limit:10} : {error:status === 503 ? 'mail_unavailable' : 'not_found'};
     } else if (group === 'unified' && path === 'accounts' && method === 'POST') {
@@ -264,15 +296,106 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
       assert.deepEqual(await page.evaluate(() => window.violations), []);
       return locale + '-account-recovery';
     }
+    if (group === 'filing') {
+      const subjects = () => L('.mail-row-text>span').allTextContents();
+      const writes = () => calls.filter((c) => c[0] === 'PUT').map((c) => [c[1], c[3].operation, c[3].uids, c[3].destination ?? '']);
+      const shows = async (expected) => {
+        await page.waitForFunction(
+          (count) => document.querySelectorAll('.mail-row').length === count && !document.querySelector('.mail-list-top button').disabled,
+          expected.length,
+        );
+        assert.deepEqual((await subjects()).map((text) => text.replace('📌 ', '')), expected.map((uid) => 'Letter ' + uid));
+      };
+      const shot = async (name) => {
+        if (process.env.PRAXIS_SHOTS && locale === 'pt-BR') await page.screenshot({ path: process.env.PRAXIS_SHOTS + '/' + name + '.png' });
+      };
+      // Pinned first, then by arrival, whatever order the server answers in.
+      await shows([9, 2, 1]);
+      const times = await L('.mail-row time').allTextContents();
+      assert.ok(times[1] !== times[2] && /\d[:.]\d\d/.test(times[1]), 'the list shows arrival times');
+      assert.ok(times[0].length > times[1].length, 'an older message also shows its day');
+      assert.deepEqual(await L('.mail-account[data-tone]').evaluateAll((nodes) => nodes.map((n) => n.dataset.tone)), ['0', '1']);
+      await shot('list');
+      await L('.mail-row').nth(1).click();
+      await wait('.mail-message-title');
+      await shot('reader');
+      await click('.mail-reply-all');
+      assert.equal(await L('dialog input[type=email]').first().inputValue(), 'sender@example.test');
+      assert.equal(await L('dialog details input').first().inputValue(), 'one@example.test'.replace('one', 'third'));
+      await close();
+      await click('.mail-filing .mail-do-star');
+      await wait('.mail-star[aria-pressed=true]');
+      await click('.mail-filing .mail-do-pin');
+      await wait('.mail-status.mail-error');
+      await shows([9, 2, 1]);
+      await L('.mail-select').nth(1).check();
+      await shot('selected');
+      await click('.mail-bulk .mail-do-archive');
+      await shows([9, 1]);
+      await L('.mail-select-all').check();
+      assert.equal(await L('.mail-item-selected').count(), 2);
+      await click('.mail-bulk .mail-do-unread');
+      await shows([9, 1]);
+      await L('.mail-select').nth(1).check();
+      await L('.mail-bulk .mail-do-move').selectOption('Junk');
+      await shows([9]);
+      await L('.mail-filter').selectOption('starred');
+      await page.waitForFunction(() => !document.querySelector('.mail-row'));
+      await L('.mail-filter').selectOption('all');
+      await L('.mail-search input').fill('  invoice ');
+      await click('.mail-search button[type=submit]');
+      await shows([3]);
+      assert.ok(calls.some((c) => c[1] === 'accounts/one/messages?folder=INBOX&q=invoice'));
+      await L('.mail-row').first().click();
+      await wait('.mail-message-title');
+      await click('.mail-filing .mail-do-spam');
+      await page.waitForFunction(() => !document.querySelector('.mail-message-title'));
+      await click('.mail-search-clear');
+      await shows([9]);
+      assert.equal(await L('.mail-search input').inputValue(), '');
+      await click('.mail-folder:has-text("' + { 'pt-BR': 'Lixeira', en: 'Trash', it: 'Cestino' }[locale] + '")');
+      await shows([2, 1]);
+      await L('.mail-row').first().click();
+      await wait('.mail-message-title');
+      await click('.mail-filing .mail-do-erase');
+      assert.equal(writes().filter((w) => w[1] === 'delete').length, 0, 'permanent deletion asks first');
+      await click('.mail-filing .mail-do-delete');
+      await shows([1]);
+      await click('.mail-star');
+      await wait('.mail-star[aria-pressed=true]');
+      // Several inboxes at once: each account files its own messages.
+      await click('.mail-all');
+      await page.waitForFunction(() => new Set([...document.querySelectorAll('.mail-row small')].map((n) => n.textContent)).size === 2);
+      assert.equal(await L('.mail-list-pane .mail-do-move').count(), 0);
+      await shot('unified');
+      await L('.mail-select-all').check();
+      const before = writes().length;
+      await click('.mail-bulk .mail-do-read');
+      await page.waitForFunction((done) => document.querySelector('.mail-status').textContent === done, { 'pt-BR': 'Feito.', en: 'Done.', it: 'Fatto.' }[locale]);
+      const reads = writes().slice(before);
+      assert.deepEqual(reads.map((w) => w[0].split('/')[1]).sort(), ['one', 'two']);
+      await page.setViewportSize({ width: 390, height: 800 });
+      await shot('mobile');
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll');
+      assert.deepEqual(writes().slice(0, 4), [
+        ['accounts/one/messages?folder=INBOX&validity=42', 'star', [2], ''],
+        ['accounts/one/messages?folder=INBOX&validity=42', 'pin', [2], ''],
+        ['accounts/one/messages?folder=INBOX&validity=42', 'archive', [2], ''],
+        ['accounts/one/messages?folder=INBOX&validity=42', 'unread', [9, 1], ''],
+      ]);
+      assert.deepEqual(errors, []);
+      assert.deepEqual(await page.evaluate(() => window.violations), []);
+      return locale + '-filing';
+    }
     if (group === 'unified') {
       await wait('.mail-row');
       await click('.mail-all');
-      await wait('.mail-row:nth-child(4)');
+      await wait('.mail-item:nth-child(4)');
       assert.deepEqual((await L('.mail-row small').allTextContents()).sort(), [account.email, account.email, other.email, other.email]);
       assert.equal(await L('.mail-badge').count(), 2);
       // The choice is remembered, and both inboxes are read again.
       await page.reload();
-      await wait('.mail-row:nth-child(4)');
+      await wait('.mail-item:nth-child(4)');
       assert.equal(await L('.mail-all[aria-pressed=true]').count(), 1);
       const inboxReads = () => calls.filter(([method, path]) => method === 'GET' && path.includes('/messages?')).length;
       const before = inboxReads();
@@ -319,7 +442,8 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
       assert.equal(sends[0].attachments.length, 1);
       assert.match(sends[0].html, /<img src="cid:[a-f0-9-]+@praxis\.invalid"/);
       scenario = { text: 'Original words', attachments: [{ index: 0, name: 'a.txt' }] };
-      await L('.mail-row').first().click();
+      // Another message: one already read is shown again from memory.
+      await L('.mail-row').nth(1).click();
       await wait('.mail-forward');
       await click('.mail-forward');
       await wait('dialog .mail-file-list li');
@@ -400,7 +524,7 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
       if (group === 'reader') {
         await record('list');
         await click('.mail-more');
-        await wait('.mail-row:nth-child(3)');
+        await wait('.mail-item:nth-child(3)');
         await record('older');
         const list = pause((p) => p.endsWith('/messages'));
         await click('.mail-list-top button');
@@ -615,7 +739,7 @@ try {
   for (const lang of v.locale ? [v.locale] : ['pt-BR', 'en', 'it'])
     for (const group of v.scenario ? [v.scenario] : groups) {
       const key = lang + '-' + group;
-      if (group === 'account-recovery' || group === 'unified') {
+      if (group === 'account-recovery' || group === 'unified' || group === 'filing') {
         completed.push(await preview(v.head, (o) => exercise(o, 'head', lang, group)));
         continue;
       }
