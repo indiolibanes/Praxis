@@ -12,12 +12,12 @@ export type SmtpOptions = Endpoint & {
 type Envelope = {from: string; to: string[]};
 export type Prepared = {envelope: Envelope; message: Uint8Array};
 export interface Transport {
-  sendMail(message: {envelope: Envelope; raw: Uint8Array}): Promise<{accepted?: unknown[]}>;
+  sendMail(message: {envelope: Envelope; raw: Uint8Array}): Promise<{accepted?: unknown[]; rejected?: unknown[]}>;
   verify(): Promise<unknown>;
 }
 export interface Compiler {
   sendMail(message: {
-    from: string; to: string; subject: string; text: string; html: string | undefined;
+    from: string | {name: string; address: string}; to: string; cc?: string; subject: string; text: string; html: string | undefined;
     inReplyTo: string | undefined; references: string | undefined;
     attachments: {filename: string; content: Uint8Array; contentType: string; cid?: string; contentDisposition?: string}[];
     disableFileAccess: true; disableUrlAccess: true;

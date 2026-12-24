@@ -8,7 +8,7 @@ type ReadAction = 'flags' | 'list-folders' | 'list-messages' | 'get-message' | '
 import { inlineImageTypes, maxSendRequestBytes } from '../../src/domain/mail-attachments';
 import { feedJson } from '../../src/domain/feed-http';
 import {
-  configuredMailboxLimit, folderQuery, mailboxInput, missingMessage, providerUnavailable, readMailJson,
+  configuredMailboxLimit, folderQuery, mailboxInput, missingMessage, providerUnavailable, readMailJson, sendAction,
   validMailboxId, WebmailError, workspaceMailWrite,
 } from '../../src/domain/webmail-contract';
 import { mailGateway, requestMailGateway } from './mail-api.mjs';
@@ -41,12 +41,13 @@ async function withinDeadline<T>(pending: Promise<T>, signal: AbortSignal): Prom
 
 type ProviderArgs = [gateway: Gateway, env: MailEnvironment, fetcher: typeof fetch, account: string];
 function provider(...args: [...ProviderArgs, action: 'verify', box: Box]): Promise<GatewayReply>;
-function provider(...args: [...ProviderArgs, action: 'send' | 'send-rich', box: Box,
+function provider(...args: [...ProviderArgs, action: 'send' | 'send-rich' | 'send-v2', box: Box,
   query: { confirmed: true; requestId: string; to: string; subject: string; text: string }]): Promise<GatewayReply>;
 function provider(...args: [...ProviderArgs, action: ReadAction, box: Box, query: object]): Promise<GatewayReply | Response>;
 async function provider(gateway: Gateway, env: MailEnvironment, fetcher: typeof fetch, account: string,
-  action: 'verify' | 'send' | 'send-rich' | ReadAction, box: Box, query: object = {}) {
-  const sending = action === 'send' || action === 'send-rich';
+  action: 'verify' | 'send' | 'send-rich' | 'send-v2' | ReadAction, box: Box, query: object = {}) {
+  const rich = action === 'send-rich' || action === 'send-v2';
+  const sending = action === 'send' || rich;
   const unavailable = () => sending ? new WebmailError('mail_send_uncertain',502) : providerUnavailable();
   const signal = AbortSignal.timeout(sending ? 35000 : 15500);
   let response;
@@ -54,7 +55,7 @@ async function provider(gateway: Gateway, env: MailEnvironment, fetcher: typeof 
     response = await withinDeadline(requestMailGateway(gateway,{
       method:'POST',redirect:'error',signal,
       headers:{Authorization:'Bearer ' + env.PRAXIS_MAIL_GATEWAY_TOKEN,'Content-Type':'application/json',
-        ...(action === 'send-rich' ? {'X-Praxis-Mail-Mode':'rich'} : {})},
+        ...(rich ? {'X-Praxis-Mail-Mode':'rich'} : {})},
       body:JSON.stringify({mode:'workspace',account,action,box,query}),
     },fetcher),signal);
   } catch {
@@ -82,7 +83,7 @@ async function provider(gateway: Gateway, env: MailEnvironment, fetcher: typeof 
     throw unavailable();
   }
   if (!response.ok) {
-    if (action === 'send-rich' && response.status === 400 && value?.error === 'invalid_input')
+    if (rich && response.status === 400 && value?.error === 'invalid_input')
       throw new WebmailError('mail_rich_unavailable',503);
     if (Object.hasOwn(providerErrors,value?.error!)) throw new WebmailError(value.error!,providerErrors[value.error as keyof typeof providerErrors]);
     throw unavailable();
@@ -127,7 +128,7 @@ export async function workspaceMailApi(request: Request, env: MailEnvironment, i
     const routeQuery: Query = {folder:params.get('folder'),validity:params.get('validity'),before:params.get('before'),uid,index};
     if (section === 'send' && request.method === 'POST') {
       const input = await readMailJson<Query>(request,maxSendRequestBytes);
-      const action = input?.html !== undefined || input?.attachments !== undefined ? 'send-rich' : 'send';
+      const action = sendAction(input as Parameters<typeof sendAction>[0]);
       const draft = folderQuery(action,input);
       if (!await reserveSend(db,account,id,draft.requestId)) throw new WebmailError('mail_send_conflict',409);
       try {

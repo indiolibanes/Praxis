@@ -1,6 +1,7 @@
 import { MailLink } from './MailLink';
 import { useLayoutEffect, useState, useRef } from 'react';
 import { renderMailContent } from './mail-content';
+import { forwardDraft } from './mail-forward';
 import { s, rich, lang, type Message, type Draft } from './mail-copy';
 const dates = new Intl.DateTimeFormat(lang, { dateStyle: 'medium' });
 export function date(value: string) {
@@ -46,6 +47,7 @@ export function MailReader({
     [external, allow] = useState(false),
     [blocked, block] = useState(false);
   const reply = (m.replyTo?.[0] || m.from[0])?.address;
+  const [left, leave] = useState<string[]>([]);
   const html = m.html && !m.oversized;
   useLayoutEffect(() => {
     const el = body.current!;
@@ -86,10 +88,28 @@ export function MailReader({
             {s.reply}
           </button>
         )}
+        {!m.oversized && (
+          <button
+            className="mail-button mail-forward"
+            type="button"
+            onClick={async (e) => {
+              const button = e.currentTarget;
+              button.disabled = true;
+              const { draft, skipped } = await forwardDraft(m, url);
+              button.disabled = false;
+              if (!button.isConnected) return;
+              leave(skipped);
+              compose(draft);
+            }}
+          >
+            {s.forward}
+          </button>
+        )}
         <button className="mail-button" type="button" onClick={(e) => toggle(e.currentTarget)}>
           {m.unread ? s.read : s.unread}
         </button>
       </div>
+      {!!left.length && <p className="mail-error">{s.skipped + ' ' + left.join(', ')}</p>}
       {access && mailbox && <MailLink key={mailbox+m.messageId} reader={access==='reader'} mailbox={mailbox}
         message={m} reply={reply} compose={compose} />}
       {html && (

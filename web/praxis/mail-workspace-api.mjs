@@ -8,6 +8,7 @@ import {
   missingMessage,
   providerUnavailable,
   readMailJson,
+  sendAction,
   validMailboxId,
   WebmailError,
   workspaceMailWrite
@@ -49,7 +50,8 @@ async function withinDeadline(pending, signal) {
   }
 }
 async function provider(gateway, env, fetcher, account, action, box, query = {}) {
-  const sending = action === "send" || action === "send-rich";
+  const rich = action === "send-rich" || action === "send-v2";
+  const sending = action === "send" || rich;
   const unavailable = () => sending ? new WebmailError("mail_send_uncertain", 502) : providerUnavailable();
   const signal = AbortSignal.timeout(sending ? 35e3 : 15500);
   let response;
@@ -61,7 +63,7 @@ async function provider(gateway, env, fetcher, account, action, box, query = {})
       headers: {
         Authorization: "Bearer " + env.PRAXIS_MAIL_GATEWAY_TOKEN,
         "Content-Type": "application/json",
-        ...action === "send-rich" ? { "X-Praxis-Mail-Mode": "rich" } : {}
+        ...rich ? { "X-Praxis-Mail-Mode": "rich" } : {}
       },
       body: JSON.stringify({ mode: "workspace", account, action, box, query })
     }, fetcher), signal);
@@ -92,7 +94,7 @@ async function provider(gateway, env, fetcher, account, action, box, query = {})
     throw unavailable();
   }
   if (!response.ok) {
-    if (action === "send-rich" && response.status === 400 && value?.error === "invalid_input")
+    if (rich && response.status === 400 && value?.error === "invalid_input")
       throw new WebmailError("mail_rich_unavailable", 503);
     if (Object.hasOwn(providerErrors, value?.error)) throw new WebmailError(value.error, providerErrors[value.error]);
     throw unavailable();
@@ -135,7 +137,7 @@ export async function workspaceMailApi(request, env, identity, path, fetcher = f
     const routeQuery = { folder: params.get("folder"), validity: params.get("validity"), before: params.get("before"), uid, index };
     if (section === "send" && request.method === "POST") {
       const input = await readMailJson(request, maxSendRequestBytes);
-      const action2 = input?.html !== void 0 || input?.attachments !== void 0 ? "send-rich" : "send";
+      const action2 = sendAction(input);
       const draft = folderQuery(action2, input);
       if (!await reserveSend(db, account, id, draft.requestId)) throw new WebmailError("mail_send_conflict", 409);
       try {

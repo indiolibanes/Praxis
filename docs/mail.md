@@ -110,6 +110,13 @@ inline. Other files are served as opaque downloads from messages up to 8 MiB.
 HTTPS images from other hosts require a separate choice in each message.
 The browser then contacts the image host directly without a referrer.
 
+A message accepts up to 20 recipients across To, Cc and Bcc; Bcc addresses are
+only in the SMTP envelope, so the Sent copy does not list them. The sender name
+and an image signature (resized to 480 px, up to 200 KB) are saved in the
+browser for each mailbox. Forwarding refetches the attachments that fit the
+limits and names the ones left out. These sends use the `send-v2` action, which
+a gateway that has not been published again rejects instead of dropping fields.
+
 The composer supports plain text, a Markdown subset, a constrained HTML editor,
 inline images and up to eight files (2 MiB each, 3 MiB total). Markdown is
 converted in the browser and passes the same HTML allowlist. After a send, a

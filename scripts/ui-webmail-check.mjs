@@ -140,6 +140,7 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
     }
     const path = u.pathname.split('/v2/')[1],
       body = req.postDataJSON();
+    if (path.includes('/attachments/')) return route.fulfill({ body: 'synthetic', contentType: 'application/octet-stream' });
     if (path.includes('/images/')) return route.fulfill({ body: pixel, contentType: 'image/png' });
     const call = [method, path + u.search, req.headers()['content-type'] || '', body];
     calls.push(call);
@@ -286,23 +287,45 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
       assert.equal(await L('.mail-body-text a').getAttribute('href'), 'https://example.org/a?b=1');
       assert.equal(await L('.mail-body-text a').getAttribute('rel'), 'noopener noreferrer');
       await click('.mail-header .mail-primary');
-      await L('dialog input[type=email]').fill('to@example.test');
+      await L('dialog input[type=email]').first().fill('to@example.test');
       await L('dialog select').first().selectOption('two');
       await L('dialog select').nth(1).selectOption('markdown');
       await L('textarea').fill('**Hello** https://example.org');
+      await L('dialog details summary').first().click();
+      await L('dialog details input').nth(0).fill('cc@example.test');
+      await L('dialog details input').nth(1).fill('hidden@example.test, other@example.test');
+      await L('dialog details summary').last().click();
+      await L('dialog details input[maxlength="80"]').fill('Sender Name');
+      await L('input[data-signature]').setInputFiles({ name: 'sign.png', mimeType: 'image/png', buffer: pixel });
+      await wait('.mail-signature img');
       await click('dialog [type=submit]');
       await wait('.mail-review-text strong');
       assert.equal(await L('.mail-review-text a').getAttribute('href'), 'https://example.org/');
       // Going back keeps the Markdown source.
+      assert.equal(await L('.mail-review-text img').count(), 1, 'the signature is part of the reviewed message');
       await click('dialog .mail-actions button:first-child');
       assert.equal(await L('textarea').inputValue(), '**Hello** https://example.org');
       await click('dialog [type=submit]');
+      assert.equal(await L('.mail-review-text img').count(), 1, 'the signature is added once');
       await click('dialog .mail-primary');
       await wait('.mail-receipt');
       assert.match(await L('.mail-receipt').textContent(), /two@example\.test → to@example\.test/);
       assert.equal(sends.length, 1);
       assert.match(sends[0].html, /<strong>Hello<\/strong>/);
-      assert.ok(!('markdown' in sends[0]), 'the source stays in the browser');
+      assert.ok(!('markdown' in sends[0]) && !('signature' in sends[0]), 'the source stays in the browser');
+      assert.deepEqual([sends[0].cc, sends[0].bcc.replaceAll(' ', ''), sends[0].fromName],
+        ['cc@example.test', 'hidden@example.test,other@example.test', 'Sender Name']);
+      assert.equal(sends[0].attachments.length, 1);
+      assert.match(sends[0].html, /<img src="cid:[a-f0-9-]+@praxis\.invalid"/);
+      scenario = { text: 'Original words', attachments: [{ index: 0, name: 'a.txt' }] };
+      await L('.mail-row').first().click();
+      await wait('.mail-forward');
+      await click('.mail-forward');
+      await wait('dialog .mail-file-list li');
+      assert.match(await L('textarea').inputValue(), /Original words$/);
+      assert.match(await L('dialog input[maxlength="200"]').inputValue(), /^Fwd: /);
+      await page.keyboard.press('Escape');
+      await L('dialog[open]').waitFor({ state: 'detached' });
       await click('.mail-receipt button:first-child');
       await wait('.mail-folder[aria-pressed=true]:nth-child(2)');
       await click('.mail-add');
@@ -458,7 +481,7 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
       } else {
         const compose = async () => {
           await click('.mail-header .mail-primary');
-          await L('dialog input[type=email]').fill('to@example.test');
+          await L('dialog input[type=email]').first().fill('to@example.test');
           await L('textarea').fill('A & B\nC');
         };
         await compose();
@@ -472,7 +495,7 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
           await record('html');
           await L('dialog select[aria-label="' + ({ 'pt-BR': 'Formato da mensagem', en: 'Message format', it: 'Formato del messaggio' })[locale] + '"]').selectOption('plain');
           await record('converted');
-          const files = L('input[multiple]'),
+          const files = L('input[type=file][multiple]'),
             file = (size) => ({ name: 'data.txt', mimeType: 'text/plain', buffer: Buffer.alloc(size, 65) });
           await files.setInputFiles(file(2097153));
           await wait('dialog .mail-error:not(:empty)');
@@ -481,7 +504,7 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
           await wait('.mail-file-list li');
           await record('limit');
           await click('.mail-file-list button');
-          await L('input[accept]').setInputFiles({ name: 'inline.png', mimeType: 'image/png', buffer: pixel });
+          await L('input[accept]:not([data-signature])').setInputFiles({ name: 'inline.png', mimeType: 'image/png', buffer: pixel });
           await wait('.mail-file-list li');
           await record('inline');
           await click('dialog [type=submit]');

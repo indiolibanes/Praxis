@@ -212,8 +212,9 @@ export function createWorkspaceMail({
     let prepared;
     try {
       prepared = await compile.sendMail({
-        from: box.email,
+        from: draft.fromName ? { name: draft.fromName, address: box.email } : box.email,
         to: draft.to,
+        ...draft.cc ? { cc: draft.cc } : {},
         subject: draft.subject,
         text: draft.text,
         html: draft.html,
@@ -223,6 +224,7 @@ export function createWorkspaceMail({
         disableFileAccess: true,
         disableUrlAccess: true
       });
+      if (draft.bcc) prepared.envelope.to.push(...draft.bcc.split(", "));
       if (prepared.message.length > maxMessageBytes) throw new Error("Message exceeds the MIME size limit");
     } catch {
       throw new WebmailError("mail_invalid", 400);
@@ -237,15 +239,16 @@ export function createWorkspaceMail({
       throw !transport || rejected(error) ? new WebmailError("mail_send_rejected", 502) : new WebmailError("mail_send_uncertain", 502);
     }
     if (!result.accepted?.length) throw new WebmailError("mail_send_rejected", 502);
-    if (settings.serverSavesSent) return { sentCopy: true };
+    const refused = result.rejected?.length ? { rejected: result.rejected.map(String).slice(0, 20) } : {};
+    if (settings.serverSavesSent) return { sentCopy: true, ...refused };
     try {
       const copy = await withImap(settings, async (client) => {
         const sent = (await client.list()).find((folder) => folder.specialUse === "\\Sent" && !folder.flags.has("\\Noselect"));
         return sent ? client.append(sent.path, prepared.message, [seen]) : false;
       });
-      return { sentCopy: Boolean(copy) };
+      return { sentCopy: Boolean(copy), ...refused };
     } catch {
-      return { sentCopy: false };
+      return { sentCopy: false, ...refused };
     }
   }
   return async function workspaceMail(action, box, query) {
@@ -253,7 +256,7 @@ export function createWorkspaceMail({
     if (!pairs.has(settings.imap.host + ":" + settings.smtp.host) || requireImplicitTls && (!settings.imap.secure || !settings.smtp.secure)) {
       throw new WebmailError("mail_server_invalid", 400);
     }
-    if (action === "send" || action === "send-rich") return send(box, query);
+    if (action === "send" || action === "send-rich" || action === "send-v2") return send(box, query);
     try {
       if (action === "verify") {
         await Promise.all([withImap(settings, (client) => client.list()), smtpTransport(settings).then((transport) => transport.verify())]);

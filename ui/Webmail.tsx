@@ -50,7 +50,7 @@ const initial = () => ({
   checkedAt: 0,
   stale: false,
   failed: [] as string[],
-  receipt: null as null | { account: Account; to: string; copy: boolean; at: number },
+  receipt: null as null | { account: Account; to: string; copy: boolean; at: number; rejected: string[] },
   next: null as number | null,
   validity: '',
   reading: null as Reading | null,
@@ -422,6 +422,9 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
               {clock(state.receipt.at) + ' · ' + state.receipt.account.email + ' → ' + state.receipt.to}
             </span>
             <span>{state.receipt.copy ? s.copySaved : s.copyMissing}</span>
+            {!!state.receipt.rejected.length && (
+              <span className="mail-error">{s.refused + ' ' + state.receipt.rejected.join(', ')}</span>
+            )}
           </p>
           <div className="mail-actions">
             <button type="button" className="mail-button" onClick={() => openSent(state.receipt!.account)}>
@@ -663,8 +666,8 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
                   edit={() => show({ ...screen, kind: 'compose' })}
                   close={close}
                   notice={notice}
-                  sent={(to, copy) => {
-                    state.receipt = { account: screen.sender, to, copy, at: Date.now() };
+                  sent={(to, copy, rejected) => {
+                    state.receipt = { account: screen.sender, to, copy, rejected, at: Date.now() };
                     render();
                   }}
                 />

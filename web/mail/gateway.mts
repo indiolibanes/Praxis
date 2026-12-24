@@ -65,7 +65,7 @@ export function createMailGateway(config: Config, adapters = { imap:readImap, jm
     let query: WorkspaceQuery | MailQuery, isWorkspace: boolean;
     try {
       const input = await readMailJson<Input>(request, rich ? maxSendRequestBytes : undefined);
-      if ((input?.action === 'send-rich') !== rich) return reply(400,{error:'invalid_input'});
+      if ((input?.action === 'send-rich' || input?.action === 'send-v2') !== rich) return reply(400,{error:'invalid_input'});
       isWorkspace = input?.mode === 'workspace';
       query = isWorkspace ? workspaceRequest(input as WorkspaceInput) : mailRequest(input);
     } catch { return reply(400,{error:'invalid_input'}); }

@@ -9,17 +9,12 @@ import {
 import { escapeMailHtml, mailNodes, mailPlainText, maxMailHtml, serializeMail } from '../src/domain/mail-html';
 import { s, rich, lang, api, code, explain, type Draft, type Account, type FilePart } from './mail-copy';
 import { renderMailContent } from './mail-content';
+import { fileData } from './mail-file';
+import { Signature, storedName, storeName, withSignature } from './MailSignature';
 import { markdownToHtml } from './mail-markdown';
 type Props = { sender: Account; draft: Draft };
 const label = (file: FilePart) =>
   file.name + ' · ' + new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(file.size / 1024) + ' KiB';
-const fileData = (file: File) =>
-  new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result).slice(String(reader.result).indexOf(',') + 1));
-    reader.onerror = reader.onabort = reject;
-    reader.readAsDataURL(file);
-  });
 type Mode = 'plain' | 'markdown' | 'html';
 export function Composer({
   sender,
@@ -30,6 +25,10 @@ export function Composer({
 }: Props & { review: (d: Draft) => void; accounts: Account[]; from: (account: Account) => void }) {
   const body = useRef<HTMLTextAreaElement>(null),
     to = useRef<HTMLInputElement>(null),
+    cc = useRef<HTMLInputElement>(null),
+    bcc = useRef<HTMLInputElement>(null),
+    fromName = useRef<HTMLInputElement>(null),
+    signature = useRef<FilePart | undefined>(undefined),
     subject = useRef<HTMLInputElement>(null);
   const [format, mode] = useState<Mode>(
       draft.markdown !== undefined ? 'markdown' : draft.html !== undefined ? 'html' : 'plain',
@@ -140,10 +139,22 @@ export function Composer({
             : [];
           const html = rendered ? serializeMail(nodes) : undefined,
             text = rendered ? mailPlainText(nodes).slice(0, 24000) : value;
-          if ((!text.trim() && !files.length) || (html?.length ?? 0) > maxMailHtml || text.length > 24000)
+          if ((!text.trim() && !files.length && !signature.current) || (html?.length ?? 0) > maxMailHtml || text.length > 24000)
             return error(s.invalid);
+          const sign = signature.current;
+          if (
+            sign &&
+            (files.length >= maxMailFiles || files.reduce((n, f) => n + f.size, sign.size) > maxMailFilesBytes)
+          )
+            return error(rich.invalidFile);
+          const name = fromName.current!.value.trim();
+          storeName(sender.id, name);
           review({
             to: to.current!.value,
+            ...(cc.current!.value ? { cc: cc.current!.value } : {}),
+            ...(bcc.current!.value ? { bcc: bcc.current!.value } : {}),
+            ...(name ? { fromName: name } : {}),
+            signature: sign,
             subject: subject.current!.value,
             text,
             html,
@@ -155,8 +166,20 @@ export function Composer({
       >
         <label className="mail-field">
           {s.recipient}
-          <input ref={to} type="email" required maxLength={254} defaultValue={draft.to} />
+          <input ref={to} type="email" multiple required maxLength={6000} defaultValue={draft.to} />
         </label>
+        <details className="mail-login" open={!!(draft.cc || draft.bcc)}>
+          <summary>{s.copies}</summary>
+          <p>{s.recipientsHint}</p>
+          <label className="mail-field">
+            {s.cc}
+            <input ref={cc} type="email" multiple maxLength={6000} defaultValue={draft.cc} />
+          </label>
+          <label className="mail-field">
+            {s.bcc}
+            <input ref={bcc} type="email" multiple maxLength={6000} defaultValue={draft.bcc} />
+          </label>
+        </details>
         <label className="mail-field">
           {s.subject}
           <input ref={subject} maxLength={200} defaultValue={draft.subject.slice(0, 200)} />
@@ -227,6 +250,14 @@ export function Composer({
             ))}
           </ul>
         </div>
+        <details className="mail-login">
+          <summary>{s.senderName + ' · ' + s.signature}</summary>
+          <label className="mail-field">
+            {s.senderName}
+            <input key={sender.id} ref={fromName} maxLength={80} defaultValue={draft.fromName ?? storedName(sender.id)} />
+          </label>
+          <Signature key={sender.id} mailbox={sender.id} change={(part) => (signature.current = part)} />
+        </details>
         <p className="mail-error" role="status">
           {status}
         </p>
@@ -248,17 +279,18 @@ export function Review({
   edit: () => void;
   close: () => void;
   notice: (message: string, error?: boolean) => void;
-  sent: (to: string, copy: boolean) => void;
+  sent: (to: string, copy: boolean, rejected: string[]) => void;
 }) {
   const [requestId] = useState(() => crypto.randomUUID());
   const claimed = useRef(false),
     preview = useRef<HTMLDivElement>(null);
   const [status, report] = useState(''),
     [locked, lock] = useState(false);
-  const { files = [], markdown: _source, ...payload } = draft;
+  const final = withSignature(draft);
+  const { files = [], markdown: _source, signature: _signature, ...payload } = final;
   useLayoutEffect(() => {
-    if (draft.html)
-      renderMailContent(preview.current!, draft.html, {
+    if (final.html)
+      renderMailContent(preview.current!, final.html, {
         inline: (id) => {
           const file = files.find((f) => f.cid === id);
           return file ? 'data:' + file.imageType + ';base64,' + file.data : null;
@@ -272,7 +304,7 @@ export function Review({
     report(s.loading);
     const attachments = files.map(({ name, data, cid }) => ({ name, data, cid }));
     try {
-      const result = await api<{sentCopy: boolean}>('accounts/' + sender.id + '/send', 'POST', {
+      const result = await api<{sentCopy: boolean; rejected?: string[]}>('accounts/' + sender.id + '/send', 'POST', {
         ...payload,
         ...(files.length ? { attachments } : {}),
         requestId,
@@ -280,7 +312,7 @@ export function Review({
       });
       if (button.isConnected) close();
       notice(result.sentCopy ? s.sentStatus : s.noCopy);
-      sent(draft.to, result.sentCopy);
+      sent([draft.to, draft.cc, draft.bcc].filter(Boolean).join(', '), result.sentCopy, result.rejected ?? []);
     } catch (e) {
       if (['mail_invalid', 'mail_send_rejected', 'mail_rich_unavailable', 'rate_limited'].includes(code(e))) {
         const message = explain(e);
@@ -298,11 +330,13 @@ export function Review({
   }
   return (
     <>
-      <p>{s.from + ' · ' + sender.email}</p>
+      <p>{s.from + ' · ' + (draft.fromName ? draft.fromName + ' <' + sender.email + '>' : sender.email)}</p>
       <p>{s.to + ' · ' + draft.to}</p>
+      {draft.cc && <p>{s.cc + ' · ' + draft.cc}</p>}
+      {draft.bcc && <p>{s.bcc + ' · ' + draft.bcc}</p>}
       <strong>{draft.subject || s.noSubject}</strong>
-      <div ref={preview} className={'mail-body-text mail-review-text' + (draft.html ? ' mail-rich-content' : '')}>
-        {draft.html ? null : draft.text}
+      <div ref={preview} className={'mail-body-text mail-review-text' + (final.html ? ' mail-rich-content' : '')}>
+        {final.html ? null : final.text}
       </div>
       {!!files.length && (
         <>

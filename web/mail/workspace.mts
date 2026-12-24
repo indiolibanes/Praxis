@@ -37,6 +37,7 @@ export type WorkspaceQueries = {
   'inline-image': Message & { index: number };
   send: Draft;
   'send-rich': Draft;
+  'send-v2': Draft;
 };
 type Action = keyof WorkspaceQueries;
 type Failure = { responseCode?: number; code?: string; command?: string; authenticationFailed?: boolean };
@@ -216,9 +217,13 @@ export function createWorkspaceMail({
     });
     let prepared: Prepared;
     try {
-      prepared = await compile.sendMail({from:box.email,to:draft.to,subject:draft.subject,text:draft.text,
+      prepared = await compile.sendMail({
+        from:draft.fromName ? {name:draft.fromName,address:box.email} : box.email,to:draft.to,
+        ...(draft.cc ? {cc:draft.cc} : {}),subject:draft.subject,text:draft.text,
         html:draft.html,attachments,inReplyTo:draft.inReplyTo,references:draft.inReplyTo,
         disableFileAccess:true,disableUrlAccess:true});
+      // Hidden recipients go in the envelope only: the stream compiler would write a Bcc header.
+      if (draft.bcc) prepared.envelope.to.push(...draft.bcc.split(', '));
       if (prepared.message.length > maxMessageBytes) throw new Error('Message exceeds the MIME size limit');
     } catch {
       throw new WebmailError('mail_invalid',400);
@@ -234,15 +239,17 @@ export function createWorkspaceMail({
         : new WebmailError('mail_send_uncertain',502);
     }
     if (!result.accepted?.length) throw new WebmailError('mail_send_rejected',502);
-    if (settings.serverSavesSent) return { sentCopy:true };
+    // Some recipients can be refused while others are accepted; the person needs to know which.
+    const refused = result.rejected?.length ? { rejected:result.rejected.map(String).slice(0,20) } : {};
+    if (settings.serverSavesSent) return { sentCopy:true,...refused };
     try {
       const copy = await withImap(settings, async client => {
         const sent = (await client.list()).find(folder => folder.specialUse === '\\Sent' && !folder.flags.has('\\Noselect'));
         return sent ? client.append(sent.path,prepared.message,[seen]) : false;
       });
-      return { sentCopy:Boolean(copy) };
+      return { sentCopy:Boolean(copy),...refused };
     } catch {
-      return { sentCopy:false };
+      return { sentCopy:false,...refused };
     }
   }
 
@@ -252,7 +259,7 @@ export function createWorkspaceMail({
       || (requireImplicitTls && (!settings.imap.secure || !settings.smtp.secure))) {
       throw new WebmailError('mail_server_invalid',400);
     }
-    if (action === 'send' || action === 'send-rich') return send(box,query as Draft);
+    if (action === 'send' || action === 'send-rich' || action === 'send-v2') return send(box,query as Draft);
     try {
       if (action === 'verify') {
         await Promise.all([withImap(settings, client => client.list()), smtpTransport(settings).then(transport => transport.verify())]);

@@ -4,7 +4,7 @@ type MailboxInput = Parameters<typeof mailSettings>[1] & {
 type FileInput = { name?: unknown; data?: unknown; cid?: unknown };
 type DraftInput = {
   confirmed?: unknown; requestId?: unknown; to?: unknown; subject?: unknown; text?: unknown;
-  inReplyTo?: unknown; html?: unknown; attachments?: FileInput[];
+  inReplyTo?: unknown; html?: unknown; attachments?: FileInput[]; cc?: unknown; bcc?: unknown; fromName?: unknown;
 };
 type Query = DraftInput & {
   since?: unknown; before?: string | null; cursor?: unknown; folder?: unknown; validity?: unknown;
@@ -22,7 +22,7 @@ export function configuredMailboxLimit(value: unknown) {
 }
 export const maxMessageBytes = 8 * 1024 * 1024;
 export const maxMailRequestBytes = 160 * 1024;
-export const webmailActions = new Set(['verify', 'list-folders', 'list-messages', 'get-message', 'attachment', 'inline-image', 'flags', 'send', 'send-rich', 'watchdog-scan']);
+export const webmailActions = new Set(['verify', 'list-folders', 'list-messages', 'get-message', 'attachment', 'inline-image', 'flags', 'send', 'send-rich', 'send-v2', 'watchdog-scan']);
 const email = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i;
 const control = /[\u0000-\u001f\u007f]/u;
 const messageId = /^<[^<>\s\u0000-\u001f\u007f]+>$/u;
@@ -83,14 +83,35 @@ function sendFiles(input: FileInput[] = []) {
   return { files, cids };
 }
 
+export const maxRecipients = 20;
+export function recipients(value: unknown) {
+  if (value === undefined || value === '') return [];
+  if (typeof value !== 'string' || value.length > 6000 || control.test(value)) throw invalid();
+  return value.split(/[,;]/).map(item => item.trim()).filter(Boolean).map(item => {
+    if (!validEmail(item)) throw invalid();
+    return item;
+  });
+}
+// Anything an earlier gateway would silently drop or reject travels under its own action.
+export function sendAction(input: { to?: unknown; cc?: unknown; bcc?: unknown; fromName?: unknown; html?: unknown; attachments?: unknown }) {
+  if (input?.cc || input?.bcc || input?.fromName || /[,;]/.test(String(input?.to))) return 'send-v2';
+  return input?.html !== undefined || input?.attachments !== undefined ? 'send-rich' : 'send';
+}
+
 export function sendInput(input: DraftInput, rich = false) {
-  if (!input || input.confirmed !== true || !validMailboxId(input.requestId) || !validEmail(input.to)
+  if (!input || input.confirmed !== true || !validMailboxId(input.requestId) 
       || typeof input.subject !== 'string' || input.subject.length > 200 || control.test(input.subject)
       || typeof input.text !== 'string' || input.text.length > 24000 || input.text.includes('\0')
       || (!rich && (!input.text.trim() || input.html !== undefined || input.attachments !== undefined))
       || (input.inReplyTo != null && (typeof input.inReplyTo !== 'string' ||
         input.inReplyTo.length > 512 || !messageId.test(input.inReplyTo)))) throw invalid();
-  const result = { to:input.to, subject:input.subject.trim(), text:input.text, inReplyTo:input.inReplyTo ?? undefined,
+  const to = recipients(input.to), cc = recipients(input.cc), bcc = recipients(input.bcc);
+  const fromName = input.fromName ?? '';
+  if (!to.length || to.length + cc.length + bcc.length > maxRecipients ||
+      typeof fromName !== 'string' || fromName.length > 80 || control.test(fromName) ||
+      (!rich && sendAction(input) === 'send-v2')) throw invalid();
+  const result = { to:to.join(', '), ...(cc.length ? {cc:cc.join(', ')} : {}), ...(bcc.length ? {bcc:bcc.join(', ')} : {}),
+    ...(fromName.trim() ? {fromName:fromName.trim()} : {}), subject:input.subject.trim(), text:input.text, inReplyTo:input.inReplyTo ?? undefined,
     requestId:input.requestId, confirmed:true as const };
   if (!rich) return result;
 
@@ -120,12 +141,12 @@ function uid(value: string | null | undefined) {
   return Number(value);
 }
 
-export function folderQuery(action: 'send' | 'send-rich', query: Query): ReturnType<typeof sendInput>;
+export function folderQuery(action: 'send' | 'send-rich' | 'send-v2', query: Query): ReturnType<typeof sendInput>;
 export function folderQuery(action: string, query: Query): object;
 export function folderQuery(action: string, query: Query) {
   if (action === 'watchdog-scan') return { ...scanQuery(query),folder:'INBOX' };
   if (action === 'verify' || action === 'list-folders') return {};
-  if (action === 'send' || action === 'send-rich') return sendInput(query, action === 'send-rich');
+  if (action === 'send' || action === 'send-rich' || action === 'send-v2') return sendInput(query, action !== 'send');
   const { folder, validity, before } = query;
   if (typeof folder !== 'string' || !folder || folder.length > 512 || control.test(folder)) throw invalid();
   if (validity != null && (typeof validity !== 'string' || !/^[1-9]\d{0,19}$/.test(validity))) throw invalid();
