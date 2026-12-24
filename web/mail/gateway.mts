@@ -18,7 +18,7 @@ type WorkspaceInput = {
   account: string;
   action: string;
   box: { email: unknown; provider: string; settings: Omit<Parameters<typeof mailboxInput>[0], 'provider' | 'email' | 'label'> };
-  query: Parameters<typeof folderQuery>[1];
+  query: Parameters<typeof folderQuery>[1] & { search?: unknown };
 };
 type Input = WorkspaceInput | (Parameters<typeof mailRequest>[0] & { mode?: undefined });
 
@@ -29,10 +29,13 @@ const reply = (status: number, value: object) => Response.json(value,{status,hea
 function workspaceRequest(input: WorkspaceInput) {
   if (!/^acct_[\w-]{1,120}$/.test(input.account || '') || !webmailActions.has(input.action)) throw new TypeError();
   const { email, provider, settings } = input.box;
+  // Pages sends the validated search field, not the original URL parameter q.
+  const query = input.action === 'search-messages' && input.query.q === undefined
+    ? { ...input.query, q:input.query.search } : input.query;
   return {
     account:input.account, action:input.action as keyof WorkspaceQueries,
     box:mailboxInput({ ...settings,email,provider,label:'' }),
-    query:folderQuery(input.action,input.query) as WorkspaceQueries[keyof WorkspaceQueries],
+    query:folderQuery(input.action,query) as WorkspaceQueries[keyof WorkspaceQueries],
   };
 }
 

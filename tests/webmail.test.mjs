@@ -86,7 +86,9 @@ test('webmail connects, lists, reads, writes flags, downloads, sends once and di
     },
     async list() { return folders; },
     async getMailboxLock(path, options) { calls.push(['lock',path,options.readOnly]); return {release() {}}; },
-    async fetchAll(range) {
+    async search(query, options) { calls.push(['search',query,options]); return [7,9]; },
+    async fetchAll(range, _fields, options) {
+      if (options?.uid) return range.split(',').map(Number).map(uid => ({uid,envelope:{subject:'Fixture'},flags:new Set()}));
       const [first,last] = range.split(':').map(Number);
       return Array.from({length:last-first+1},(_,index) => ({uid:first+index,envelope:{subject:'Fixture'},flags:new Set()}));
     },
@@ -96,6 +98,7 @@ test('webmail connects, lists, reads, writes flags, downloads, sends once and di
         envelope:{subject:'Readable fixture',messageId:'<fixture@example.test>'}};
     },
     async messageFlagsAdd(uid, flags) { calls.push(['flags',uid,flags]); return true; },
+    async messageMove(range, destination, options) { calls.push(['move',range,destination,options]); return true; },
     async append(path, buffer) { calls.push(['append',path,buffer]); return true; },
     close() {},
   });
@@ -137,7 +140,28 @@ test('webmail connects, lists, reads, writes flags, downloads, sends once and di
     assert.equal(messages.next,2);
     const older = await (await api(path + '/messages?folder=INBOX&validity=42&before=2')).json();
     assert.equal(older.items[0].uid,1);
+    // Exercise both validators: the Pages URL parameter must survive the gateway's wire contract.
+    const search = await api(path + '/messages?folder=INBOX&q=synthetic%20invoice');
+    assert.equal(search.status,200);
+    const found = await search.json();
+    assert.equal(found.total,2);
+    assert.deepEqual(found.items.map(item => item.uid),[9,7]);
+    assert.ok(calls.some(call => call[0] === 'search' && call[1].text === 'synthetic invoice' && call[2].uid));
+    const searchCount = calls.filter(call => call[0] === 'search').length;
+    assert.equal((await api(path + '/messages?folder=INBOX&q=%20')).status,400);
+    assert.equal((await api(path + '/messages?folder=INBOX&q=synthetic','GET',undefined,other)).status,404);
+    assert.equal(calls.filter(call => call[0] === 'search').length,searchCount);
     const query = '?folder=INBOX&validity=42';
+    const actionPath = path + '/messages' + query;
+    const star = {operation:'star',uids:[7,7,9]};
+    assert.deepEqual(await (await api(actionPath,'PUT',star)).json(),{done:true});
+    assert.ok(calls.some(call => call[0] === 'flags' && call[1] === '7,9' && call[2][0] === '\\Flagged'));
+    const move = {operation:'move',uids:[7,9],destination:'Sent'};
+    assert.equal((await api(actionPath,'PUT',move,other)).status,404);
+    assert.equal((await api(path + '/messages?folder=INBOX&validity=41','PUT',move)).status,409);
+    assert.equal(calls.filter(call => call[0] === 'move').length,0);
+    assert.deepEqual(await (await api(actionPath,'PUT',move)).json(),{done:true,destination:'Sent'});
+    assert.deepEqual(calls.filter(call => call[0] === 'move'),[['move','7,9','Sent',{uid:true}]]);
     const selected = path + '/messages/9';
     const message = await (await api(selected + query)).json();
     assert.match(message.text,/Safe text/);
