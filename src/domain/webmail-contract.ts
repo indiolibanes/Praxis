@@ -51,12 +51,17 @@ export function workspaceMailWrite(method: string, path: string) {
   const [, id, action] = /^accounts(?:\/([^/]+)(?:\/(send|messages(?:\/[1-9]\d{0,9})?))?)?$/.exec(path) ?? [];
   if (method === 'POST' && path === 'accounts') return true;
   if (!validMailboxId(id)) return false;
-  return (method === 'POST' && action === 'send') || (method === 'DELETE' && !action) ||
+  return (method === 'POST' && action === 'send') || ((method === 'DELETE' || method === 'PUT') && !action) ||
     (method === 'PUT' && (action === 'messages' || action?.startsWith('messages/')));
 }
 
 function validEmail(value: unknown): value is string {
   return typeof value === 'string' && value.length <= 254 && email.test(value);
+}
+
+export function mailboxLabel(value: unknown, email: string) {
+  if (typeof value !== 'string' || value.length > 40 || control.test(value)) throw invalid();
+  return value.trim() || email;
 }
 
 export function mailboxInput(input: MailboxInput) {

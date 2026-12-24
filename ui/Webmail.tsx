@@ -16,6 +16,7 @@ import {
 import { MailReader, arrival } from './MailReader';
 import { MailActions, folderRole } from './MailActions';
 import { a } from './mail-actions-copy';
+import { Icon, type IconName } from './MailIcon';
 import type { MessageOperation } from '../src/domain/webmail-contract';
 import { AccountsDialog, type AccountScreen } from './MailAccounts';
 import { Composer, Review } from './MailCompose';
@@ -36,6 +37,13 @@ const ordered = (rows: Item[]) =>
 const listed = (data: Listing): Item[] =>
   (data.items as Item[]).concat((data.pinned ?? []).filter((row) => data.items.every((item) => item.uid !== row.uid)));
 const tones = 10;
+// Which mailbox a folder is, for its color and icon.
+const folderKind = (folder: Folder): IconName => {
+  const use = (folder.specialUse?.slice(1) || folder.path).toLowerCase();
+  if (use === 'inbox' || use === 'sent' || use === 'drafts' || use === 'trash') return use;
+  if (use === 'junk' || use === 'spam') return 'spam';
+  return use === 'archive' || use === 'all' ? 'archive' : 'folder';
+};
 const viewKey = 'praxis.mail.view';
 const remembered = () => {
   try {
@@ -545,15 +553,17 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
         </div>
         <div className="mail-actions">
           <button type="button" className="mail-button mail-primary" disabled={!active} onClick={() => compose()}>
+            <Icon name="compose" />
             {s.new}
           </button>
           <button
             type="button"
             aria-label={s.manage}
-            className="mail-button"
+            className="mail-button mail-manage"
             disabled={!accounts.length}
             onClick={() => show({ kind: 'manage' })}
           >
+            <Icon name="accounts" />
             {s.accounts}
           </button>
         </div>
@@ -644,9 +654,11 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
                         key={f.path}
                         type="button"
                         className="mail-folder"
+                        data-kind={folderKind(f)}
                         aria-pressed={state.folder === f.path}
                         onClick={() => choose(f.path)}
                       >
+                        <Icon name={folderKind(f)} />
                         {label(f)}
                       </button>
                     ))}
@@ -709,7 +721,8 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
                 }}
               >
                 <input type="search" name="q" maxLength={200} defaultValue={state.query} aria-label={a.search} placeholder={a.searchHint} />
-                <button type="submit" className="mail-button">
+                <button type="submit" className="mail-button mail-do-search">
+                  <Icon name="search" />
                   {a.search}
                 </button>
                 {state.query && (
@@ -721,6 +734,7 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
                       search('');
                     }}
                   >
+                    <Icon name="close" />
                     {a.searchClear}
                   </button>
                 )}
@@ -754,15 +768,18 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
                 </select>
               </div>
               {!!chosen.length && (
-                <div className="mail-bulk">
+                <div className="mail-bulk" data-tone={state.unified ? undefined : tone(active.id)}>
                   <div className="mail-actions">
                     <button type="button" className="mail-button mail-do-read" disabled={state.acting} onClick={() => act('read', chosen)}>
+                      <Icon name="read" />
                       {a.read}
                     </button>
                     <button type="button" className="mail-button mail-do-unread" disabled={state.acting} onClick={() => act('unread', chosen)}>
+                      <Icon name="unread" />
                       {a.unread}
                     </button>
-                    <button type="button" className="mail-button" onClick={() => mark(new Set())}>
+                    <button type="button" className="mail-button mail-do-clear" onClick={() => mark(new Set())}>
+                      <Icon name="close" />
                       {a.clear}
                     </button>
                   </div>
@@ -951,6 +968,13 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
                   show={show}
                   close={close}
                   remove={remove}
+                  tone={tone}
+                  renamed={(saved) => {
+                    state.accounts = state.accounts.map((x) => (x.id === saved.id ? saved : x));
+                    if (state.active?.id === saved.id) state.active = saved;
+                    if (state.receipt?.account.id === saved.id) state.receipt.account = saved;
+                    render();
+                  }}
                   added={(a) => {
                     state.accounts.push(a);
                     if (state.unified) chooseAll();

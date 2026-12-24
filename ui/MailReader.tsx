@@ -4,6 +4,7 @@ import { renderMailContent } from './mail-content';
 import { forwardDraft } from './mail-forward';
 import { s, rich, lang, type Message, type Draft } from './mail-copy';
 import { a } from './mail-actions-copy';
+import { Icon } from './MailIcon';
 const times = new Intl.DateTimeFormat(lang, { timeStyle: 'short' });
 const moments = new Intl.DateTimeFormat(lang, { dateStyle: 'short', timeStyle: 'short' });
 const full = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' });
@@ -93,15 +94,17 @@ export function MailReader({
       <div className="mail-actions mail-message-actions">
         {reply && (
           <button
-            className="mail-button"
+            className="mail-button mail-reply"
             type="button"
             onClick={() => answer(reply)}
           >
+            <Icon name="reply" />
             {s.reply}
           </button>
         )}
         {everyone.length > 1 && (
           <button className="mail-button mail-reply-all" type="button" onClick={() => answer(everyone[0]!, everyone.slice(1).join(', '))}>
+            <Icon name="replyAll" />
             {a.replyAll}
           </button>
         )}
@@ -119,10 +122,12 @@ export function MailReader({
               compose(draft);
             }}
           >
+            <Icon name="forward" />
             {s.forward}
           </button>
         )}
-        <button className="mail-button" type="button" onClick={(e) => toggle(e.currentTarget)}>
+        <button className={'mail-button mail-toggle'} type="button" onClick={(e) => toggle(e.currentTarget)}>
+          <Icon name={m.unread ? 'read' : 'unread'} />
           {m.unread ? s.read : s.unread}
         </button>
       </div>

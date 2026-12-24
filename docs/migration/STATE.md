@@ -60,7 +60,7 @@ Webmail gained a one-step Purelymail connection, a default limit of ten mailboxe
 
 ## Webmail filing follow-up
 
-Webmail gained selection, archive, move, trash, permanent deletion with
+Webmail gained selection, account nicknames, a color and icon per action and folder, archive, move, trash, permanent deletion with
 confirmation, spam reporting, stars, pins, search, filters, reply all, a color
 per account and lists ordered by arrival time. Folders and messages are read
 together, unified inboxes use more readers and fall back on a gateway limit,

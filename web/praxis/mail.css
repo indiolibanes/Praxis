@@ -316,3 +316,43 @@ html[data-mail-view] body {
 .mail-filing { margin-block: .6rem; }
 .mail-bulk .mail-filing { margin: 0; }
 .mail-shell .mail-danger { background: #b3213f; border-color: #ff9db1; color: #fff; }
+
+/* Each kind of action has its own color and icon, the same everywhere it appears. */
+.mail-glyph { flex: 0 0 auto; width: 1.05em; height: 1.05em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.mail-shell :is(.mail-reply,.mail-reply-all,.mail-forward) { --kind: #4355b9; }
+.mail-shell :is(.mail-toggle,.mail-do-read,.mail-do-unread) { --kind: #0f766e; }
+.mail-shell :is(.mail-do-archive,.mail-do-inbox,.mail-rename-save,.mail-add) { --kind: #1f7a4d; }
+.mail-shell .mail-do-spam { --kind: #8a4b17; }
+.mail-shell :is(.mail-do-trash,.mail-do-erase,.mail-do-delete,.mail-disconnect) { --kind: #b3213f; }
+.mail-shell .mail-do-star { --kind: #7a5c00; }
+.mail-shell .mail-do-pin { --kind: #a8327a; }
+.mail-shell :is(.mail-do-move,.mail-manage,.mail-filter) { --kind: #64449a; }
+.mail-shell :is(.mail-do-search,.mail-more) { --kind: #1578a8; }
+.mail-shell :is(.mail-do-clear,.mail-search-clear) { --kind: #5b6472; }
+.mail-shell :is(.mail-reply,.mail-reply-all,.mail-forward,.mail-toggle,.mail-do-read,.mail-do-unread,.mail-do-archive,.mail-do-inbox,.mail-rename-save,.mail-add,.mail-do-spam,.mail-do-trash,.mail-do-erase,.mail-do-delete,.mail-disconnect,.mail-do-star,.mail-do-pin,.mail-do-move,.mail-manage,.mail-filter,.mail-do-search,.mail-more,.mail-do-clear,.mail-search-clear) {
+  color: #fff; background-color: var(--kind); border-color: #ffffff3d;
+}
+.mail-shell :is(.mail-reply,.mail-reply-all,.mail-forward,.mail-toggle,.mail-do-read,.mail-do-unread,.mail-do-archive,.mail-do-inbox,.mail-rename-save,.mail-add,.mail-do-spam,.mail-do-trash,.mail-do-erase,.mail-do-delete,.mail-disconnect,.mail-do-star,.mail-do-pin,.mail-do-move,.mail-manage,.mail-filter,.mail-do-search,.mail-more,.mail-do-clear,.mail-search-clear):not(:disabled):is(:hover,:focus-visible) {
+  background-color: var(--kind); filter: brightness(1.18);
+}
+.mail-shell [data-kind="inbox"], .mail-shell .mail-all { --kind: #1578a8; }
+.mail-shell [data-kind="sent"] { --kind: #1f7a4d; }
+.mail-shell [data-kind="drafts"] { --kind: #8a4b17; }
+.mail-shell [data-kind="archive"] { --kind: #0f766e; }
+.mail-shell [data-kind="spam"] { --kind: #9a3b12; }
+.mail-shell [data-kind="trash"] { --kind: #b3213f; }
+.mail-shell [data-kind="folder"] { --kind: #64449a; }
+.mail-shell .mail-folder[data-kind] { display: flex; align-items: center; gap: .55rem; color: #fff; background: color-mix(in srgb, var(--kind) 38%, transparent); box-shadow: inset 4px 0 0 var(--kind); }
+.mail-shell .mail-folder[data-kind]:is(:hover,:focus-visible,[aria-pressed="true"]) { background: var(--kind); border-color: #fff; }
+.mail-shell .mail-all { color: #fff; background: linear-gradient(115deg,#1578a8,#64449a 55%,#a8327a); }
+.mail-shell .mail-all[aria-pressed="true"] { border-color: #fff; }
+.mail-shell .mail-all .mail-avatar { background: #fff; color: #4d2f7f; }
+.mail-list-tools:has(.mail-select-all:checked, .mail-select-all:indeterminate) { background: #1578a84d; padding-block: .25rem; }
+.mail-shell .mail-bulk[data-tone] { background: color-mix(in srgb, var(--tone) 30%, transparent); }
+.mail-shell .mail-item-selected { background: color-mix(in srgb, var(--tone) 42%, transparent); }
+.mail-manage-row[data-tone] { flex-wrap: wrap; border-left: 4px solid var(--tone); padding-left: .65rem; }
+.mail-rename { display: flex; flex-wrap: wrap; gap: .4rem; flex: 1 1 100%; }
+.mail-rename input { flex: 1 1 9rem; min-width: 0; min-height: 2.75rem; font: inherit; color: var(--mail-fg); padding: .5rem .7rem; border: 1px solid var(--mail-line); border-radius: .75rem; background: #f0d7ff12; }
+.mail-rename-status { margin: 0; flex: 1; font-size: .8rem; color: var(--mail-muted); }
+.mail-shell .mail-list-top .mail-icon { color: #fff; background: #1578a8; border-color: #ffffff3d; }
+.mail-shell .mail-primary.mail-disconnect:not(:disabled), .mail-shell .mail-primary.mail-disconnect { color: #fff; background: #b3213f; border-color: #ffffff3d; box-shadow: none; }

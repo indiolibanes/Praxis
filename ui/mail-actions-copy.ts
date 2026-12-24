@@ -7,7 +7,7 @@ const copy = {
     selectAll:'Selecionar todas', select:'Selecionar', selected:'Selecionadas', clear:'Limpar seleção', actions:'Ações da mensagem',
     search:'Buscar', searchHint:'Remetente, assunto ou texto', searchClear:'Limpar busca', results:'Resultados da busca',
     noResults:'Nada encontrado nesta pasta.', filter:'Mostrar', filterAll:'Todas', filterUnread:'Não lidas', filterStarred:'Favoritas',
-    noneFiltered:'Nenhuma mensagem com este filtro entre as carregadas.', working:'Aplicando…', done:'Feito.',
+    nickname:'Apelido da conta', rename:'Salvar apelido', renamed:'Apelido salvo.', noneFiltered:'Nenhuma mensagem com este filtro entre as carregadas.', working:'Aplicando…', done:'Feito.',
   },
   en: {
     archive:'Archive', trash:'Delete', erase:'Delete permanently', eraseConfirm:'Confirm deletion', cancel:'Cancel',
@@ -16,7 +16,7 @@ const copy = {
     selectAll:'Select all', select:'Select', selected:'Selected', clear:'Clear selection', actions:'Message actions',
     search:'Search', searchHint:'Sender, subject or text', searchClear:'Clear search', results:'Search results',
     noResults:'Nothing found in this folder.', filter:'Show', filterAll:'All', filterUnread:'Unread', filterStarred:'Starred',
-    noneFiltered:'No loaded message matches this filter.', working:'Applying…', done:'Done.',
+    nickname:'Account nickname', rename:'Save nickname', renamed:'Nickname saved.', noneFiltered:'No loaded message matches this filter.', working:'Applying…', done:'Done.',
   },
   it: {
     archive:'Archivia', trash:'Elimina', erase:'Elimina definitivamente', eraseConfirm:'Conferma eliminazione', cancel:'Annulla',
@@ -25,7 +25,7 @@ const copy = {
     selectAll:'Seleziona tutti', select:'Seleziona', selected:'Selezionati', clear:'Annulla selezione', actions:'Azioni del messaggio',
     search:'Cerca', searchHint:'Mittente, oggetto o testo', searchClear:'Annulla ricerca', results:'Risultati della ricerca',
     noResults:'Nessun risultato in questa cartella.', filter:'Mostra', filterAll:'Tutti', filterUnread:'Non letti', filterStarred:'Preferiti',
-    noneFiltered:'Nessun messaggio caricato corrisponde al filtro.', working:'Applicazione…', done:'Fatto.',
+    nickname:'Soprannome account', rename:'Salva soprannome', renamed:'Soprannome salvato.', noneFiltered:'Nessun messaggio caricato corrisponde al filtro.', working:'Applicazione…', done:'Fatto.',
   },
 };
 export const a = copy[lang];

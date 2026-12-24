@@ -197,6 +197,12 @@ test('webmail connects, lists, reads, writes flags, downloads, sends once and di
     assert.equal(mime.attachments.find(file => file.filename === 'note.txt').size,180 * 1024);
     assert.equal(mime.attachments.find(file => file.filename === 'preview.png').contentDisposition,'inline');
     assert.ok(calls.some(call => call[0] === 'append' && call[2].equals(delivered[1][1].raw)));
+    // The nickname changes for its owner only, and a blank one falls back to the address.
+    assert.equal((await api(path,'PUT',{label:'Stolen'},other)).status,404);
+    assert.equal((await (await api(path,'PUT',{label:'  Work  '})).json()).label,'Work');
+    const reset = await (await api(path,'PUT',{label:''})).json();
+    assert.equal(reset.label,reset.email);
+    assert.equal((await api(path,'PUT',{label:'x'.repeat(41)})).status,400);
     assert.equal((await api(path,'DELETE',undefined,other)).status,404);
     assert.equal(snapshot(),before,'non-mail data after sending');
     assert.equal((await api(path,'DELETE')).status,200);

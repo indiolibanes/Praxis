@@ -5,6 +5,7 @@ import {
   configuredMailboxLimit,
   folderQuery,
   mailboxInput,
+  mailboxLabel,
   missingMessage,
   providerUnavailable,
   readMailJson,
@@ -22,6 +23,7 @@ import {
   openMailbox,
   recordSend,
   removeMailbox,
+  renameMailbox,
   reserveSend
 } from "./mail-accounts.mjs";
 const routePattern = /^accounts\/([^/]+)(?:\/(folders|send|messages)(?:\/([1-9]\d{0,9})(?:\/(attachments|images)\/(\d{1,2}))?)?)?$/;
@@ -130,12 +132,19 @@ export async function workspaceMailApi(request, env, identity, path, fetcher = f
     const route = routePattern.exec(path);
     if (!route || !validMailboxId(route[1])) throw missingMessage();
     const [, id, section, uid, media, index] = route;
-    if (section !== "messages" && uid || !section && request.method !== "DELETE") throw missingMessage();
+    if (section !== "messages" && uid || !section && !["DELETE", "PUT"].includes(request.method)) throw missingMessage();
     if (!section && request.method === "DELETE") {
       if (!await removeMailbox(db, account, id)) throw missingMessage();
       return feedJson({ removed: true });
     }
     const row = await findMailbox(db, account, id);
+    if (!section && request.method === "PUT") {
+      if (!row) throw missingMessage();
+      const input = await readMailJson(request) ?? {};
+      const renamed = await renameMailbox(db, account, id, mailboxLabel(input.label, row.email));
+      if (!renamed) throw missingMessage();
+      return feedJson(renamed);
+    }
     if (!row || !section) throw missingMessage();
     const box = await openMailbox(key, account, row);
     const params = new URL(request.url).searchParams;

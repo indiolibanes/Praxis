@@ -156,7 +156,9 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
     }
     let json = {},
       status = 200;
-    if (group === 'filing' && path !== 'accounts') {
+    if (group === 'filing' && method === 'PUT' && path === 'accounts/one') {
+      json = { ...account, label: body.label };
+    } else if (group === 'filing' && path !== 'accounts') {
       const box = path.split('/')[1];
       if (path.endsWith('/folders'))
         json = { items: [{ path: 'INBOX' }, { path: 'Archive', specialUse: '\\Archive' }, { path: 'Junk', specialUse: '\\Junk' }, { path: 'Trash', specialUse: '\\Trash' }] };
@@ -363,6 +365,15 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
       await shows([1]);
       await click('.mail-star');
       await wait('.mail-star[aria-pressed=true]');
+      // The nickname is the person's to change.
+      await click('.mail-manage');
+      await L('.mail-rename input').first().fill('Trabalho');
+      await L('.mail-rename-save').first().click();
+      await page.waitForFunction(() => document.querySelector('.mail-account[data-tone="0"] strong').textContent === 'Trabalho');
+      await shot('manage');
+      await close();
+      assert.ok(calls.some((c) => c[0] === 'PUT' && c[1] === 'accounts/one' && c[3].label === 'Trabalho'));
+      assert.equal(await L('.mail-folder[data-kind=trash]').count(), 1);
       // Several inboxes at once: each account files its own messages.
       await click('.mail-all');
       await page.waitForFunction(() => new Set([...document.querySelectorAll('.mail-row small')].map((n) => n.textContent)).size === 2);
@@ -504,12 +515,12 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
       }
       await click('.mail-header button:last-child');
       await record('manage');
-      await click('.mail-manage-row:last-of-type button');
+      await click('.mail-manage-row:last-of-type .mail-disconnect');
       await record('remove');
       await close();
       assert.equal(calls.filter((c) => c[0] === 'DELETE').length, 0);
       await click('.mail-header button:last-child');
-      await click('.mail-manage-row:last-of-type button');
+      await click('.mail-manage-row:last-of-type .mail-disconnect');
       await click('dialog .mail-primary');
       await L('.mail-account').nth(1).waitFor({ state: 'detached' });
       await wait('.mail-row');

@@ -67,7 +67,8 @@ merges the newest page of each inbox and names any account that could not be
 read. While the tab is visible the list refreshes every two minutes and on
 return to the tab.
 
-Each account has its own color. Lists show the arrival time (with the day for
+Each account has its own color, and its nickname can be changed under
+**Accounts**. Actions and folders have their own color and icon. Lists show the arrival time (with the day for
 older messages), pinned messages first. Messages can be selected, archived,
 moved, deleted, marked as read or unread, starred, pinned and reported as spam;
 **Reply all**, search in the current folder (in every inbox under **All
