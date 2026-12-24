@@ -35,7 +35,7 @@ const copy = {
     loginOptions:'Opções de login', imapUser:'Usuário IMAP (opcional)', smtpUser:'Usuário SMTP (opcional)',
     smtpPassword:'Senha SMTP diferente (opcional)', defaultLogin:'Por padrão, os dois servidores usam o endereço e a senha informados acima.',
     serverSavesSent:'Meu provedor salva a cópia em Enviados', gmailHint:'Requer uma conta Google que permita senhas de aplicativo.',
-    icloudHint:'A conexão do iCloud Mail fica para uma próxima etapa.', outlookHint:'O login Microsoft (OAuth2) ainda está indisponível na Praxis.',
+    icloudHint:'Requer uma senha específica de app, criada na sua conta Apple.', outlookHint:'O login Microsoft (OAuth2) ainda está indisponível na Praxis.',
     privateServer:'Os servidores IMAP e SMTP precisam ser públicos e autorizados para a Praxis.',
     serverUnavailable:'Não foi possível localizar ou conectar ao servidor. Confira os dados do provedor.',
     partial:'Texto longo. A prévia foi abreviada.',
@@ -72,7 +72,7 @@ const copy = {
     loginOptions:'Login options', imapUser:'IMAP username (optional)', smtpUser:'SMTP username (optional)',
     smtpPassword:'Separate SMTP password (optional)', defaultLogin:'Both servers use the email address and password above by default.',
     serverSavesSent:'My provider saves a copy in Sent', gmailHint:'Requires a Google Account that supports app passwords.',
-    icloudHint:'iCloud Mail connection is planned for a later release.', outlookHint:'Microsoft sign-in (OAuth2) is currently unavailable in Praxis.',
+    icloudHint:'Requires an app-specific password created in your Apple Account.', outlookHint:'Microsoft sign-in (OAuth2) is currently unavailable in Praxis.',
     privateServer:'Use approved public IMAP and SMTP servers.',
     serverUnavailable:'Could not reach the server. Check your provider’s settings.',
     partial:'This long message preview was shortened.',
@@ -109,7 +109,7 @@ const copy = {
     loginOptions:'Opzioni di accesso', imapUser:'Utente IMAP (facoltativo)', smtpUser:'Utente SMTP (facoltativo)',
     smtpPassword:'Password SMTP diversa (facoltativa)', defaultLogin:'Per impostazione predefinita entrambi i server usano indirizzo e password indicati sopra.',
     serverSavesSent:'Il provider salva una copia in Inviati', gmailHint:'Richiede un Account Google che consenta password per app.',
-    icloudHint:'La connessione a iCloud Mail sarà disponibile in seguito.', outlookHint:'L’accesso Microsoft (OAuth2) non è ancora disponibile in Praxis.',
+    icloudHint:'Richiede una password specifica per le app, creata nel tuo Account Apple.', outlookHint:'L’accesso Microsoft (OAuth2) non è ancora disponibile in Praxis.',
     privateServer:'Usa server IMAP e SMTP pubblici autorizzati.',
     serverUnavailable:'Impossibile contattare il server. Controlla le impostazioni del provider.',
     partial:'L’anteprima del messaggio è stata accorciata.',
@@ -121,7 +121,7 @@ export const lang = language==='en'||language==='it' ? language : 'pt-BR';
 export const s = copy[lang];
 export const providers = [
   { id:'gmail', name:providerNames.gmail, hint:s.gmailHint },
-  { id:'icloud', name:providerNames.icloud, hint:s.icloudHint, unavailable:true },
+  { id:'icloud', name:providerNames.icloud, hint:s.icloudHint },
   { id:'outlook', name:'Outlook', hint:s.outlookHint, unavailable:true },
   { id:'custom', name:s.custom, hint:s.manualHint },
 ];

@@ -2,7 +2,7 @@
 export interface Endpoint {
   host: string; port: number; servername: string; secure: boolean; connectionTimeout: number;
 }
-type Connected = { connection: import('node:tls').Socket; secured: true };
+type Connected = { connection: import('node:tls').Socket | import('node:stream').Duplex; secured: true };
 type Callback = (...args: [Error] | [null, Connected]) => void;
 export type SmtpOptions = Endpoint & {
   requireTLS: boolean; tls: {servername: string; rejectUnauthorized: true};
@@ -25,6 +25,7 @@ export interface Compiler {
 }
 declare const mailer: {
   createTransport(options: Endpoint & {
+    requireTLS?: false;
     getSocket(endpoint: Endpoint, callback: Callback): void;
   }): Transport;
   createTransport(options: SmtpOptions): Transport;

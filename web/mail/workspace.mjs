@@ -16,8 +16,10 @@ const seen = "\\Seen";
 const defaultPairs = [
   "imap.gmail.com:smtp.gmail.com",
   "imap.purelymail.com:smtp.purelymail.com",
-  "imap.fastmail.com:smtp.fastmail.com"
+  "imap.fastmail.com:smtp.fastmail.com",
+  "imap.mail.me.com:smtp.mail.me.com"
 ];
+const startTlsSubmission = "smtp.mail.me.com";
 export function approvedPairs(value = "") {
   const additional = value.split(",").map((pair) => pair.trim().toLowerCase()).filter(Boolean);
   if (additional.some((pair) => {
@@ -253,7 +255,7 @@ export function createWorkspaceMail({
   }
   return async function workspaceMail(action, box, query) {
     const { settings } = box;
-    if (!pairs.has(settings.imap.host + ":" + settings.smtp.host) || requireImplicitTls && (!settings.imap.secure || !settings.smtp.secure)) {
+    if (!pairs.has(settings.imap.host + ":" + settings.smtp.host) || requireImplicitTls && (!settings.imap.secure || !settings.smtp.secure && settings.smtp.host !== startTlsSubmission)) {
       throw new WebmailError("mail_server_invalid", 400);
     }
     if (action === "send" || action === "send-rich" || action === "send-v2") return send(box, query);

@@ -95,3 +95,51 @@ for (const outcome of ['authorized','unverified','error','timeout']) {
     }
   });
 }
+
+// A synthetic submission server: plain until STARTTLS, then a second pair of streams.
+function starttlsServer({ injected = '' } = {}) {
+  const seen = { plain: [], secure: [], upgraded: false };
+  const session = (log, greeting, answer) => {
+    let controller;
+    let data = false;
+    const send = text => controller.enqueue(new TextEncoder().encode(text));
+    return {
+      readable: new ReadableStream({ start(value) { controller = value; if (greeting) send(greeting); } }),
+      writable: new WritableStream({ write(chunk) {
+        const text = new TextDecoder().decode(chunk);
+        log.push(text);
+        if (data) { if (text.endsWith('.\r\n')) { data = false; send('250 queued\r\n'); } return; }
+        const response = answer(text);
+        data = response.startsWith('354');
+        send(response);
+      } }),
+      opened: Promise.resolve(),
+      async close() {},
+    };
+  };
+  const secure = () => session(seen.secure, '', line => line.startsWith('EHLO') ? '250-fixture\r\n250 AUTH PLAIN\r\n'
+    : line.startsWith('AUTH') ? '235 ok\r\n' : line.startsWith('DATA') ? '354 go\r\n' : '250 ok\r\n');
+  const plain = session(seen.plain, '220 fixture\r\n', line => line.startsWith('EHLO')
+    ? '250-fixture\r\n250 STARTTLS\r\n' : '220 go ahead\r\n' + injected);
+  plain.startTls = () => { seen.upgraded = true; return secure(); };
+  return { seen, dial: async () => plain };
+}
+const submission = { host:'smtp.example.test', port:587, secure:false, requireTLS:true,
+  auth:{user:'sender@example.test',pass:'fixture'}, connectionTimeout:2000, greetingTimeout:2000, socketTimeout:2000 };
+const envelope = { from:'sender@example.test', to:['reader@example.test'] };
+
+test('Worker SMTP upgrades with STARTTLS before authenticating and sending', async () => {
+  const { seen, dial } = starttlsServer();
+  const result = await workerSmtpTransport(submission,dial).sendMail({envelope,raw:'Subject: fixture\r\n\r\nBody\r\n'});
+  assert.deepEqual(result.accepted,['reader@example.test']);
+  assert.equal(seen.upgraded,true);
+  assert.deepEqual(seen.plain,['EHLO [127.0.0.1]\r\n','STARTTLS\r\n']);
+  assert.ok(seen.secure.some(line => line.startsWith('AUTH')));
+});
+
+test('Worker SMTP refuses data injected before the TLS upgrade', async () => {
+  const { seen, dial } = starttlsServer({ injected:'250 injected\r\n' });
+  await assert.rejects(workerSmtpTransport(submission,dial).sendMail({envelope,raw:'x'}),/STARTTLS/);
+  assert.equal(seen.upgraded,false);
+  assert.deepEqual(seen.secure,[]);
+});
