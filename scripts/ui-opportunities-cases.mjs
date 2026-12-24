@@ -266,7 +266,7 @@ export const cases = {
     await click(p, 'Candidatura enviada');
     await p.getByLabel(/Confirmo que/).check();
     await click(p, 'Registrar envio');
-    await p.waitForURL('**/?view=applications&app=*');
+    await p.waitForURL('**/app?view=applications&app=*');
     const [write] = writes(requests);
     assert.equal(write.tool, 'praxis_confirm_application');
     assert.equal(write.arguments.confirmed, true);

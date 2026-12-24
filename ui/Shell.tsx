@@ -54,7 +54,7 @@ const Navigation = memo(function Navigation({ watch, mail, updates }: { updates:
     {watch && <button type="button" className="watch-global-toggle" hidden={!narrow} aria-expanded={expanded}
       aria-controls="watch-global-nav" onClick={() => setExpanded(open => !open)}>{watch.label('praxisNav')}</button>}
     <nav id={watch ? 'watch-global-nav' : undefined} hidden={!!watch && narrow && !expanded} data-praxis-nav="" aria-label="Navegação da Praxis">
-    {line(8)}<a href="/"><span aria-hidden="true">⌂</span>Visão geral</a>
+    {line(8)}<a href="/app"><span aria-hidden="true">⌂</span>Visão geral</a>
     {line(8)}<details className="praxis-career-menu" data-career-menu="" ref={menu}
       onToggle={event => setMenuOpen(event.currentTarget.open)}
       onBlur={event => {
@@ -96,7 +96,7 @@ const selected = params.get('app');
 // photo and résumé; a reader or an unknown role gets no write control (owner decision, stage 6).
 const writer = (session: { roles: { praxis?: string } }) => session.roles.praxis === 'owner' || session.roles.praxis === 'member';
 const subscriptions = location.pathname === '/subscriptions';
-const webmail = location.pathname === "/webmail" || (location.pathname === "/" && view === "mail");
+const webmail = location.pathname === "/webmail" || (location.pathname === "/app" && view === "mail");
 
 const radar = view === 'radar';
 type RadarModule = typeof import('./Radar');
@@ -158,7 +158,7 @@ function Shell({ host }: { host: HTMLElement }) {
       for (const anchor of host.querySelectorAll<HTMLAnchorElement>('[data-praxis-nav] a')) {
         const url = new URL(anchor.href);
         // Subscriptions and webmail are separate pages: without this they read as the overview.
-        if (url.pathname !== '/') continue;
+        if (url.pathname !== '/' && url.pathname !== '/app') continue;
         const target = url.searchParams.get('view') || 'overview';
         if (target === view) anchor.setAttribute('aria-current', selected ? 'location' : 'page');
         else if (view === 'history' && target === 'applications') anchor.setAttribute('aria-current', 'location');
@@ -225,7 +225,7 @@ function Shell({ host }: { host: HTMLElement }) {
         {mail && <Boundary fail={fail}><mail.Webmail access={access} /></Boundary>}
         {watch && <Boundary fail={fail}><watch.Watchdog /></Boundary>}
         {page && <Boundary fail={fail}>
-          {denied && <a href="/" rel="noreferrer">Voltar para a Praxis</a>}
+          {denied && <a href="/app" rel="noreferrer">Voltar para a Praxis</a>}
           {page.radarPage && <page.radarPage.module.Radar data={page.radarPage.data} email={page.session.account!.email!} />}
           {page.applicationRoutes && <page.applicationRoutes.ApplicationRoutes selected={selected} items={page.items}
             access={page.session.mailLinks ? writer(page.session) ? 'writer' : 'reader' : undefined} detail={page.detail} section={page.section} fail={fail} />}

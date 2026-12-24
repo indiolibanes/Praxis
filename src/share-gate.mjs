@@ -18,6 +18,9 @@ export const privateHeaders = {
 export function denied(status, error) {
   return Response.json({ error }, { status, headers: privateHeaders });
 }
+export function praxisProduction(env, origin) {
+  return origin === praxisOrigin && Boolean(env.PRAXIS_PRODUCTION_BRANCH) && env.CF_PAGES_BRANCH === env.PRAXIS_PRODUCTION_BRANCH;
+}
 function accessConfig(env, origin) {
   const target = env.SHARE_RUNTIME;
   if (target === "production" && origin === productionOrigin && env.CF_PAGES_BRANCH === "share-vault") return target;
@@ -40,7 +43,7 @@ function rolesFor(env, email) {
 export async function guardShare(context, accessPlugin, { collection, api = false, opportunityWrite = false, standalone = false } = {}) {
   const { request, env, data } = context;
   const { origin, pathname } = new URL(request.url);
-  const target = standalone ? origin === praxisOrigin && env.PRAXIS_PRODUCTION_BRANCH && env.CF_PAGES_BRANCH === env.PRAXIS_PRODUCTION_BRANCH ? "production" : null : accessConfig(env, origin);
+  const target = standalone ? praxisProduction(env, origin) ? "production" : null : accessConfig(env, origin);
   if (!target) return denied(403, "environment_denied");
   const issuer = env.ACCESS_TEAM_DOMAIN;
   const audience = standalone ? env.PRAXIS_SITE_ACCESS_AUD : env.SHARE_ACCESS_AUD;

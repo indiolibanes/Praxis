@@ -113,7 +113,7 @@ globalThis.fetch = access.fetchCerts;
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript',
   '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 async function asset(path) {
-  const file = path === '/' ? '/index.html' : ['/subscriptions', '/webmail'].includes(path) ? path + '.html' : path;
+  const file = path === '/' ? '/index.html' : ['/app', '/subscriptions', '/webmail'].includes(path) ? path + '.html' : path;
   try {
     const body = await readFile(new URL('../web/praxis/dist' + file, import.meta.url));
     return new Response(body, { headers: { 'Content-Type': types[extname(file)] } });

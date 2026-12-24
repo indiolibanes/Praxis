@@ -3,7 +3,7 @@
   "name": "Praxis",
   "short_name": "Praxis",
   "lang": "pt-BR",
-  "start_url": "/",
+  "start_url": "/app",
   "scope": "/",
   "display": "standalone",
   "theme_color": "#7a12c4",
