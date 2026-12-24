@@ -413,15 +413,15 @@ try {
     await suite(width, 'navigation', async (page, visit, shot, follow) => {
       // Every navigation link leads to its own view; the pages that replace the career page come last.
       await visit('/?view=history', '001 · Analista');
-      await follow('/', 'Orion Test', '/');
-      assert.equal(await page.locator('nav[aria-label="Navegação da Praxis"] a[href="/"]').getAttribute('aria-current'), 'page');
+      await follow('/app', 'Orion Test', '/app');
+      assert.equal(await page.locator('nav[aria-label="Navegação da Praxis"] a[href="/app"]').getAttribute('aria-current'), 'page');
       for (const [href, text, pathname] of [
-        ['/?view=applications', 'Orion Test', '/'], ['/?view=opportunities', 'Luna Test', '/'],
-        ['/?view=resume', 'Currículo completo', '/'], ['/?view=history', '001 · Analista', '/'],
-        ['/?view=knowledge', 'Nenhuma entrada encontrada', '/'], ['/?view=documents', 'Abrir candidaturas', '/'],
-        ['/?view=integrations', 'Diagnóstico da Praxis', '/'],
-        ['/?view=limits', 'Novo registro', '/'],
-        ['/?view=accounts', 'Meu perfil', '/'],
+        ['/?view=applications', 'Orion Test', '/app'], ['/?view=opportunities', 'Luna Test', '/app'],
+        ['/?view=resume', 'Currículo completo', '/app'], ['/?view=history', '001 · Analista', '/app'],
+        ['/?view=knowledge', 'Nenhuma entrada encontrada', '/app'], ['/?view=documents', 'Abrir candidaturas', '/app'],
+        ['/?view=integrations', 'Diagnóstico da Praxis', '/app'],
+        ['/?view=limits', 'Novo registro', '/app'],
+        ['/?view=accounts', 'Meu perfil', '/app'],
         ['/subscriptions', 'Equivalente mensal', '/subscriptions'], ['/webmail', 'Conecte sua primeira conta', '/webmail'],
       ]) {
         await visit('/', 'Orion Test');
@@ -430,7 +430,7 @@ try {
           assert.equal(await page.locator('[data-career-menu] a[href="/?view=limits"]').count(), 0);
           await page.locator('[data-career-menu] summary').click();
         }
-        if (pathname === '/' && href.includes('view=') && href !== '/?view=accounts') {
+        if (pathname === '/app' && href.includes('view=') && href !== '/?view=accounts') {
           assert.equal(await page.locator('nav[aria-label="Navegação da Praxis"] a[href="' + href + '"]').first().getAttribute('aria-current'), 'page', href);
         }
       }
@@ -449,7 +449,7 @@ try {
     await suite(width, 'member', async (page, visit, shot, follow, allow) => {
       // A member reaches the Radar from the navigation, not only by its address.
       await visit('/?view=limits', 'Novo registro');
-      await follow('/?view=radar', 'Onde buscar', '/');
+      await follow('/?view=radar', 'Onde buscar', '/app');
       assert.equal(await page.locator('nav[aria-label="Navegação da Praxis"] a[href="/?view=radar"]').getAttribute('aria-current'), 'page');
       await visit('/?view=radar', 'Onde buscar');
       await shot('radar');

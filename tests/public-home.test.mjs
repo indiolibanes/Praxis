@@ -1,0 +1,38 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { onRequest } from '../web/praxis/functions/_middleware.js';
+
+const env = { PRAXIS_PRODUCTION_BRANCH: 'main', CF_PAGES_BRANCH: 'main' };
+const call = (path, { method = 'GET', host = 'https://praxis.indiolibanes.dev', overrides = {} } = {}) => {
+  const served = [];
+  return onRequest({ request: new Request(host + path, { method }), env: { ...env, ...overrides }, data: {},
+    next: async (request) => { served.push(request ? new URL(request.url).pathname : path); return new Response('page'); },
+  }).then((response) => ({ response, served }));
+};
+
+test('only the bare root and its two files are public', async () => {
+  for (const [path, file] of [['/', '/home/'], ['/home/home.css', '/home/home.css'], ['/home/mark.svg', '/home/mark.svg']]) {
+    const { response, served } = await call(path);
+    assert.equal(response.status, 200);
+    assert.deepEqual(served, [file]);
+    assert.match(response.headers.get('content-security-policy'), /default-src 'none'/);
+  }
+  for (const path of ['/app', '/webmail', '/assets/standalone.js', '/api/praxis/v1/session', '/home/other.js']) {
+    const { response, served } = await call(path);
+    assert.ok(response.status >= 400, path);
+    assert.deepEqual(served, []);
+  }
+});
+
+test('the welcome page fails closed off the production site and for writes', async () => {
+  for (const options of [{ host: 'https://preview.praxis.pages.dev' }, { overrides: { CF_PAGES_BRANCH: 'other' } }, { method: 'POST' }]) {
+    const { response, served } = await call('/', options);
+    assert.ok(response.status >= 400);
+    assert.deepEqual(served, []);
+  }
+});
+
+test('saved root links move to the signed-in address', async () => {
+  assert.equal((await call('/?view=radar&lang=en')).response.headers.get('location'), '/app?view=radar&lang=en');
+  assert.equal((await call('/?view=mail')).response.headers.get('location'), '/webmail');
+});

@@ -68,3 +68,12 @@ a person lists, and links to Play Store apps without checking them. The list
 stays in that browser. GitHub limits anonymous requests by server address, so
 set the optional Pages secret `PRAXIS_UPDATES_GITHUB_TOKEN` (a token with no
 repository permissions) if checks report that limit.
+
+## Public welcome page
+
+The bare root serves a welcome page with no account data. The tools live at
+`/app`, `/webmail`, `/subscriptions` and `/api`; old `/?view=…` links redirect
+to `/app`. In the existing Access application, add two public path overrides on
+the hostname, `/` and `/home/*` (Destinations → Manage public paths). Keep every
+other path protected. The middleware still rejects unauthenticated requests to
+anything but the welcome page and its two files.

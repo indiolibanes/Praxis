@@ -26,6 +26,12 @@ export function denied(status: number, error: string) {
   return Response.json({ error }, { status, headers: privateHeaders });
 }
 
+// The public welcome page needs no identity, but still only exists on the production site.
+export function praxisProduction(env: { PRAXIS_PRODUCTION_BRANCH?: string; CF_PAGES_BRANCH?: string }, origin: string) {
+  return origin === praxisOrigin && Boolean(env.PRAXIS_PRODUCTION_BRANCH) &&
+    env.CF_PAGES_BRANCH === env.PRAXIS_PRODUCTION_BRANCH;
+}
+
 function accessConfig(env: AccessEnvironment, origin: string) {
   const target = env.SHARE_RUNTIME;
   if (target === 'production' && origin === productionOrigin && env.CF_PAGES_BRANCH === 'share-vault') return target;
@@ -51,8 +57,7 @@ export async function guardShare(context: AccessContext, accessPlugin: AccessPlu
   const { request, env, data } = context;
   const { origin, pathname } = new URL(request.url);
   const target = standalone
-    ? (origin === praxisOrigin && env.PRAXIS_PRODUCTION_BRANCH &&
-       env.CF_PAGES_BRANCH === env.PRAXIS_PRODUCTION_BRANCH ? 'production' : null)
+    ? (praxisProduction(env, origin) ? 'production' : null)
     : accessConfig(env, origin);
   if (!target) return denied(403, 'environment_denied');
   const issuer = env.ACCESS_TEAM_DOMAIN;

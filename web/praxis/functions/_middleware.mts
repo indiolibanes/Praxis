@@ -2,7 +2,7 @@ import { documentsApi } from '../documents-api.mjs';
 import { mailLinksApi } from '../mail-links-api.mjs';
 import { limitsApi } from '../limits-api.mjs';
 import accessPlugin from '@cloudflare/pages-plugin-cloudflare-access';
-import { denied, guardShare } from '../../../src/domain/share-gate';
+import { denied, guardShare, praxisProduction } from '../../../src/domain/share-gate';
 import { feedJson, feedHeaders } from '../../../src/domain/feed-http';
 import { personalRadarEnabled } from '../../../src/domain/radar-profile';
 import { onRequest as applications } from '../../share/functions/api/praxis/v1/[[path]].js';
@@ -34,6 +34,23 @@ export async function onRequest(context: PagesContext) {
   const apiRoute = /^\/api\/(praxis|praxis-opportunities|praxis-radar|praxis-mail|praxis-watchdog|praxis-limits|praxis-mail-links|praxis-updates)\/v1\/([a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*)\/?$/.exec(url.pathname);
   const webmailRoute = /^\/api\/praxis-mail\/v2\/([a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*)\/?$/.exec(url.pathname);
   const api = url.pathname.startsWith('/api/');
+  // The only public addresses: the welcome page at the bare root and its own files.
+  const read = request.method === 'GET' || request.method === 'HEAD';
+  const welcome = url.pathname === '/' && !url.search;
+  const publicFile = url.pathname === '/home/home.css' || url.pathname === '/home/mark.svg';
+  // Views used to live at the root: saved links move to /app, which asks for sign-in.
+  const moved = url.pathname === '/' && !welcome;
+  if (read && praxisProduction(env, url.origin) && (welcome || publicFile || moved)) {
+    if (moved) {
+      const mail = url.searchParams.get('view') === 'mail';
+      if (mail) url.searchParams.delete('view');
+      return new Response(null, { status: 302, headers: { Location: (mail ? '/webmail' : '/app') + url.search, ...feedHeaders } });
+    }
+    const page = await context.next(welcome ? new Request(new URL('/home/', url), request) : undefined);
+    const publicHeaders = new Headers(page.headers);
+    for (const [name, value] of Object.entries({ ...feedHeaders, ...policies })) publicHeaders.set(name, value);
+    return new Response(page.body, { status: page.status, headers: publicHeaders });
+  }
   const response = await guardShare({
     ...context,
     next: async () => {
@@ -78,17 +95,20 @@ export async function onRequest(context: PagesContext) {
         return area === 'praxis' ? applications(route, { standalone:true }) : opportunities(route);
       }
       if (url.pathname === '/career' || url.pathname === '/career/') {
-        return new Response(null, { status: 302, headers: { Location: '/' + url.search, ...feedHeaders } });
+        return new Response(null, { status: 302, headers: { Location: '/app' + url.search, ...feedHeaders } });
       }
-      if (url.pathname === '/webmail/' || (url.pathname === '/' && url.searchParams.get('view') === 'mail')) {
+      if (url.pathname === '/webmail/' || (url.pathname === '/app' && url.searchParams.get('view') === 'mail')) {
         url.searchParams.delete('view');
         return new Response(null, { status:302, headers:{ Location:'/webmail' + url.search,...feedHeaders } });
+      }
+      if (url.pathname === '/app/') {
+        return new Response(null, { status:302, headers:{ Location:'/app' + url.search,...feedHeaders } });
       }
       if (url.pathname === '/subscriptions/') {
         return new Response(null, { status:302, headers:{ Location:'/subscriptions' + url.search,...feedHeaders } });
       }
       if (url.pathname === '/subscriptions' && env.PRAXIS_WATCHDOG_ENABLED !== 'true') return denied(404,'not_found');
-      if (!['/webmail','/subscriptions','/watchdog-sw.js','/'].includes(url.pathname) && !/^\/assets\/(?:[a-z0-9.-]+|radar-[A-Z0-9]+\.js)$/.test(url.pathname)) {
+      if (!['/webmail','/subscriptions','/watchdog-sw.js','/app'].includes(url.pathname) && !/^\/assets\/(?:[a-z0-9.-]+|radar-[A-Z0-9]+\.js)$/.test(url.pathname)) {
         return denied(404, 'not_found');
       }
       return context.next();

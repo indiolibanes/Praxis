@@ -445,7 +445,7 @@ cases['submission-real-save'] = async test => {
   await test.field('Resposta').fill('Resposta sintética para verificação.');
   await test.field('O texto corresponde exatamente ao enviado').check();
   await Promise.all([
-    test.page.waitForURL('**/?view=applications&app=*'),
+    test.page.waitForURL('**/app?view=applications&app=*'),
     test.button('Registrar envio').click(),
   ]);
   await test.waitText('Resposta sintética para verificação.');
