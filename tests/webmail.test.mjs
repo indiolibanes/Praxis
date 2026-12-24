@@ -236,3 +236,68 @@ test('message markup preserves formatting and drops active content and unapprove
   assert.doesNotMatch(outgoing, /remote.example.com/);
   assert.equal(serializeMail(mailNodes(outgoing,{outgoingCids:new Set(['good@praxis.invalid'])})),outgoing);
 });
+
+test('iCloud preset verifies and persists safely in the existing mailbox schema', async () => {
+  const db = d1();
+  db.sql.exec(readFileSync(new URL('../migrations/0010_webmail.sql',import.meta.url),'utf8'));
+  db.sql.exec("UPDATE praxis_accounts SET status='active',email='owner@example.test' WHERE id='acct_owner'");
+  const env = {
+    PRAXIS_DB:db,PRAXIS_WEBMAIL_ENABLED:'true',PRAXIS_WEBMAIL_KEY:'81234567'.repeat(8),
+    PRAXIS_MAIL_GATEWAY_TOKEN:token,PRAXIS_MAIL_GATEWAY_URL:'https://mail.example.test/v1/mail',
+  };
+  const input = {provider:'icloud',label:'iCloud',email:'fixture@icloud.com',password:'synthetic-app-password'};
+  const box = mailboxInput(input);
+  assert.equal(box.provider,'custom');
+  assert.equal(box.settings.imapUser,'fixture');
+  assert.equal(box.settings.smtpUser,input.email);
+  assert.equal(mailboxInput({...input,imapUser:input.email}).settings.imapUser,input.email);
+  assert.equal(mailboxInput({...input,email:'fixture@example.test'}).settings.imapUser,'fixture@example.test');
+  assert.deepEqual(box.settings.imap,{host:'imap.mail.me.com',port:993,secure:true});
+  assert.deepEqual(box.settings.smtp,{host:'smtp.mail.me.com',port:587,secure:false});
+  assert.deepEqual(mailboxInput({...box.settings,provider:box.provider,email:box.email,label:box.label}),box);
+  const verified = [];
+  const workspace = createWorkspaceMail({
+    requireImplicitTls:true, resolve:async () => '203.0.113.55',
+    imap: options => Object.assign(new EventEmitter(),{
+      async connect() {
+        assert.equal(options.servername,'imap.mail.me.com');
+        assert.equal(options.port,993);
+        assert.equal(options.secure,true);
+        assert.deepEqual(options.auth,{user:'fixture',pass:input.password});
+        verified.push('imap');
+      },
+      async list() { return folders; }, close() {},
+    }),
+    smtp: options => ({
+      async verify() {
+        assert.equal(options.servername,'smtp.mail.me.com');
+        assert.equal(options.port,587);
+        assert.equal(options.secure,false);
+        assert.equal(options.requireTLS,true);
+        assert.deepEqual(options.auth,{user:input.email,pass:input.password});
+        verified.push('smtp');
+      },
+    }),
+  });
+  const server = createMailServer({token,accounts:new Map()},undefined,workspace);
+  server.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  try {
+    const fetcher = (_url, options) => fetch(`http://127.0.0.1:${server.address().port}/v1/mail`,options);
+    const api = (path, method, body) => workspaceMailApi(request(path,method,body),env,identity,path,fetcher);
+    const connected = await api('accounts','POST',input);
+    assert.equal(connected.status,201);
+    const saved = await connected.json();
+    assert.equal(saved.provider,'custom');
+    assert.deepEqual(verified.sort(),['imap','smtp']);
+    const persisted = db.sql.prepare('SELECT credentials FROM praxis_webmail_mailboxes WHERE id=?').get(saved.id);
+    assert.doesNotMatch(persisted.credentials,/synthetic|icloud/);
+    assert.deepEqual(await openMailbox(await mailKey(env.PRAXIS_WEBMAIL_KEY),identity.account,{...saved,...persisted}),
+      {email:box.email,provider:box.provider,settings:box.settings});
+    const accounts = await (await api('accounts','GET')).json();
+    assert.equal(accounts.limit,10);
+    assert.deepEqual(accounts.items,[saved]);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+});

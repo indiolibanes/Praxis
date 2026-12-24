@@ -46,9 +46,10 @@ function credential(value, fallback) {
   return value;
 }
 export function mailSettings(provider, input, email) {
+  const imapLogin = provider === "icloud" && /@(icloud|me|mac)\.com$/i.test(email) ? email.slice(0, email.lastIndexOf("@")) : email;
   return {
     ...mailConnection(provider, input),
-    imapUser: credential(input.imapUser, email),
+    imapUser: credential(input.imapUser, imapLogin),
     smtpUser: credential(input.smtpUser, email),
     password: credential(input.password),
     smtpPassword: credential(input.smtpPassword, input.password)
