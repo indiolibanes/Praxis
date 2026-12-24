@@ -68,9 +68,10 @@ return to the tab.
 
 Webmail supports Gmail with an app password and approved IMAP/SMTP pairs under
 the custom provider, which starts with Purelymail's servers prefilled; other
-pairs, including Fastmail, are entered manually. Connect a mailbox with the
-provider's app password and verify both transports before saving. iCloud
-Mail and Outlook are present in the catalog with onboarding disabled.
+pairs, including Fastmail, are entered manually. iCloud Mail is offered with an
+app-specific password; it sends through STARTTLS on port 587. Connect a mailbox
+with the provider's app password and verify both transports before saving.
+Outlook is present in the catalog with onboarding disabled.
 Administrators can allow another pair, such as the user's Atomic provider
 settings, with `PRAXIS_MAIL_CUSTOM_PAIRS` on the gateway, as a comma-separated
 list of `imap.provider.tld:smtp.provider.tld` pairs. The gateway checks all
@@ -91,7 +92,7 @@ the gateway is reachable. A setup that uses v2 alone may leave the legacy
 
 The gateway can run as Node.js or as a Cloudflare Worker using
 `web/mail/wrangler.toml`. The Worker uses implicit TLS (IMAP 993 and SMTP
-465). The Node.js gateway also supports mandatory STARTTLS (143 and 587).
+465), except for iCloud submission, which upgrades with STARTTLS on 587. The Node.js gateway also supports mandatory STARTTLS (143 and 587).
 The Worker configuration leaves its default public and preview URLs disabled.
 Connect the Pages backend directly through a Workers service binding. For a
 Node host, use an HTTPS endpoint and verify outbound access to the provider's ports before enabling

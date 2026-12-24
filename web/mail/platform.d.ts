@@ -21,6 +21,15 @@ declare module 'node:http' {
 }
 
 declare module 'node:stream' {
+  export class Duplex {
+    push(chunk: Uint8Array | null): boolean;
+    emit(event: 'timeout'): boolean;
+    destroy(error?: Error): this;
+    _read(): void;
+    _write(chunk: Uint8Array, encoding: string, callback: (error?: Error | null) => void): void;
+    _final(callback: () => void): void;
+    _destroy(error: Error | null, callback: (error: Error | null) => void): void;
+  }
   export class Readable {
     static toWeb(input: import('node:http').IncomingMessage): ReadableStream<Uint8Array>;
     static fromWeb(body: ReadableStream<Uint8Array>): Readable;
@@ -33,6 +42,16 @@ declare module 'node:stream/promises' {
 
 declare module 'node:url' {
   export function pathToFileURL(path: string): URL;
+}
+
+declare module 'cloudflare:sockets' {
+  export function connect(address: { hostname: string; port: number }, options: {
+    secureTransport: 'starttls'; allowHalfOpen: false;
+  }): Socket;
+  type Socket = {
+    readable: ReadableStream<Uint8Array>; writable: WritableStream<Uint8Array>;
+    opened: Promise<unknown>; close(): Promise<void>; startTls(): Socket;
+  };
 }
 
 declare module 'node:tls' {

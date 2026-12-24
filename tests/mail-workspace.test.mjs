@@ -106,3 +106,10 @@ test('accepted delivery survives a failed Sent copy without resending', async ()
   assert.deepEqual(copies,[['Sent',sent[0].raw,['\\Seen']]]);
   assert.deepEqual(events,['connect','close']);
 });
+
+test('implicit TLS mode still lets iCloud submit through STARTTLS', async () => {
+  const run=createWorkspaceMail({requireImplicitTls:true,resolve,imap(){throw Object.assign(new Error('fixture'),{code:'ECONNRESET'});}});
+  const settings={...box.settings,imap:{host:'imap.mail.me.com',port:993,secure:true},
+    smtp:{host:'smtp.mail.me.com',port:587,secure:false}};
+  await assert.rejects(run('list-folders',{...box,settings},{}),error => error.message!=='mail_server_invalid');
+});

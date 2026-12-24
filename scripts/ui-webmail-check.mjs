@@ -351,7 +351,7 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
       for (const provider of ['gmail', 'custom']) {
         await click(provider === 'gmail' ? '.mail-empty button' : '.mail-add');
         await wait('.mail-provider-list');
-        assert.equal(await L('.mail-provider-list input:disabled').count(), 2);
+        assert.equal(await L('.mail-provider-list input:disabled').count(), 1);
         assert.equal(await L('.mail-provider-list input:focus').getAttribute('value'), 'gmail');
         await record(provider + '-picker');
         await click('input[value=' + provider + ']');

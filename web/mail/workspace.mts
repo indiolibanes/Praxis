@@ -53,7 +53,10 @@ const defaultPairs = [
   'imap.gmail.com:smtp.gmail.com',
   'imap.purelymail.com:smtp.purelymail.com',
   'imap.fastmail.com:smtp.fastmail.com',
+  'imap.mail.me.com:smtp.mail.me.com',
 ];
+// iCloud offers submission only through STARTTLS on port 587.
+const startTlsSubmission = 'smtp.mail.me.com';
 
 export function approvedPairs(value = '') {
   const additional = value.split(',').map(pair => pair.trim().toLowerCase()).filter(Boolean);
@@ -256,7 +259,8 @@ export function createWorkspaceMail({
   return async function workspaceMail<A extends Action>(action: A, box: Box, query: WorkspaceQueries[NoInfer<A>]) {
     const { settings } = box;
     if (!pairs.has(settings.imap.host + ':' + settings.smtp.host)
-      || (requireImplicitTls && (!settings.imap.secure || !settings.smtp.secure))) {
+      || (requireImplicitTls && (!settings.imap.secure
+        || (!settings.smtp.secure && settings.smtp.host !== startTlsSubmission)))) {
       throw new WebmailError('mail_server_invalid',400);
     }
     if (action === 'send' || action === 'send-rich' || action === 'send-v2') return send(box,query as Draft);
