@@ -20,3 +20,7 @@ invocation_logs = false
 enabled = true
 head_sampling_rate = 1
 persist = true
+
+# Every mailbox read is several round trips to the mail server, so the Worker runs next to it.
+[placement]
+host = "imap.purelymail.com:993"

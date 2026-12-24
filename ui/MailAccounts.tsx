@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
 import { mailConnection, providerNames } from '../src/domain/mail-providers';
 import { s, providers, api, explain, type Account } from './mail-copy';
+import { a as words } from './mail-actions-copy';
+import { Icon } from './MailIcon';
 export type AccountScreen = { kind: 'providers' | 'manage' | 'add' } | { kind: 'remove'; account: Account };
 type Props = {
   screen: AccountScreen;
@@ -10,7 +12,54 @@ type Props = {
   close: () => void;
   remove: (account: Account) => void;
   added: (account: Account) => void;
+  renamed: (account: Account) => void;
+  tone: (id: string) => string;
 };
+function ManageRow({ account, tone, show, renamed }: Pick<Props, 'show' | 'renamed'> & { account: Account; tone: string }) {
+  const [status, report] = useState(''),
+    [busy, lock] = useState(false);
+  return (
+    <div className="mail-manage-row" data-tone={tone}>
+      <div className="mail-account-text">
+        <strong>{account.email}</strong>
+        <small>
+          {providerNames[account.provider as keyof typeof providerNames] ||
+            (account.provider === 'custom' ? s.custom : providerNames.purelymail)}
+        </small>
+      </div>
+      <form
+        className="mail-rename"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const field = e.currentTarget.querySelector('input')!;
+          lock(true);
+          report(s.loading);
+          try {
+            const saved = await api<Account>('accounts/' + account.id, 'PUT', { label: field.value });
+            field.value = saved.label;
+            renamed(saved);
+            report(words.renamed);
+          } catch (e) {
+            report(explain(e));
+          } finally {
+            lock(false);
+          }
+        }}
+      >
+        <input maxLength={40} defaultValue={account.label} aria-label={words.nickname + ': ' + account.email} />
+        <button type="submit" className="mail-button mail-rename-save" disabled={busy}>
+          <Icon name="rename" />
+          {words.rename}
+        </button>
+      </form>
+      <p className="mail-rename-status" role="status">{status}</p>
+      <button type="button" className="mail-button mail-disconnect" onClick={() => show({ kind: 'remove', account })}>
+        <Icon name="close" />
+        {s.disconnect}
+      </button>
+    </div>
+  );
+}
 function Cards({ select }: { select?: (value: string) => void }) {
   const Container = select ? 'fieldset' : 'ul',
     Card = select ? 'label' : 'li';
@@ -43,7 +92,7 @@ function Cards({ select }: { select?: (value: string) => void }) {
     </Container>
   );
 }
-export function AccountsDialog({ screen, accounts, limit, show, close, remove, added }: Props) {
+export function AccountsDialog({ screen, accounts, limit, show, close, remove, added, renamed, tone }: Props) {
   const [provider, set] = useState(''),
     [status, error] = useState(''),
     [busy, lock] = useState(false),
@@ -62,19 +111,8 @@ export function AccountsDialog({ screen, accounts, limit, show, close, remove, a
   if (screen.kind === 'manage')
     return (
       <>
-        {accounts.map((a) => (
-          <div className="mail-manage-row" key={a.id}>
-            <div className="mail-account-text">
-              <strong>{a.email}</strong>
-              <small>
-                {providerNames[a.provider as keyof typeof providerNames] ||
-                  (a.provider === 'custom' ? s.custom : providerNames.purelymail)}
-              </small>
-            </div>
-            <button type="button" className="mail-button" onClick={() => show({ kind: 'remove', account: a })}>
-              {s.disconnect}
-            </button>
-          </div>
+        {accounts.map((account) => (
+          <ManageRow key={account.id} account={account} tone={tone(account.id)} show={show} renamed={renamed} />
         ))}
         {accounts.length < limit && (
           <button type="button" className="mail-button mail-primary" onClick={() => show({ kind: 'add' })}>
@@ -91,7 +129,7 @@ export function AccountsDialog({ screen, accounts, limit, show, close, remove, a
         {feedback}
         <button
           type="button"
-          className="mail-button mail-primary"
+          className="mail-button mail-primary mail-disconnect"
           disabled={busy}
           onClick={async (e) => {
             const button = e.currentTarget;

@@ -3,10 +3,20 @@ import { useLayoutEffect, useState, useRef } from 'react';
 import { renderMailContent } from './mail-content';
 import { forwardDraft } from './mail-forward';
 import { s, rich, lang, type Message, type Draft } from './mail-copy';
-const dates = new Intl.DateTimeFormat(lang, { dateStyle: 'medium' });
-export function date(value: string) {
+import { a } from './mail-actions-copy';
+import { Icon } from './MailIcon';
+const times = new Intl.DateTimeFormat(lang, { timeStyle: 'short' });
+const moments = new Intl.DateTimeFormat(lang, { dateStyle: 'short', timeStyle: 'short' });
+const full = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' });
+const parsed = (value: string) => {
   const d = new Date(value);
-  return value && Number.isFinite(d.getTime()) ? dates.format(d) : '';
+  return value && Number.isFinite(d.getTime()) ? d : null;
+};
+// Lists show the arrival time: alone for today, with the day otherwise.
+export function arrival(value: string) {
+  const d = parsed(value);
+  if (!d) return '';
+  return (d.toDateString() === new Date().toDateString() ? times : moments).format(d);
 }
 // Web addresses in plain text become links that open in a new tab, built without parsing markup.
 function showPlainText(parent: HTMLElement, text: string) {
@@ -34,7 +44,11 @@ export function MailReader({
   url,
   compose,
   toggle,
+  own,
+  filing,
 }: {
+  own: string;
+  filing: import('react').ReactNode;
   access: import('./mail-links').Access;
   mailbox: string | undefined;
   message: Message;
@@ -47,6 +61,11 @@ export function MailReader({
     [external, allow] = useState(false),
     [blocked, block] = useState(false);
   const reply = (m.replyTo?.[0] || m.from[0])?.address;
+  // Everyone on the conversation except this mailbox, each once.
+  const everyone = [...new Set([reply, ...[...m.to, ...(m.cc ?? [])].map((entry) => entry.address)]
+    .filter((address): address is string => !!address && address.toLowerCase() !== own.toLowerCase()))];
+  const answer = (to: string, cc?: string) =>
+    compose({ to, ...(cc ? { cc } : {}), subject: /^re:/i.test(m.subject) ? m.subject : 'Re: ' + m.subject, inReplyTo: m.messageId });
   const [left, leave] = useState<string[]>([]);
   const html = m.html && !m.oversized;
   useLayoutEffect(() => {
@@ -70,22 +89,23 @@ export function MailReader({
       <div className="mail-meta">
         <p>{s.from + ' · ' + (addr(m.from) || s.unknown)}</p>
         <p>{s.to + ' · ' + addr(m.to)}</p>
-        <p>{date(m.date)}</p>
+        <p>{parsed(m.date) ? full.format(parsed(m.date)!) : ''}</p>
       </div>
       <div className="mail-actions mail-message-actions">
         {reply && (
           <button
-            className="mail-button"
+            className="mail-button mail-reply"
             type="button"
-            onClick={() =>
-              compose({
-                to: reply,
-                subject: /^re:/i.test(m.subject) ? m.subject : 'Re: ' + m.subject,
-                inReplyTo: m.messageId,
-              })
-            }
+            onClick={() => answer(reply)}
           >
+            <Icon name="reply" />
             {s.reply}
+          </button>
+        )}
+        {everyone.length > 1 && (
+          <button className="mail-button mail-reply-all" type="button" onClick={() => answer(everyone[0]!, everyone.slice(1).join(', '))}>
+            <Icon name="replyAll" />
+            {a.replyAll}
           </button>
         )}
         {!m.oversized && (
@@ -102,13 +122,16 @@ export function MailReader({
               compose(draft);
             }}
           >
+            <Icon name="forward" />
             {s.forward}
           </button>
         )}
-        <button className="mail-button" type="button" onClick={(e) => toggle(e.currentTarget)}>
+        <button className={'mail-button mail-toggle'} type="button" onClick={(e) => toggle(e.currentTarget)}>
+          <Icon name={m.unread ? 'read' : 'unread'} />
           {m.unread ? s.read : s.unread}
         </button>
       </div>
+      {filing}
       {!!left.length && <p className="mail-error">{s.skipped + ' ' + left.join(', ')}</p>}
       {access && mailbox && <MailLink key={mailbox+m.messageId} reader={access==='reader'} mailbox={mailbox}
         message={m} reply={reply} compose={compose} />}

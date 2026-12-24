@@ -113,3 +113,93 @@ test('implicit TLS mode still lets iCloud submit through STARTTLS', async () => 
     smtp:{host:'smtp.mail.me.com',port:587,secure:false}};
   await assert.rejects(run('list-folders',{...box,settings},{}),error => error.message!=='mail_server_invalid');
 });
+
+// A synthetic mailbox that records what each filing action asks of the server.
+function filing(overrides = {}) {
+  const calls = [];
+  const record = name => async (...args) => { calls.push([name,...args]); return true; };
+  const folders = [
+    {path:'INBOX',flags:new Set()},
+    {path:'Archive',specialUse:'\\Archive',flags:new Set()},
+    {path:'Junk',flags:new Set()},
+    {path:'Trash',specialUse:'\\Trash',flags:new Set()},
+  ];
+  const harness = fixture({
+    capabilities:new Map([['UIDPLUS',true]]),
+    async list(){ return folders; },
+    messageFlagsAdd:record('add'), messageFlagsRemove:record('remove'),
+    messageMove:record('move'), messageDelete:record('delete'), mailboxCreate:record('create'),
+    ...overrides,
+  });
+  const file = (operation,extra = {}) => harness.run('update-messages',box,
+    {folder:'INBOX',validity:'42',uids:[7,9],operation,...extra});
+  return {...harness,calls,file,folders};
+}
+
+test('filing actions change only the chosen messages, under a writable lock', async () => {
+  const {file,calls,events} = filing();
+  for (const operation of ['read','unread','star','unstar','pin','unpin']) assert.deepEqual(await file(operation),{done:true});
+  assert.deepEqual(calls.map(([name,range,flags]) => [name,range,flags[0]]),[
+    ['add','7,9','\\Seen'],['remove','7,9','\\Seen'],['add','7,9','\\Flagged'],['remove','7,9','\\Flagged'],
+    ['add','7,9','$Pinned'],['remove','7,9','$Pinned'],
+  ]);
+  assert.deepEqual(events[1],['INBOX',false]);
+});
+
+test('archive, spam, trash and move use the special folders, and spam is marked for the server', async () => {
+  const {file,calls} = filing();
+  assert.deepEqual(await file('archive'),{done:true,destination:'Archive'});
+  assert.deepEqual(await file('spam'),{done:true,destination:'Junk'});
+  assert.deepEqual(await file('trash'),{done:true,destination:'Trash'});
+  assert.deepEqual(await file('move',{destination:'Archive'}),{done:true,destination:'Archive'});
+  assert.deepEqual(calls.filter(([name]) => name === 'move').map(([,range,target]) => [range,target]),
+    [['7,9','Archive'],['7,9','Junk'],['7,9','Trash'],['7,9','Archive']]);
+  assert.deepEqual(calls.filter(([name]) => name !== 'move').map(([name,,flags]) => [name,flags[0]]),
+    [['add','$Junk'],['remove','$NotJunk']]);
+  await assert.rejects(file('move',{destination:'Elsewhere'}),{status:404});
+});
+
+test('a missing archive folder is created before filing into it', async () => {
+  const {file,calls,folders} = filing();
+  folders.splice(1,1);
+  await file('archive');
+  assert.deepEqual(calls.map(([name,first]) => [name,first]),[['create','Archive'],['move','7,9']]);
+});
+
+test('permanent deletion is limited to discarded messages on servers that can target them', async () => {
+  const inbox = filing();
+  await assert.rejects(inbox.file('delete'),{message:'mail_invalid',status:400});
+  assert.deepEqual(inbox.calls,[]);
+  const trash = filing();
+  assert.deepEqual(await trash.file('delete',{folder:'Trash'}),{done:true});
+  assert.deepEqual(trash.calls,[['delete','7,9',{uid:true}]]);
+  const limited = filing({capabilities:new Map()});
+  await assert.rejects(limited.file('delete',{folder:'Junk'}),{message:'mail_delete_unsupported',status:422});
+  assert.deepEqual(limited.calls,[]);
+});
+
+test('a refused action is reported, and stale folders are never written', async () => {
+  const refused = filing({async messageFlagsAdd(){return false;},async messageMove(){return false;}});
+  await assert.rejects(refused.file('pin'),{message:'mail_pin_unsupported',status:422});
+  await assert.rejects(refused.file('star'),{message:'mail_action_failed',status:502});
+  await assert.rejects(refused.file('archive'),{message:'mail_action_failed',status:502});
+  const stale = filing();
+  await assert.rejects(stale.file('trash',{validity:'41'}),{message:'mail_folder_changed',status:409});
+  assert.deepEqual(stale.calls,[]);
+});
+
+test('search returns the latest matches, and the first page adds older pinned messages', async () => {
+  const row = uid => ({uid,envelope:{subject:'Letter '+uid},flags:new Set(uid === 2 ? ['$Pinned','\\Flagged'] : []),internalDate:new Date(0)});
+  const searches = [];
+  const {run} = fixture({
+    mailbox:{uidValidity:42n,exists:80,flags:new Set(['$Pinned'])},
+    async search(query){ searches.push(query); return query.text ? Array.from({length:60},(_,i) => i+1) : [2]; },
+    async fetchAll(range){ return range === '2' ? [row(2)] : range.includes(':') ? [row(79),row(80)] : range.split(',').map(uid => row(Number(uid))); },
+  });
+  const found = await run('search-messages',box,{folder:'INBOX',search:'invoice'});
+  assert.deepEqual([found.items.length,found.items[0].uid,found.total,found.next],[50,60,60,null]);
+  const page = await run('list-messages',box,{folder:'INBOX'});
+  assert.deepEqual(page.items.map(item => item.uid),[80,79]);
+  assert.deepEqual(page.pinned.map(item => [item.uid,item.pinned,item.starred]),[[2,true,true]]);
+  assert.deepEqual(searches,[{text:'invoice'},{keyword:'$Pinned'}]);
+});

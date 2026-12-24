@@ -1,4 +1,6 @@
 // Generated from src/domain/webmail-contract.ts by scripts/domain-runtime.mjs.
+export const messageOperations = ["read", "unread", "star", "unstar", "pin", "unpin", "archive", "spam", "inbox", "trash", "move", "delete"];
+export const maxBulkMessages = 100;
 import { scanQuery } from "./watchdog/mail-contract.mjs";
 import { attachmentName, base64FileSize, maxMailFiles, maxMailFileBytes, maxMailFilesBytes } from "./mail-attachments.mjs";
 import { contentId, mailNodes, mailPlainText, maxMailHtml, serializeMail } from "./mail-html.mjs";
@@ -9,7 +11,7 @@ export function configuredMailboxLimit(value) {
 }
 export const maxMessageBytes = 8 * 1024 * 1024;
 export const maxMailRequestBytes = 160 * 1024;
-export const webmailActions = /* @__PURE__ */ new Set(["verify", "list-folders", "list-messages", "get-message", "attachment", "inline-image", "flags", "send", "send-rich", "send-v2", "watchdog-scan"]);
+export const webmailActions = /* @__PURE__ */ new Set(["verify", "list-folders", "list-messages", "get-message", "attachment", "inline-image", "flags", "search-messages", "update-messages", "send", "send-rich", "send-v2", "watchdog-scan"]);
 const email = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i;
 const control = /[\u0000-\u001f\u007f]/u;
 const messageId = /^<[^<>\s\u0000-\u001f\u007f]+>$/u;
@@ -26,13 +28,17 @@ export const missingMessage = () => new WebmailError("not_found", 404);
 export const folderChanged = () => new WebmailError("mail_folder_changed", 409);
 export const validMailboxId = (value) => typeof value === "string" && uuid.test(value);
 export function workspaceMailWrite(method, path) {
-  const [, id, action] = /^accounts(?:\/([^/]+)(?:\/(send|messages\/[1-9]\d{0,9}))?)?$/.exec(path) ?? [];
+  const [, id, action] = /^accounts(?:\/([^/]+)(?:\/(send|messages(?:\/[1-9]\d{0,9})?))?)?$/.exec(path) ?? [];
   if (method === "POST" && path === "accounts") return true;
   if (!validMailboxId(id)) return false;
-  return method === "POST" && action === "send" || method === "DELETE" && !action || method === "PUT" && action?.startsWith("messages/");
+  return method === "POST" && action === "send" || (method === "DELETE" || method === "PUT") && !action || method === "PUT" && (action === "messages" || action?.startsWith("messages/"));
 }
 function validEmail(value) {
   return typeof value === "string" && value.length <= 254 && email.test(value);
+}
+export function mailboxLabel(value, email2) {
+  if (typeof value !== "string" || value.length > 40 || control.test(value)) throw invalid();
+  return value.trim() || email2;
 }
 export function mailboxInput(input) {
   if (!input || !validEmail(input.email) || !["gmail", "custom", "icloud"].includes(input.provider) || typeof input.label !== "string" || input.label.length > 40 || control.test(input.label)) throw invalid();
@@ -120,7 +126,26 @@ export function folderQuery(action, query) {
   if (typeof folder !== "string" || !folder || folder.length > 512 || control.test(folder)) throw invalid();
   if (validity != null && (typeof validity !== "string" || !/^[1-9]\d{0,19}$/.test(validity))) throw invalid();
   if (action === "list-messages" && before == null) return { folder };
+  if (action === "search-messages") {
+    const search = typeof query.q === "string" ? query.q.trim() : "";
+    if (!search || search.length > 200 || control.test(search)) throw invalid();
+    return { folder, search };
+  }
   if (!validity) throw invalid();
+  if (action === "update-messages") {
+    const operation = messageOperations.find((name) => name === query.operation);
+    const uids = query.uids;
+    if (!operation || !Array.isArray(uids) || !uids.length || uids.length > maxBulkMessages || !uids.every((value) => Number.isInteger(value) && value > 0 && value <= 4294967295)) throw invalid();
+    const { destination } = query;
+    if (operation === "move" && (typeof destination !== "string" || !destination || destination.length > 512 || control.test(destination) || destination === folder)) throw invalid();
+    return {
+      folder,
+      validity,
+      operation,
+      uids: [...new Set(uids)],
+      ...operation === "move" ? { destination } : {}
+    };
+  }
   if (action === "list-messages") return { folder, validity, before: uid(before) };
   const result = { folder, validity, uid: uid(query.uid) };
   if (action === "attachment" || action === "inline-image") {

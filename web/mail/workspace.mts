@@ -15,7 +15,7 @@ import { folderChanged, maxMessageBytes, missingMessage, WebmailError } from '..
 import type { Address, Row, WorkspaceClient, WorkspaceOptions } from 'imapflow';
 import type { Attachment } from 'mailparser';
 import type { Compiler, Prepared, SmtpOptions, Transport } from 'nodemailer';
-import type { mailboxInput, sendInput } from '../../src/domain/webmail-contract';
+import type { mailboxInput, MessageOperation, sendInput } from '../../src/domain/webmail-contract';
 
 declare const Buffer: { from(data: string, encoding: 'base64'): Uint8Array };
 type Box = ReturnType<typeof mailboxInput>;
@@ -26,10 +26,14 @@ type Draft = ReturnType<typeof sendInput> & {
 type Page = { folder: string; validity?: string; before?: number };
 type Message = { folder: string; validity: string; uid: number; read?: boolean; index?: number };
 type Scan = Parameters<typeof scanImap>[2] & { folder: string };
+type Search = { folder: string; search: string };
+type Update = { folder: string; validity: string; operation: MessageOperation; uids: number[]; destination?: string };
 export type WorkspaceQueries = {
   verify: Record<string, never>;
   'list-folders': Record<string, never>;
   'list-messages': Page;
+  'search-messages': Search;
+  'update-messages': Update;
   'watchdog-scan': Scan;
   'get-message': Message;
   flags: Message & { read: boolean };
@@ -49,6 +53,17 @@ type Dependencies = {
 };
 
 const seen = '\\Seen';
+const flagged = '\\Flagged';
+// A keyword kept by the mail server, so pins follow the person to any computer.
+const pinned = '$Pinned';
+const searchLimit = 50;
+const summaryFields = {uid:true, envelope:true, flags:true, internalDate:true} as const;
+// Where each action files a message: the special use first, then a folder by name.
+const destinations = {
+  archive:{ uses:['\\Archive','\\All'], name:'Archive' },
+  spam:{ uses:['\\Junk'], name:'Junk' },
+  trash:{ uses:['\\Trash'], name:'Trash' },
+} as const;
 const defaultPairs = [
   'imap.gmail.com:smtp.gmail.com',
   'imap.purelymail.com:smtp.purelymail.com',
@@ -84,7 +99,8 @@ const viewDate = (date: unknown) => date instanceof Date ? date.toJSON() : null;
 function summary(row: Row) {
   const envelope = row.envelope ?? {};
   return { uid:row.uid, subject:trim(envelope.subject,300), from:addresses(envelope.from), to:addresses(envelope.to),
-    unread:!row.flags?.has(seen), date:viewDate(row.internalDate || envelope.date) };
+    unread:!row.flags?.has(seen), date:viewDate(row.internalDate || envelope.date),
+    ...(row.flags?.has(flagged) ? {starred:true} : {}), ...(row.flags?.has(pinned) ? {pinned:true} : {}) };
 }
 
 function contentDisposition(name: unknown) {
@@ -116,9 +132,70 @@ async function listMessages(client: WorkspaceClient, query: Page, validity: stri
   }
   if (last < 1) return { items:[], uidValidity:validity, next:null };
   const first = Math.max(1,last - pageSize + 1);
-  const rows = await client.fetchAll(first + ':' + last, {uid:true,envelope:true,flags:true,internalDate:true});
+  const rows = await client.fetchAll(first + ':' + last, summaryFields);
   const items = rows.reverse().map(summary);
-  return { items, uidValidity:validity, next:first > 1 ? items.at(-1)?.uid ?? null : null };
+  const page = { items, uidValidity:validity, next:first > 1 ? items.at(-1)?.uid ?? null : null };
+  // Pinned messages older than the first page are looked up only where the folder knows the keyword.
+  if (query.before || first === 1 || !client.mailbox.flags?.has(pinned)) return page;
+  const found = await client.search({keyword:pinned},{uid:true}) || [];
+  const missing = found.slice(-pageSize).filter(uid => !items.some(item => item.uid === uid));
+  if (!missing.length) return page;
+  const older = await client.fetchAll(missing.join(','), summaryFields, {uid:true});
+  return { ...page, pinned:older.reverse().map(summary) };
+}
+
+async function searchMessages(client: WorkspaceClient, query: Search, validity: string) {
+  const found = await client.search({text:query.search},{uid:true}) || [];
+  const uids = found.slice(-searchLimit);
+  const rows = uids.length ? await client.fetchAll(uids.join(','), summaryFields, {uid:true}) : [];
+  return { items:rows.reverse().map(summary), uidValidity:validity, next:null, total:found.length };
+}
+
+async function updateMessages(client: WorkspaceClient, query: Update) {
+  const { operation } = query;
+  const range = query.uids.join(',');
+  const options = {uid:true} as const;
+  const failed = () => new WebmailError('mail_action_failed',502);
+  const flags = { read:[true,seen], unread:[false,seen], star:[true,flagged], unstar:[false,flagged],
+    pin:[true,pinned], unpin:[false,pinned] } as const;
+  if (operation in flags) {
+    const [add,flag] = flags[operation as keyof typeof flags];
+    if (!await client[add ? 'messageFlagsAdd' : 'messageFlagsRemove'](range,[flag],options)) {
+      throw flag === pinned ? new WebmailError('mail_pin_unsupported',422) : failed();
+    }
+    return { done:true };
+  }
+  const folders = (await client.list()).filter(folder => !folder.flags.has('\\Noselect'));
+  const find = (target: keyof typeof destinations) => {
+    const { uses,name } = destinations[target];
+    return uses.map(use => folders.find(folder => folder.specialUse === use)).find(Boolean)
+      ?? folders.find(folder => folder.path.toLowerCase() === name.toLowerCase());
+  };
+  if (operation === 'delete') {
+    // Only what was already discarded can be erased, and only the chosen messages.
+    if (![find('trash')?.path, find('spam')?.path].includes(query.folder)) throw new WebmailError('mail_invalid',400);
+    if (!client.capabilities.has('UIDPLUS')) throw new WebmailError('mail_delete_unsupported',422);
+    if (!await client.messageDelete(range,options)) throw failed();
+    return { done:true };
+  }
+  let destination: string;
+  if (operation === 'inbox') destination = 'INBOX';
+  else if (operation === 'move') {
+    if (!folders.some(folder => folder.path === query.destination)) throw missingMessage();
+    destination = query.destination!;
+  } else {
+    const target = operation as keyof typeof destinations;
+    destination = find(target)?.path ?? destinations[target].name;
+    if (!find(target)) await client.mailboxCreate(destination);
+  }
+  if (destination === query.folder) return { done:true, destination };
+  // Servers that learn from these keywords get the correction; others ignore them.
+  if (operation === 'spam' || operation === 'inbox') {
+    await client.messageFlagsAdd(range,[operation === 'spam' ? '$Junk' : '$NotJunk'],options);
+    await client.messageFlagsRemove(range,[operation === 'spam' ? '$NotJunk' : '$Junk'],options);
+  }
+  if (!await client.messageMove(range,destination,options)) throw failed();
+  return { done:true, destination };
 }
 
 async function messageContent(client: WorkspaceClient, action: Action, query: Message) {
@@ -129,7 +206,7 @@ async function messageContent(client: WorkspaceClient, action: Action, query: Me
     if (!await client[operation](query.uid,[seen],{uid:true})) throw missingMessage();
     return { unread:!query.read };
   }
-  const basic = { ...summary(row), replyTo:addresses(row.envelope?.replyTo),
+  const basic = { ...summary(row), cc:addresses(row.envelope?.cc), replyTo:addresses(row.envelope?.replyTo),
     messageId:trim(row.envelope?.messageId,512), text:'', attachments:[] };
   if (row.size > maxMessageBytes) {
     if (action === 'attachment' || action === 'inline-image') throw new WebmailError('mail_invalid',413);
@@ -186,6 +263,7 @@ export function createWorkspaceMail({
       host:await resolve(target.host), servername:target.host, port:target.port!, secure:target.secure,
       doSTARTTLS:!target.secure, tls:{rejectUnauthorized:true},
       auth:{user:settings.imapUser,pass:settings.password}, logger:false, disableAutoIdle:true,
+      disableCompression:true, disableAutoEnable:true,
       connectionTimeout:5500, greetingTimeout:5500, socketTimeout:8500,
     });
     client.on('error', () => {});
@@ -275,13 +353,18 @@ export function createWorkspaceMail({
           return {items:rows.filter(row => !row.flags.has('\\Noselect')).slice(0,200).map(row =>
             ({path:row.path,name:row.name || row.path,specialUse:row.specialUse || null}))};
         }
-        const lock = await client.getMailboxLock((query as Page).folder,{readOnly:action !== 'flags'});
+        const { folder } = query as Page;
+        // Opening by path needs no folder listing first: that saves two round trips per read.
+        client.folders?.set(folder,{path:folder});
+        const lock = await client.getMailboxLock(folder,{readOnly:action !== 'flags' && action !== 'update-messages'});
         try {
           if (action === 'watchdog-scan') return await scanImap(client,client.mailbox,query as Scan,
             (uid,validity) => imapText(client,uid,validity,8000));
           const validity = validFolder(client,(query as Page).validity);
-          return action === 'list-messages' ? await listMessages(client,query as Page,validity)
-            : await messageContent(client,action,query as Message);
+          if (action === 'list-messages') return await listMessages(client,query as Page,validity);
+          if (action === 'search-messages') return await searchMessages(client,query as Search,validity);
+          if (action === 'update-messages') return await updateMessages(client,query as Update);
+          return await messageContent(client,action,query as Message);
         } finally {
           lock.release();
         }

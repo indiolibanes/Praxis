@@ -74,3 +74,19 @@ test('unverified callbacks cannot return a successful response from either acces
     assert.equal(response.headers.get('Cache-Control'),'private, no-store');
   }
 });
+
+test('search and filing requests are bounded before reaching a mailbox', () => {
+  assert.deepEqual(folderQuery('search-messages',{folder:'INBOX',q:'  invoice '}),{folder:'INBOX',search:'invoice'});
+  for (const q of ['','   ','a'.repeat(201),'line\nbreak']) {
+    assert.throws(() => folderQuery('search-messages',{folder:'INBOX',q}),/mail_invalid/);
+  }
+  const base = {folder:'INBOX',validity:'42',operation:'archive',uids:[3,3,4]};
+  assert.deepEqual(folderQuery('update-messages',base),{folder:'INBOX',validity:'42',operation:'archive',uids:[3,4]});
+  for (const patch of [{operation:'erase-all'},{uids:[]},{uids:['1']},{uids:[0]},{uids:Array.from({length:101},(_,i) => i+1)},
+    {validity:undefined},{operation:'move'},{operation:'move',destination:'INBOX'}]) {
+    assert.throws(() => folderQuery('update-messages',{...base,...patch}),/mail_invalid/);
+  }
+  const path = 'accounts/00000000-0000-4000-8000-000000000001/messages';
+  assert.equal(workspaceMailWrite('PUT',path),true);
+  assert.equal(Boolean(workspaceMailWrite('DELETE',path)),false);
+});
