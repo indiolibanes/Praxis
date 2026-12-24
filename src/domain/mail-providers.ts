@@ -54,9 +54,11 @@ function credential(value: unknown, fallback?: string) {
 }
 
 export function mailSettings(provider: string, input: Settings, email: string) {
+  // Apple recommends the local part for its own IMAP addresses; SMTP uses the full address.
+  const imapLogin = provider === 'icloud' && /@(icloud|me|mac)\.com$/i.test(email) ? email.slice(0, email.lastIndexOf('@')) : email;
   return {
     ...mailConnection(provider, input),
-    imapUser: credential(input.imapUser, email),
+    imapUser: credential(input.imapUser, imapLogin),
     smtpUser: credential(input.smtpUser, email),
     password: credential(input.password),
     smtpPassword: credential(input.smtpPassword, input.password),

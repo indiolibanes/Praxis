@@ -55,7 +55,7 @@ function validEmail(value: unknown): value is string {
 }
 
 export function mailboxInput(input: MailboxInput) {
-  if (!input || !validEmail(input.email) || !['gmail', 'custom'].includes(input.provider)
+  if (!input || !validEmail(input.email) || !['gmail', 'custom', 'icloud'].includes(input.provider)
       || typeof input.label !== 'string' || input.label.length > 40 || control.test(input.label)) throw invalid();
   let settings;
   try {
@@ -63,7 +63,9 @@ export function mailboxInput(input: MailboxInput) {
   } catch {
     throw new WebmailError('mail_server_invalid', 400);
   }
-  return { email:input.email, label:input.label.trim() || input.email, provider:input.provider, settings };
+  // Keep the approved iCloud preset compatible with existing encrypted mailbox rows.
+  const provider = input.provider === 'icloud' ? 'custom' : input.provider;
+  return { email:input.email, label:input.label.trim() || input.email, provider, settings };
 }
 
 function sendFiles(input: FileInput[] = []) {
