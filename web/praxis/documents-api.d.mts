@@ -1,0 +1,1 @@
+export function documentsApi(request: Request, env: { PRAXIS_RADAR_RESUMES?: unknown }, identity: { account: string | null; role: string | undefined } | null | undefined, path: string): Promise<Response>;

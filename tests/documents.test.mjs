@@ -1,0 +1,58 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { documentsApi } from '../web/praxis/documents-api.mjs';
+
+function bucket() {
+  const objects = new Map();
+  return {
+    async list({ prefix }) { return { objects: [...objects.values()].filter(object => object.key.startsWith(prefix)), truncated: false }; },
+    async put(key, bytes, metadata) {
+      const object = { ...metadata, key, size: bytes.byteLength, uploaded: new Date(), body: bytes.slice() };
+      objects.set(key, object); return object;
+    },
+    async get(key) { return objects.get(key); },
+    async head(key) { return objects.get(key); },
+    async delete(key) { objects.delete(key); },
+  };
+}
+const owner = { account: 'acct_owner', role: 'owner' };
+const member = { account: 'acct_example', role: 'member' };
+const url = 'https://example.test/api/praxis/v1/';
+const headers = { 'Content-Type': 'application/pdf', 'X-Praxis-Filename': 'example.pdf',
+  'X-Praxis-Category': 'resume', 'X-Praxis-Status': 'sent' };
+function request(path, method = 'GET', body) {
+  return new Request(url + path, { method, ...(body && { body, headers }) });
+}
+
+test('private archive keeps multiple originals and enforces account isolation', async () => {
+  const env = { PRAXIS_RADAR_RESUMES: bucket() };
+  const bytes = '%PDF-1.7 synthetic';
+  const create = () => documentsApi(request('documents', 'POST', bytes), env, owner, 'documents');
+  const first = await create();
+  assert.equal(first.status, 201);
+  const { item } = await first.json();
+  const second = await (await create()).json();
+  assert.notEqual(item.id, second.item.id);
+  assert.equal(item.status, 'sent');
+  const list = await (await documentsApi(request('documents'), env, owner, 'documents')).json();
+  assert.equal(list.items.length, 2);
+  assert.deepEqual((await (await documentsApi(request('documents'), env, member, 'documents')).json()).items, []);
+  const path = 'documents/' + item.id;
+  assert.equal((await documentsApi(request(path), env, member, path)).status, 404);
+  assert.equal((await documentsApi(request(path, 'DELETE'), env, member, path)).status, 404);
+  const download = await documentsApi(request(path), env, owner, path);
+  assert.equal(await download.text(), bytes);
+  assert.match(download.headers.get('content-disposition'), /^attachment/);
+  assert.match(download.headers.get('cache-control'), /no-store/);
+  assert.equal((await documentsApi(request(path, 'DELETE'), env, owner, path)).status, 200);
+  assert.equal((await documentsApi(request(path), env, owner, path)).status, 404);
+});
+test('archive fails closed and rejects invalid files and identifiers', async () => {
+  const env = { PRAXIS_RADAR_RESUMES: bucket() };
+  assert.equal((await documentsApi(request('documents'), {}, owner, 'documents')).status, 503);
+  assert.equal((await documentsApi(request('documents'), env, null, 'documents')).status, 403);
+  assert.equal((await documentsApi(request('documents'), env, { ...owner, role: 'reader' }, 'documents')).status, 403);
+  assert.equal((await documentsApi(request('documents', 'POST', 'not a PDF'), env, owner, 'documents')).status, 400);
+  assert.equal((await documentsApi(request('documents', 'POST', '%PDF-' + 'x'.repeat(5 * 1024 * 1024)), env, owner, 'documents')).status, 413);
+  assert.equal((await documentsApi(request('documents'), env, owner, 'documents/../acct_example')).status, 404);
+});

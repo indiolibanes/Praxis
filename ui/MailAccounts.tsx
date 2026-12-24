@@ -265,7 +265,7 @@ export function AccountsDialog({ screen, accounts, limit, show, close, remove, a
           </fieldset>
           <details className="mail-login">
             <summary>{s.loginOptions}</summary>
-            <p>{s.defaultLogin}</p>
+            <p>{provider === 'icloud' ? s.icloudLogin : s.defaultLogin}</p>
             <label className="mail-field">
               {s.imapUser}
               <input type="text" maxLength={256} autoComplete="off" autoCapitalize="none" />

@@ -228,6 +228,8 @@ async function exercise(origin, lang, width) {
     assert.deepEqual(await page.evaluate(() => window.violations),[]);
     await page.goto(origin+'/?view=documents');
     await page.locator('[data-praxis-results] h2').first().waitFor();
+    // The document list arrives after the heading; compare only once it has settled.
+    await page.waitForFunction(() => !document.querySelector('[data-praxis-results]').innerText.includes('…'));
     const before = await page.locator('[data-praxis-results]').innerText();
     release.resolve();
     await resumed.promise;

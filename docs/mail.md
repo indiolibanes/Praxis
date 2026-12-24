@@ -93,7 +93,10 @@ shorten the round trips; publish the gateway again after changing it.
 Webmail supports Gmail with an app password and approved IMAP/SMTP pairs under
 the custom provider, which starts with Purelymail's servers prefilled; other
 pairs, including Fastmail, are entered manually. iCloud Mail is offered with an
-app-specific password; it sends through STARTTLS on port 587. Connect a mailbox
+app-specific password; it sends through STARTTLS on port 587. For Apple-owned
+addresses, IMAP defaults to the local part and may be overridden with the full
+address; SMTP defaults to the full address. The preset is normalized to the
+existing custom provider storage type, avoiding a mailbox-table migration. Connect a mailbox
 with the provider's app password and verify both transports before saving.
 Outlook is present in the catalog with onboarding disabled.
 Administrators can allow another pair, such as the user's Atomic provider
@@ -149,7 +152,9 @@ converted in the browser and passes the same HTML allowlist. After a send, a
 receipt shows that the SMTP server accepted the message, which is not proof of
 delivery, and whether the Sent copy was confirmed. A gateway published before
 rich messages rejects Markdown, HTML and attachments; publish it again from
-`web/mail` with `npx wrangler deploy`. It shows the sanitized message and
+the repository root after `npm ci`, with `npx --yes wrangler@4.134.0 deploy --config web/mail/wrangler.toml --keep-vars`.
+Run the same command with `--dry-run` first and verify the current gateway's
+private service binding and secret names are preserved. It shows the sanitized message and
 file list before the person confirms the recipient and sends. HTML messages
 include a plain-text alternative. Files and drafts for this flow are not
 persisted by Praxis. Deploy the private Mail gateway before Pages so the

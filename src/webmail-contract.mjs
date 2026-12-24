@@ -41,14 +41,15 @@ export function mailboxLabel(value, email2) {
   return value.trim() || email2;
 }
 export function mailboxInput(input) {
-  if (!input || !validEmail(input.email) || !["gmail", "custom"].includes(input.provider) || typeof input.label !== "string" || input.label.length > 40 || control.test(input.label)) throw invalid();
+  if (!input || !validEmail(input.email) || !["gmail", "custom", "icloud"].includes(input.provider) || typeof input.label !== "string" || input.label.length > 40 || control.test(input.label)) throw invalid();
   let settings;
   try {
     settings = mailSettings(input.provider, input, input.email);
   } catch {
     throw new WebmailError("mail_server_invalid", 400);
   }
-  return { email: input.email, label: input.label.trim() || input.email, provider: input.provider, settings };
+  const provider = input.provider === "icloud" ? "custom" : input.provider;
+  return { email: input.email, label: input.label.trim() || input.email, provider, settings };
 }
 function sendFiles(input = []) {
   if (!Array.isArray(input) || input.length > maxMailFiles) throw invalid();

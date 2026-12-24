@@ -8,7 +8,7 @@ const resumeTypes = {
   pdf: "application/pdf",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 };
-async function readResume(request) {
+export async function readResume(request) {
   const name = decodeURIComponent(request.headers.get("X-Praxis-Filename") || "");
   const extension = /\.(pdf|docx)$/i.exec(name)?.[1].toLowerCase();
   if (!extension || name.length > 140 || /[\u0000-\u001f\u007f/\\]/.test(name) || request.headers.get("Content-Type") !== resumeTypes[extension] || !request.body) throw new TypeError("Invalid resume");

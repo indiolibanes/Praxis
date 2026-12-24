@@ -31,7 +31,7 @@ const resumeTypes = {
   docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 };
 
-async function readResume(request: Request) {
+export async function readResume(request: Request) {
   const name = decodeURIComponent(request.headers.get('X-Praxis-Filename') || '');
   const extension = /\.(pdf|docx)$/i.exec(name)?.[1]!.toLowerCase() as keyof typeof resumeTypes | undefined;
   if (!extension || name.length > 140 || /[\u0000-\u001f\u007f/\\]/.test(name) ||
