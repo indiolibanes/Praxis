@@ -354,6 +354,11 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
         assert.equal(await L('.mail-provider-list input:disabled').count(), 1);
         assert.equal(await L('.mail-provider-list input:focus').getAttribute('value'), 'gmail');
         await record(provider + '-picker');
+        if (provider === 'gmail') {
+          await click('input[value=icloud]');
+          assert.match(await L('.mail-provider-summary').textContent(), /imap\.mail\.me\.com:993.*smtp\.mail\.me\.com:587/);
+          assert.match(await L('.mail-login p').textContent(), /@icloud\.com/);
+        }
         await click('input[value=' + provider + ']');
         await L('.mail-credentials input[type=email]').fill(provider === 'gmail' ? account.email : other.email);
         const secret = L('.mail-credentials input[type=password]').first();
