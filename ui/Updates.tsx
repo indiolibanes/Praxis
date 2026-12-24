@@ -7,6 +7,7 @@ type App = { id: string; source: WatchedSource; project: string; name: string; i
 type Result = Release | { error: string };
 
 export const appLimit = 40;
+const badges = { store: 'Play Store', unknown: 'Sem dados', ask: 'Confirmar', new: 'Atualização', ok: 'Em dia' };
 const sources = { github: 'GitHub', gitlab: 'GitLab', codeberg: 'Codeberg', play: 'Play Store' };
 const problems: Record<string, string> = {
   no_release: 'Este projeto não tem uma versão estável publicada.',
@@ -84,38 +85,43 @@ export function Updates({ section, account }: { section: HTMLElement; account: s
     <p>Acompanhe as versões dos seus aplicativos na fonte. A Praxis não lê o celular nem instala nada: você baixa, instala e marca aqui.</p>
     <p className="control-hint">A lista fica salva somente neste navegador. A ideia vem do <a
       href="https://github.com/ImranR98/Obtainium" target="_blank" rel="noreferrer">Obtainium</a>, de ImranR98.</p>
-    <form onSubmit={add}>
-      <p><label>Link do aplicativo <input name="link" type="url" required maxLength={400} /></label></p>
-      <p><label>Nome (opcional) <input name="name" maxLength={60} /></label></p>
+    <form className="praxis-form" onSubmit={add}>
+      <label>Link do aplicativo<input name="link" type="url" required maxLength={400} placeholder="https://github.com/autor/app" /></label>
+      <label>Nome (opcional)<input name="name" maxLength={60} /></label>
       <div className="praxis-actions">
-        <button className="praxis-button" type="submit">Adicionar</button>
+        <button className="praxis-button praxis-button--primary" type="submit">Adicionar</button>
         <button className="praxis-button" type="button" disabled={checking || !apps.length}
           onClick={() => void check(apps)}>Verificar agora</button>
       </div>
     </form>
-    <p role="status">{notice || (checking ? 'Verificando…' : !apps.length ? 'Nenhum aplicativo na lista.'
+    <p className="praxis-updates__status" role="status">{notice || (checking ? 'Verificando…' : !apps.length ? 'Nenhum aplicativo na lista.'
       : pending === 1 ? '1 atualização pendente.' : pending ? pending + ' atualizações pendentes.' : '')}</p>
-    <ul>
+    <ul className="praxis-updates">
       {apps.map(app => {
         const result = results[app.id];
         const release = result && 'version' in result ? result : null;
-        return <li key={app.id}>
-          <h3 className="praxis-subheading">{app.name}</h3>
-          <p>{sources[app.source]} · {app.project}</p>
+        const outdated = release !== null && app.installed !== release.version;
+        const state = app.source === 'play' ? 'store' : !release ? 'unknown'
+          : app.installed === null ? 'ask' : outdated ? 'new' : 'ok';
+        return <li key={app.id} className="praxis-updates__card" data-state={state}>
+          <div className="praxis-updates__head">
+            <h3>{app.name}</h3>
+            <span className="praxis-updates__badge">{badges[state]}</span>
+          </div>
+          <p className="control-hint">{sources[app.source]} · {app.project}</p>
           {app.source === 'play' ? <p>A Play Store cuida das atualizações deste aplicativo.</p>
-            : release ? <p>{'Última versão: ' + release.version + '. ' + (app.installed === null ? 'Informe se você está em dia.'
-              : app.installed === release.version ? 'Em dia.' : 'Atualização disponível (a sua é ' + app.installed + ').')}</p>
+            : release ? <p>{'Última versão: ' + release.version + (state === 'new' ? ' (a sua é ' + app.installed + ')' : '')}</p>
             : <p>{result && 'error' in result ? problems[result.error] ?? 'Não foi possível verificar.' : 'Ainda não verificado.'}</p>}
-          {release && app.installed !== release.version && release.files.length > 0 && <ul>
-            {release.files.map(file => <li key={file.url}><a href={file.url} rel="noreferrer">Baixar {file.name}</a></li>)}
+          {outdated && release.files.length > 0 && <ul className="praxis-updates__files">
+            {release.files.map(file => <li key={file.url}><a href={file.url} rel="noreferrer">↓ {file.name}</a></li>)}
           </ul>}
-          <div className="praxis-actions">
-            <a className="praxis-button" href={appPage(app.source, app.project)} target="_blank" rel="noreferrer">
-              {app.source === 'play' ? 'Abrir na Play Store' : 'Ver a versão'}</a>
-            {release && app.installed !== release.version && <button className="praxis-button" type="button"
+          <div className="praxis-updates__actions">
+            {outdated && <button className="praxis-button praxis-button--primary" type="button"
               onClick={() => store(apps.map(item => item.id === app.id ? { ...item, installed: release.version } : item))}>
               {app.installed === null ? 'Estou em dia' : 'Já atualizei'}</button>}
-            <button className="praxis-button" type="button" aria-label={'Remover ' + app.name}
+            <a className="praxis-button" href={appPage(app.source, app.project)} target="_blank" rel="noreferrer">
+              {app.source === 'play' ? 'Abrir na Play Store' : 'Ver a versão'}</a>
+            <button className="praxis-updates__remove" type="button" aria-label={'Remover ' + app.name}
               onClick={() => store(apps.filter(item => item.id !== app.id))}>Remover</button>
           </div>
         </li>;

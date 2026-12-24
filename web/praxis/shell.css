@@ -119,3 +119,19 @@ body { margin: 0; line-height: 1.5; }
 .limits-sizes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .8rem; }
 .limits-lab .praxis-item { display: block; padding-block: 1rem; border-top: 1px solid var(--nx-rule); }
 .limits-lab :is(h4, p) { margin-block: .5rem; }
+
+/* Update watch. */
+.praxis-updates__status:empty { display: none; }
+.praxis-updates { display: grid; gap: .8rem; margin: 1rem 0 1.5rem; padding: 0; list-style: none; }
+.praxis-updates__card { padding: 1rem 1.1rem; border: 1px solid var(--nx-rule); border-radius: var(--radius-panel); overflow-wrap: anywhere; }
+.praxis-updates__card[data-state='new'] { border-color: var(--nx-gold, #e9c75b); }
+.praxis-updates__card p { margin: .3rem 0; }
+.praxis-updates__head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.praxis-updates__head h3 { margin: 0; font-size: 1.15rem; }
+.praxis-updates__badge { flex: none; padding: .2rem .7rem; border-radius: var(--radius-full); background: var(--nx-soft); font: 700 .75rem/1.4 var(--font-reading); }
+.praxis-updates__card[data-state='new'] .praxis-updates__badge { background: var(--nx-gold, #e9c75b); color: #17151a; }
+.praxis-updates__card[data-state='ok'] .praxis-updates__badge { background: var(--nx-purple); color: #fff; }
+.praxis-updates__files { margin: .4rem 0; padding: 0; list-style: none; }
+.praxis-updates__files a { display: inline-block; min-height: var(--control-min-size); padding-block: .6rem; color: inherit; font-weight: 700; }
+.praxis-updates__actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .75rem; }
+.praxis-updates__remove { min-height: var(--control-min-size); margin-left: auto; padding: .4rem .5rem; border: 0; background: none; color: inherit; font: .85rem var(--font-reading); text-decoration: underline; cursor: pointer; }
