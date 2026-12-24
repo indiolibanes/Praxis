@@ -64,6 +64,12 @@ export async function addMailbox(db: Database, key: CryptoKey, account: string, 
   throw new WebmailError('account_required',403);
 }
 
+export function renameMailbox(db: Database, account: string, id: string, label: string) {
+  return db.prepare<PublicMailbox>(`UPDATE praxis_webmail_mailboxes SET label=?
+    WHERE account_id=? AND id=? AND EXISTS (${active}) RETURNING id,email,label,provider`)
+    .bind(label,account,id,account).first();
+}
+
 export async function removeMailbox(db: Database, account: string, id: string) {
   const row = await db.prepare(`DELETE FROM praxis_webmail_mailboxes
     WHERE account_id=? AND id=? AND EXISTS (${active}) RETURNING id`).bind(account,id,account).first();

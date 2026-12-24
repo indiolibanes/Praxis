@@ -13,6 +13,15 @@ import { contentId, mailNodes, serializeMail } from "../../src/mail-html.mjs";
 import { validMailHostname } from "../../src/mail-providers.mjs";
 import { folderChanged, maxMessageBytes, missingMessage, WebmailError } from "../../src/webmail-contract.mjs";
 const seen = "\\Seen";
+const flagged = "\\Flagged";
+const pinned = "$Pinned";
+const searchLimit = 50;
+const summaryFields = { uid: true, envelope: true, flags: true, internalDate: true };
+const destinations = {
+  archive: { uses: ["\\Archive", "\\All"], name: "Archive" },
+  spam: { uses: ["\\Junk"], name: "Junk" },
+  trash: { uses: ["\\Trash"], name: "Trash" }
+};
 const defaultPairs = [
   "imap.gmail.com:smtp.gmail.com",
   "imap.purelymail.com:smtp.purelymail.com",
@@ -49,7 +58,9 @@ function summary(row) {
     from: addresses(envelope.from),
     to: addresses(envelope.to),
     unread: !row.flags?.has(seen),
-    date: viewDate(row.internalDate || envelope.date)
+    date: viewDate(row.internalDate || envelope.date),
+    ...row.flags?.has(flagged) ? { starred: true } : {},
+    ...row.flags?.has(pinned) ? { pinned: true } : {}
   };
 }
 function contentDisposition(name) {
@@ -76,9 +87,70 @@ async function listMessages(client, query, validity) {
   }
   if (last < 1) return { items: [], uidValidity: validity, next: null };
   const first = Math.max(1, last - pageSize + 1);
-  const rows = await client.fetchAll(first + ":" + last, { uid: true, envelope: true, flags: true, internalDate: true });
+  const rows = await client.fetchAll(first + ":" + last, summaryFields);
   const items = rows.reverse().map(summary);
-  return { items, uidValidity: validity, next: first > 1 ? items.at(-1)?.uid ?? null : null };
+  const page = { items, uidValidity: validity, next: first > 1 ? items.at(-1)?.uid ?? null : null };
+  if (query.before || first === 1 || !client.mailbox.flags?.has(pinned)) return page;
+  const found = await client.search({ keyword: pinned }, { uid: true }) || [];
+  const missing = found.slice(-pageSize).filter((uid) => !items.some((item) => item.uid === uid));
+  if (!missing.length) return page;
+  const older = await client.fetchAll(missing.join(","), summaryFields, { uid: true });
+  return { ...page, pinned: older.reverse().map(summary) };
+}
+async function searchMessages(client, query, validity) {
+  const found = await client.search({ text: query.search }, { uid: true }) || [];
+  const uids = found.slice(-searchLimit);
+  const rows = uids.length ? await client.fetchAll(uids.join(","), summaryFields, { uid: true }) : [];
+  return { items: rows.reverse().map(summary), uidValidity: validity, next: null, total: found.length };
+}
+async function updateMessages(client, query) {
+  const { operation } = query;
+  const range = query.uids.join(",");
+  const options = { uid: true };
+  const failed = () => new WebmailError("mail_action_failed", 502);
+  const flags = {
+    read: [true, seen],
+    unread: [false, seen],
+    star: [true, flagged],
+    unstar: [false, flagged],
+    pin: [true, pinned],
+    unpin: [false, pinned]
+  };
+  if (operation in flags) {
+    const [add, flag] = flags[operation];
+    if (!await client[add ? "messageFlagsAdd" : "messageFlagsRemove"](range, [flag], options)) {
+      throw flag === pinned ? new WebmailError("mail_pin_unsupported", 422) : failed();
+    }
+    return { done: true };
+  }
+  const folders = (await client.list()).filter((folder) => !folder.flags.has("\\Noselect"));
+  const find = (target) => {
+    const { uses, name } = destinations[target];
+    return uses.map((use) => folders.find((folder) => folder.specialUse === use)).find(Boolean) ?? folders.find((folder) => folder.path.toLowerCase() === name.toLowerCase());
+  };
+  if (operation === "delete") {
+    if (![find("trash")?.path, find("spam")?.path].includes(query.folder)) throw new WebmailError("mail_invalid", 400);
+    if (!client.capabilities.has("UIDPLUS")) throw new WebmailError("mail_delete_unsupported", 422);
+    if (!await client.messageDelete(range, options)) throw failed();
+    return { done: true };
+  }
+  let destination;
+  if (operation === "inbox") destination = "INBOX";
+  else if (operation === "move") {
+    if (!folders.some((folder) => folder.path === query.destination)) throw missingMessage();
+    destination = query.destination;
+  } else {
+    const target = operation;
+    destination = find(target)?.path ?? destinations[target].name;
+    if (!find(target)) await client.mailboxCreate(destination);
+  }
+  if (destination === query.folder) return { done: true, destination };
+  if (operation === "spam" || operation === "inbox") {
+    await client.messageFlagsAdd(range, [operation === "spam" ? "$Junk" : "$NotJunk"], options);
+    await client.messageFlagsRemove(range, [operation === "spam" ? "$NotJunk" : "$Junk"], options);
+  }
+  if (!await client.messageMove(range, destination, options)) throw failed();
+  return { done: true, destination };
 }
 async function messageContent(client, action, query) {
   const row = await client.fetchOne(query.uid, { uid: true, envelope: true, flags: true, internalDate: true, size: true }, { uid: true });
@@ -90,6 +162,7 @@ async function messageContent(client, action, query) {
   }
   const basic = {
     ...summary(row),
+    cc: addresses(row.envelope?.cc),
     replyTo: addresses(row.envelope?.replyTo),
     messageId: trim(row.envelope?.messageId, 512),
     text: "",
@@ -165,6 +238,8 @@ export function createWorkspaceMail({
       auth: { user: settings.imapUser, pass: settings.password },
       logger: false,
       disableAutoIdle: true,
+      disableCompression: true,
+      disableAutoEnable: true,
       connectionTimeout: 5500,
       greetingTimeout: 5500,
       socketTimeout: 8500
@@ -269,7 +344,9 @@ export function createWorkspaceMail({
           const rows = await client.list();
           return { items: rows.filter((row) => !row.flags.has("\\Noselect")).slice(0, 200).map((row) => ({ path: row.path, name: row.name || row.path, specialUse: row.specialUse || null })) };
         }
-        const lock = await client.getMailboxLock(query.folder, { readOnly: action !== "flags" });
+        const { folder } = query;
+        client.folders?.set(folder, { path: folder });
+        const lock = await client.getMailboxLock(folder, { readOnly: action !== "flags" && action !== "update-messages" });
         try {
           if (action === "watchdog-scan") return await scanImap(
             client,
@@ -278,7 +355,10 @@ export function createWorkspaceMail({
             (uid, validity2) => imapText(client, uid, validity2, 8e3)
           );
           const validity = validFolder(client, query.validity);
-          return action === "list-messages" ? await listMessages(client, query, validity) : await messageContent(client, action, query);
+          if (action === "list-messages") return await listMessages(client, query, validity);
+          if (action === "search-messages") return await searchMessages(client, query, validity);
+          if (action === "update-messages") return await updateMessages(client, query);
+          return await messageContent(client, action, query);
         } finally {
           lock.release();
         }

@@ -47,6 +47,10 @@ export async function addMailbox(db, key, account, box, limit = maxMailboxes) {
   if (existing.length >= limit) throw new WebmailError("mail_limit", 409);
   throw new WebmailError("account_required", 403);
 }
+export function renameMailbox(db, account, id, label) {
+  return db.prepare(`UPDATE praxis_webmail_mailboxes SET label=?
+    WHERE account_id=? AND id=? AND EXISTS (${active}) RETURNING id,email,label,provider`).bind(label, account, id, account).first();
+}
 export async function removeMailbox(db, account, id) {
   const row = await db.prepare(`DELETE FROM praxis_webmail_mailboxes
     WHERE account_id=? AND id=? AND EXISTS (${active}) RETURNING id`).bind(account, id, account).first();

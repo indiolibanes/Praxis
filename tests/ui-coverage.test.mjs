@@ -8,7 +8,7 @@ const languages = ['pt-BR', 'en', 'it'];
 const cases = {
   radar: ['failed-removal-during-extraction'],
   watchdog: languages.flatMap(lang => [lang + '-lateSave', lang + '-lateSaveFailure']),
-  webmail: languages.flatMap(lang => [lang + '-late-rejected', lang + '-late-rejected-replacement', lang + '-account-recovery', lang + '-unified']),
+  webmail: languages.flatMap(lang => [lang + '-late-rejected', lang + '-late-rejected-replacement', lang + '-account-recovery', lang + '-unified', lang + '-filing']),
 };
 
 for (const [suite, extras] of Object.entries(cases)) {

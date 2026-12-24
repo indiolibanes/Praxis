@@ -5,6 +5,7 @@ import {
   configuredMailboxLimit,
   folderQuery,
   mailboxInput,
+  mailboxLabel,
   missingMessage,
   providerUnavailable,
   readMailJson,
@@ -22,6 +23,7 @@ import {
   openMailbox,
   recordSend,
   removeMailbox,
+  renameMailbox,
   reserveSend
 } from "./mail-accounts.mjs";
 const routePattern = /^accounts\/([^/]+)(?:\/(folders|send|messages)(?:\/([1-9]\d{0,9})(?:\/(attachments|images)\/(\d{1,2}))?)?)?$/;
@@ -33,6 +35,9 @@ const providerErrors = {
   mail_send_rejected: 502,
   mail_send_uncertain: 502,
   mail_server_unavailable: 502,
+  mail_action_failed: 502,
+  mail_pin_unsupported: 422,
+  mail_delete_unsupported: 422,
   not_found: 404,
   rate_limited: 429
 };
@@ -96,6 +101,8 @@ async function provider(gateway, env, fetcher, account, action, box, query = {})
   if (!response.ok) {
     if (rich && response.status === 400 && value?.error === "invalid_input")
       throw new WebmailError("mail_rich_unavailable", 503);
+    if ((action === "search-messages" || action === "update-messages") && response.status === 400 && value?.error === "invalid_input")
+      throw new WebmailError("mail_update_required", 503);
     if (Object.hasOwn(providerErrors, value?.error)) throw new WebmailError(value.error, providerErrors[value.error]);
     throw unavailable();
   }
@@ -125,12 +132,19 @@ export async function workspaceMailApi(request, env, identity, path, fetcher = f
     const route = routePattern.exec(path);
     if (!route || !validMailboxId(route[1])) throw missingMessage();
     const [, id, section, uid, media, index] = route;
-    if (section !== "messages" && uid || !section && request.method !== "DELETE") throw missingMessage();
+    if (section !== "messages" && uid || !section && !["DELETE", "PUT"].includes(request.method)) throw missingMessage();
     if (!section && request.method === "DELETE") {
       if (!await removeMailbox(db, account, id)) throw missingMessage();
       return feedJson({ removed: true });
     }
     const row = await findMailbox(db, account, id);
+    if (!section && request.method === "PUT") {
+      if (!row) throw missingMessage();
+      const input = await readMailJson(request) ?? {};
+      const renamed = await renameMailbox(db, account, id, mailboxLabel(input.label, row.email));
+      if (!renamed) throw missingMessage();
+      return feedJson(renamed);
+    }
     if (!row || !section) throw missingMessage();
     const box = await openMailbox(key, account, row);
     const params = new URL(request.url).searchParams;
@@ -155,11 +169,18 @@ export async function workspaceMailApi(request, env, identity, path, fetcher = f
     let action;
     if (section === "folders" && !uid && request.method === "GET") action = "list-folders";
     if (section === "messages") {
-      if (request.method === "PUT" && uid && !media) {
+      if (request.method === "PUT" && !uid) {
+        const input = await readMailJson(request) ?? {};
+        Object.assign(routeQuery, { uids: input.uids, operation: input.operation, destination: input.destination });
+        action = "update-messages";
+      } else if (request.method === "PUT" && uid && !media) {
         const { read } = await readMailJson(request) ?? {};
         routeQuery.read = read;
         action = "flags";
-      } else if (request.method === "GET") action = media === "images" ? "inline-image" : media === "attachments" ? "attachment" : uid ? "get-message" : "list-messages";
+      } else if (request.method === "GET") {
+        if (!uid && params.has("q")) routeQuery.q = params.get("q");
+        action = media === "images" ? "inline-image" : media === "attachments" ? "attachment" : uid ? "get-message" : params.has("q") ? "search-messages" : "list-messages";
+      }
     }
     if (!action) throw missingMessage();
     const result = await provider(gateway, env, fetcher, account, action, box, folderQuery(action, routeQuery));

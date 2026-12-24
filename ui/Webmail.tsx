@@ -13,7 +13,11 @@ import {
   type Message,
   type Draft,
 } from './mail-copy';
-import { MailReader, date } from './MailReader';
+import { MailReader, arrival } from './MailReader';
+import { MailActions, folderRole } from './MailActions';
+import { a } from './mail-actions-copy';
+import { Icon, type IconName } from './MailIcon';
+import type { MessageOperation } from '../src/domain/webmail-contract';
 import { AccountsDialog, type AccountScreen } from './MailAccounts';
 import { Composer, Review } from './MailCompose';
 export { lang } from './mail-copy';
@@ -21,6 +25,25 @@ export const heading = s.heading;
 type Screen = AccountScreen | { kind: 'compose' | 'review'; sender: Account; draft: Draft };
 type Reading = Message | { uid: number; error?: string };
 type Item = Row & { box?: string; validity?: string };
+type Listing = { items: Row[]; pinned?: Row[]; uidValidity: string; next: number | null };
+type Snapshot = { items: Item[]; folders: Folder[]; next: number | null; validity: string };
+type Filter = 'all' | 'unread' | 'starred';
+const removals = new Set<MessageOperation>(['archive', 'spam', 'inbox', 'trash', 'move', 'delete']);
+const time = (item: Row) => Date.parse(item.date) || 0;
+// Pinned first, then the latest arrival; equal times keep the order the server gave.
+const ordered = (rows: Item[]) =>
+  [...rows].sort((x, y) => Number(!!y.pinned) - Number(!!x.pinned) || time(y) - time(x));
+// Rows returned for the first page: the newest ones plus older pinned ones.
+const listed = (data: Listing): Item[] =>
+  (data.items as Item[]).concat((data.pinned ?? []).filter((row) => data.items.every((item) => item.uid !== row.uid)));
+const tones = 10;
+// Which mailbox a folder is, for its color and icon.
+const folderKind = (folder: Folder): IconName => {
+  const use = (folder.specialUse?.slice(1) || folder.path).toLowerCase();
+  if (use === 'inbox' || use === 'sent' || use === 'drafts' || use === 'trash') return use;
+  if (use === 'junk' || use === 'spam') return 'spam';
+  return use === 'archive' || use === 'all' ? 'archive' : 'folder';
+};
 const viewKey = 'praxis.mail.view';
 const remembered = () => {
   try {
@@ -46,6 +69,10 @@ const initial = () => ({
   folder: 'INBOX',
   items: [] as Item[],
   unified: false,
+  query: '',
+  filter: 'all' as Filter,
+  selected: new Set<string>(),
+  acting: false,
   unread: {} as Record<string, number>,
   checkedAt: 0,
   stale: false,
@@ -79,6 +106,13 @@ function Avatar({ value }: { value: string }) {
 }
 export function Webmail({access}:{access:import('./mail-links').Access}) {
   const state = useRef(initial()).current;
+  const cache = useRef(new Map<string, Snapshot>()).current;
+  const opened = useRef(new Map<string, Message>()).current;
+  // Forgets everything read so far, after a change that would leave it out of date.
+  const forget = () => {
+    cache.clear();
+    opened.clear();
+  };
   const [, update] = useState(0),
     render = () => update((i) => i + 1);
   const [screen, show] = useState<Screen | null>(null);
@@ -107,12 +141,13 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
   async function refreshAll(operation: number) {
     const queue = [...state.accounts],
       failed: string[] = [];
+    let running = 5;
     async function worker() {
       for (let account = queue.shift(); account; account = queue.shift()) {
         const box = account.id;
         try {
-          const data = await api<{ items: Row[]; uidValidity: string }>(
-            'accounts/' + box + '/messages?' + new URLSearchParams({ folder: 'INBOX' }),
+          const data = await api<Listing>(
+            'accounts/' + box + '/messages?' + new URLSearchParams({ folder: 'INBOX', ...(state.query ? { q: state.query } : {}) }),
           );
           if (operation !== state.refreshId) return;
           if (
@@ -121,21 +156,38 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
             state.items.some((x) => x.box === box && x.validity !== data.uidValidity)
           )
             resetReader();
-          state.unread[box] = count(data.items);
+          if (!state.query) state.unread[box] = count(data.items);
           state.items = state.items
             .filter((x) => x.box !== box)
-            .concat(data.items.map((item) => ({ ...item, box, validity: data.uidValidity })))
-            .sort((a, b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0));
+            .concat(listed(data).map((item) => ({ ...item, box, validity: data.uidValidity })));
           render();
-        } catch {
+        } catch (e) {
+          // A gateway with a lower limit per person: fewer readers, and this account waits its turn.
+          if (code(e) === 'rate_limited' && running > 1) {
+            running--;
+            queue.push(account);
+            return;
+          }
           failed.push(account.email);
         }
       }
     }
-    await Promise.all([worker(), worker(), worker()]);
+    await Promise.all(Array.from({ length: running }, worker));
     if (operation !== state.refreshId) return;
     state.failed = failed;
     state.checkedAt = Date.now();
+  }
+  const viewId = () => (state.unified ? '*' : state.active!.id + '\n' + state.folder);
+  // Lists already read stay in memory while the page is open, so switching back is immediate.
+  function keep() {
+    if (!state.query)
+      cache.set(viewId(), { items: state.items, folders: state.folders, next: state.next, validity: state.validity });
+  }
+  function recall() {
+    const saved = cache.get(viewId());
+    if (!saved) return false;
+    ({ items: state.items, folders: state.folders, next: state.next, validity: state.validity } = saved);
+    return true;
   }
   async function refresh(withFolders: boolean, older = false, quiet = false) {
     const operation = ++state.refreshId;
@@ -145,9 +197,23 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
     try {
       if (state.unified) {
         await refreshAll(operation);
-        if (operation === state.refreshId && !quiet) notice('');
+        if (operation === state.refreshId) {
+          keep();
+          if (!quiet) notice('');
+        }
         return;
       }
+      const read = () =>
+        api<Listing>(
+          url('/messages', {
+            folder: state.folder,
+            ...(state.query ? { q: state.query } : older ? { before: String(state.next), validity: state.validity } : {}),
+          }),
+        );
+      const wanted = state.folder;
+      // Folders and messages are asked for together: neither waits for the other.
+      let pending = read();
+      pending.catch(() => {});
       if (withFolders) {
         const result = await api<{items: Folder[]}>(url('/folders'));
         if (operation !== state.refreshId) return;
@@ -156,13 +222,9 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
           state.folder =
             state.folders.find((f) => f.path.toUpperCase() === 'INBOX')?.path ?? state.folders[0]?.path ?? 'INBOX';
         render();
+        if (state.folder !== wanted) pending = read();
       }
-      const data = await api<{items: Row[]; uidValidity: string; next: number | null}>(
-        url('/messages', {
-          folder: state.folder,
-          ...(older ? { before: String(state.next), validity: state.validity } : {}),
-        }),
-      );
+      const data = await pending;
       if (operation !== state.refreshId) return;
       const same = !state.validity || state.validity === data.uidValidity;
       if (!older && !same) resetReader();
@@ -173,10 +235,12 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
       if (!tail.length) state.next = data.next;
       state.items = older
         ? state.items.concat(data.items.filter((item: Row) => !state.items.some((x) => x.uid === item.uid)))
-        : (data.items as Item[]).concat(tail);
-      if (!older && state.folder.toUpperCase() === 'INBOX') state.unread[state.active!.id] = count(data.items);
+        : listed(data).concat(tail.filter((x) => !(data.pinned ?? []).some((row) => row.uid === x.uid)));
+      if (!older && !state.query && state.folder.toUpperCase() === 'INBOX')
+        state.unread[state.active!.id] = count(data.items);
       state.stale = false;
       state.checkedAt = Date.now();
+      keep();
       if (!quiet) notice('');
     } catch (e) {
       if (operation !== state.refreshId) return;
@@ -196,6 +260,7 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
     state.validity = '';
     state.stale = false;
     state.failed = [];
+    state.selected = new Set();
     resetReader();
   }
   function choose(folder: string, account?: Account) {
@@ -208,8 +273,15 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
       state.folders = [];
     }
     state.folder = folder;
+    state.query = '';
     reset();
-    void refresh(!!account);
+    reopen(!!account);
+  }
+  // Shows what was read before and brings it up to date behind it.
+  function reopen(withFolders: boolean) {
+    const known = recall();
+    if (known) notice('');
+    void refresh(withFolders, false, known);
   }
   function chooseAll() {
     state.unified = true;
@@ -217,8 +289,9 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
     state.active ??= state.accounts[0]!;
     state.folders = [];
     state.folder = 'INBOX';
+    state.query = '';
     reset();
-    void refresh(false);
+    reopen(false);
   }
   async function openSent(account: Account) {
     try {
@@ -231,6 +304,7 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
   function remove(account: Account) {
     state.accounts = state.accounts.filter((a) => a.id !== account.id);
     delete state.unread[account.id];
+    forget();
     if (state.receipt?.account.id === account.id) state.receipt = null;
     if (state.unified) {
       if (state.accounts.length > 1) {
@@ -259,17 +333,81 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
       state.validity = item.validity!;
     }
     const operation = ++state.readerId;
-    state.reading = { uid: item.uid };
+    const key = [state.active!.id, state.folder, state.validity, item.uid].join('\n');
+    const known = opened.get(key);
+    state.reading = known ?? { uid: item.uid };
     render();
+    if (known) return;
     try {
       const result = await api<Message>(messageUrl(item.uid));
       if (operation !== state.readerId) return;
       state.reading = result;
+      opened.set(key, result);
+      if (opened.size > 30) opened.delete(opened.keys().next().value!);
     } catch (e) {
       if (operation !== state.readerId) return;
       state.reading = { uid: item.uid, error: explain(e) };
     }
     render();
+  }
+  const boxOf = (item: Item) => item.box ?? state.active!.id;
+  const keyOf = (item: Item) => boxOf(item) + ':' + item.uid;
+  // Filing shows its result at once; the server's answer then confirms or restores the list.
+  async function act(operation: MessageOperation, targets: Item[], destination?: string) {
+    if (!targets.length || state.acting) return;
+    const folder = state.folder;
+    const groups = new Map<string, { box: string; validity: string; uids: number[] }>();
+    for (const item of targets) {
+      const box = boxOf(item),
+        validity = item.validity ?? state.validity;
+      const group = groups.get(box) ?? { box, validity, uids: [] };
+      group.uids.push(item.uid);
+      groups.set(box, group);
+    }
+    const chosen = new Set(targets.map(keyOf));
+    state.acting = true;
+    state.refreshId++;
+    state.loading = false;
+    const current = state.reading && state.active!.id + ':' + state.reading.uid;
+    if (removals.has(operation)) {
+      state.items = state.items.filter((item) => !chosen.has(keyOf(item)));
+      if (current && chosen.has(current)) resetReader();
+    } else {
+      const change: Partial<Row> =
+        operation === 'read' || operation === 'unread' ? { unread: operation === 'unread' }
+        : operation === 'star' || operation === 'unstar' ? { starred: operation === 'star' }
+        : { pinned: operation === 'pin' };
+      state.items = state.items.map((item) => (chosen.has(keyOf(item)) ? { ...item, ...change } : item));
+      if (current && chosen.has(current) && state.reading && 'from' in state.reading)
+        state.reading = { ...state.reading, ...change };
+    }
+    state.selected = new Set();
+    notice(a.working);
+    let failure = '';
+    try {
+      for (const { box, validity, uids } of groups.values())
+        for (let start = 0; start < uids.length; start += 100)
+          await api('accounts/' + box + '/messages?' + new URLSearchParams({ folder, validity }), 'PUT', {
+            uids: uids.slice(start, start + 100),
+            operation,
+            ...(destination ? { destination } : {}),
+          });
+    } catch (e) {
+      failure = explain(e);
+    }
+    state.acting = false;
+    forget();
+    await refresh(false, false, !failure);
+    notice(failure || a.done, !!failure);
+  }
+  function search(query: string) {
+    state.query = query.trim();
+    state.items = [];
+    state.next = null;
+    state.selected = new Set();
+    resetReader();
+    if (state.query) void refresh(false);
+    else reopen(false);
   }
   async function toggle(m: Message, button: HTMLButtonElement) {
     const operation = state.readerId;
@@ -286,6 +424,7 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
           state.unread[box] = Math.max(0, total + (unread ? 1 : -1));
       }
       state.reading = { ...m, unread };
+      forget();
       render();
     } catch (e) {
       if (operation === state.readerId) notice(explain(e), true);
@@ -320,6 +459,7 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
     const clear = () => {
       dialog.current?.close();
       state.refreshId++;
+      forget();
       resetReader();
       show(null);
       hide(true);
@@ -330,6 +470,7 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
     // Refresh only while the tab is visible, and never over a request that is still running.
     const poll = (age: number) => {
       if (document.visibilityState !== 'visible' || state.phase !== 'ready' || !state.active || state.loading) return;
+      if (state.query || state.acting) return;
       if (Date.now() - state.checkedAt >= age) void refresh(false, false, true);
     };
     const timer = setInterval(() => poll(refreshEvery - 1000), refreshEvery);
@@ -391,6 +532,17 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
   };
   const close = () => dialog.current?.close();
   if (hidden) return null;
+  const rows = ordered(items).filter((item) =>
+    state.filter === 'unread' ? item.unread : state.filter === 'starred' ? item.starred : true,
+  );
+  const chosen = active ? rows.filter((item) => state.selected.has(keyOf(item))) : [];
+  const role = state.unified ? 'inbox' : folderRole(state.folder, state.folders);
+  const tone = (box?: string) => String(Math.max(0, accounts.findIndex((x) => x.id === box)) % tones);
+  const openRow = active && reading ? items.find((item) => keyOf(item) === active.id + ':' + reading.uid) : undefined;
+  const mark = (selected: Set<string>) => {
+    state.selected = selected;
+    render();
+  };
   return (
     <section ref={shell} className="mail-shell" aria-labelledby="praxis-mail-title">
       <header className="mail-header">
@@ -401,15 +553,17 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
         </div>
         <div className="mail-actions">
           <button type="button" className="mail-button mail-primary" disabled={!active} onClick={() => compose()}>
+            <Icon name="compose" />
             {s.new}
           </button>
           <button
             type="button"
             aria-label={s.manage}
-            className="mail-button"
+            className="mail-button mail-manage"
             disabled={!accounts.length}
             onClick={() => show({ kind: 'manage' })}
           >
+            <Icon name="accounts" />
             {s.accounts}
           </button>
         </div>
@@ -464,22 +618,23 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
                     </span>
                   </button>
                 )}
-                {accounts.map((a) => (
+                {accounts.map((account) => (
                   <button
                     type="button"
-                    key={a.id}
+                    key={account.id}
                     className="mail-account"
-                    aria-pressed={!state.unified && active?.id === a.id}
-                    onClick={() => choose('INBOX', a)}
+                    data-tone={tone(account.id)}
+                    aria-pressed={!state.unified && active?.id === account.id}
+                    onClick={() => choose('INBOX', account)}
                   >
-                    <Avatar value={a.label} />
+                    <Avatar value={account.label} />
                     <span className="mail-account-text">
-                      <strong>{a.label}</strong>
-                      {a.label !== a.email && <small>{a.email}</small>}
+                      <strong>{account.label}</strong>
+                      {account.label !== account.email && <small>{account.email}</small>}
                     </span>
-                    {!!state.unread[a.id] && (
-                      <span className="mail-badge" title={state.unread[a.id] + ' ' + s.unreadRecent}>
-                        {state.unread[a.id]}
+                    {!!state.unread[account.id] && (
+                      <span className="mail-badge" title={state.unread[account.id] + ' ' + s.unreadRecent}>
+                        {state.unread[account.id]}
                       </span>
                     )}
                   </button>
@@ -499,9 +654,11 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
                         key={f.path}
                         type="button"
                         className="mail-folder"
+                        data-kind={folderKind(f)}
                         aria-pressed={state.folder === f.path}
                         onClick={() => choose(f.path)}
                       >
+                        <Icon name={folderKind(f)} />
                         {label(f)}
                       </button>
                     ))}
@@ -554,6 +711,90 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
                   ↻
                 </button>
               </header>
+              <form
+                key={viewId()}
+                className="mail-search"
+                role="search"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  search(new FormData(e.currentTarget).get('q') as string);
+                }}
+              >
+                <input type="search" name="q" maxLength={200} defaultValue={state.query} aria-label={a.search} placeholder={a.searchHint} />
+                <button type="submit" className="mail-button mail-do-search">
+                  <Icon name="search" />
+                  {a.search}
+                </button>
+                {state.query && (
+                  <button
+                    type="button"
+                    className="mail-button mail-search-clear"
+                    onClick={(e) => {
+                      e.currentTarget.form!.reset();
+                      search('');
+                    }}
+                  >
+                    <Icon name="close" />
+                    {a.searchClear}
+                  </button>
+                )}
+              </form>
+              <div className="mail-list-tools">
+                <label className="mail-check">
+                  <input
+                    type="checkbox"
+                    className="mail-select-all"
+                    disabled={!rows.length}
+                    checked={!!rows.length && chosen.length === rows.length}
+                    ref={(box) => {
+                      if (box) box.indeterminate = !!chosen.length && chosen.length < rows.length;
+                    }}
+                    onChange={(e) => mark(new Set(e.target.checked ? rows.map(keyOf) : []))}
+                  />
+                  {chosen.length ? a.selected + ': ' + chosen.length : a.selectAll}
+                </label>
+                <select
+                  className="mail-button mail-filter"
+                  aria-label={a.filter}
+                  value={state.filter}
+                  onChange={(e) => {
+                    state.filter = e.target.value as Filter;
+                    mark(new Set());
+                  }}
+                >
+                  <option value="all">{a.filterAll}</option>
+                  <option value="unread">{a.filterUnread}</option>
+                  <option value="starred">{a.filterStarred}</option>
+                </select>
+              </div>
+              {!!chosen.length && (
+                <div className="mail-bulk" data-tone={state.unified ? undefined : tone(active.id)}>
+                  <div className="mail-actions">
+                    <button type="button" className="mail-button mail-do-read" disabled={state.acting} onClick={() => act('read', chosen)}>
+                      <Icon name="read" />
+                      {a.read}
+                    </button>
+                    <button type="button" className="mail-button mail-do-unread" disabled={state.acting} onClick={() => act('unread', chosen)}>
+                      <Icon name="unread" />
+                      {a.unread}
+                    </button>
+                    <button type="button" className="mail-button mail-do-clear" onClick={() => mark(new Set())}>
+                      <Icon name="close" />
+                      {a.clear}
+                    </button>
+                  </div>
+                  <MailActions
+                    key={viewId()}
+                    role={role}
+                    folder={state.folder}
+                    folders={state.unified ? [] : state.folders}
+                    starred={chosen.every((item) => item.starred)}
+                    pinned={chosen.every((item) => item.pinned)}
+                    disabled={state.acting}
+                    act={(operation, destination) => void act(operation, chosen, destination)}
+                  />
+                </div>
+              )}
               {state.stale && <p className="mail-placeholder mail-error">{s.stale + ' ' + clock(state.checkedAt)}</p>}
               {!!state.failed.length && (
                 <p className="mail-placeholder mail-error">{s.partialAll + ' ' + state.failed.join(', ')}</p>
@@ -561,28 +802,61 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
               {state.listError ? (
                 <p className="mail-placeholder mail-error">{state.listError}</p>
               ) : (
-                !items.length && <p className="mail-placeholder">{loading ? s.loading : s.emptyFolder}</p>
+                !rows.length && (
+                  <p className="mail-placeholder">
+                    {loading ? s.loading : items.length ? a.noneFiltered : state.query ? a.noResults : s.emptyFolder}
+                  </p>
+                )
               )}
               <div className="mail-rows">
-                {items.map((item) => {
+                {rows.map((item) => {
                   const from = item.from[0]?.name || item.from[0]?.address || s.unknown;
-                  const box = item.box && accounts.find((a) => a.id === item.box);
+                  const box = item.box && accounts.find((x) => x.id === item.box);
+                  const key = keyOf(item);
                   return (
-                    <button
-                      type="button"
+                    <div
                       key={(item.box ?? '') + item.uid}
-                      className={'mail-row' + (item.unread ? ' mail-row-unread' : '')}
-                      aria-pressed={reading?.uid === item.uid && (!item.box || item.box === active.id)}
-                      onClick={() => open(item)}
+                      className={'mail-item' + (state.selected.has(key) ? ' mail-item-selected' : '')}
+                      data-tone={tone(boxOf(item))}
                     >
-                      <Avatar value={from} />
-                      <span className="mail-row-text">
-                        <strong>{from}</strong>
-                        <span>{item.subject || s.noSubject}</span>
-                        {box && <small>{box.email}</small>}
-                      </span>
-                      <time>{date(item.date)}</time>
-                    </button>
+                      <input
+                        type="checkbox"
+                        className="mail-select"
+                        aria-label={a.select + ': ' + (item.subject || s.noSubject)}
+                        checked={state.selected.has(key)}
+                        onChange={(e) => {
+                          const next = new Set(state.selected);
+                          if (e.target.checked) next.add(key);
+                          else next.delete(key);
+                          mark(next);
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className={'mail-row' + (item.unread ? ' mail-row-unread' : '')}
+                        aria-pressed={reading?.uid === item.uid && (!item.box || item.box === active.id)}
+                        onClick={() => open(item)}
+                      >
+                        <Avatar value={from} />
+                        <span className="mail-row-text">
+                          <strong>{from}</strong>
+                          <span>{(item.pinned ? '📌 ' : '') + (item.subject || s.noSubject)}</span>
+                          {box && <small>{box.email}</small>}
+                        </span>
+                        <time>{arrival(item.date)}</time>
+                      </button>
+                      <button
+                        type="button"
+                        className="mail-star"
+                        aria-pressed={!!item.starred}
+                        aria-label={(item.starred ? a.unstar : a.star) + ': ' + (item.subject || s.noSubject)}
+                        title={item.starred ? a.unstar : a.star}
+                        disabled={state.acting}
+                        onClick={() => act(item.starred ? 'unstar' : 'star', [item])}
+                      >
+                        {item.starred ? '★' : '☆'}
+                      </button>
+                    </div>
                   );
                 })}
               </div>
@@ -621,6 +895,21 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
                   url={(suffix) => base + messageUrl(reading.uid, suffix)}
                   compose={compose}
                   toggle={(button) => toggle(reading, button)}
+                  own={active?.email ?? ''}
+                  filing={
+                    openRow && (
+                      <MailActions
+                        key={state.readerId}
+                        role={role}
+                        folder={state.folder}
+                        folders={state.unified ? [] : state.folders}
+                        starred={!!openRow.starred}
+                        pinned={!!openRow.pinned}
+                        disabled={state.acting}
+                        act={(operation, destination) => void act(operation, [openRow], destination)}
+                      />
+                    )
+                  }
                 />
               ) : waiting ? (
                 <p>{s.loading}</p>
@@ -679,6 +968,13 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
                   show={show}
                   close={close}
                   remove={remove}
+                  tone={tone}
+                  renamed={(saved) => {
+                    state.accounts = state.accounts.map((x) => (x.id === saved.id ? saved : x));
+                    if (state.active?.id === saved.id) state.active = saved;
+                    if (state.receipt?.account.id === saved.id) state.receipt.account = saved;
+                    render();
+                  }}
                   added={(a) => {
                     state.accounts.push(a);
                     if (state.unified) chooseAll();

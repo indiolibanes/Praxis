@@ -105,8 +105,6 @@ html[data-mail-view] body {
   color: #2a1546; background: linear-gradient(145deg,#f5c3ed,#cba8ff);
   font-size: .82rem; font-weight: 800;
 }
-.mail-account:nth-child(3n+2) .mail-avatar,.mail-row:nth-child(3n+2) .mail-avatar { background: linear-gradient(145deg,#9bebea,#b2bcff); }
-.mail-account:nth-child(3n) .mail-avatar,.mail-row:nth-child(3n) .mail-avatar { background: linear-gradient(145deg,#ffe0a7,#f4a9d1); }
 .mail-account-text,.mail-row-text { display: grid; min-width: 0; }
 .mail-account-text small { color: var(--mail-muted); font-size: .75rem; }
 .mail-account-text strong,.mail-account-text small,.mail-row-text strong,.mail-row-text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -285,3 +283,76 @@ html[data-mail-view] body {
 .mail-upload { display: grid; gap: .55rem; min-width: 0; }
 .mail-file-list { list-style: none; display: grid; gap: .35rem; padding: 0; margin: 0; }
 .mail-file-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; overflow-wrap: anywhere; }
+
+/* Each account keeps its own color, as the side navigation of Olympus does. */
+.mail-shell [data-tone="0"] { --tone: #1578a8; --tone-deep: #0f5f87; }
+.mail-shell [data-tone="1"] { --tone: #64449a; --tone-deep: #4d2f7f; }
+.mail-shell [data-tone="2"] { --tone: #b3213f; --tone-deep: #8f1631; }
+.mail-shell [data-tone="3"] { --tone: #8a4b17; --tone-deep: #6b360b; }
+.mail-shell [data-tone="4"] { --tone: #1f7a4d; --tone-deep: #155c39; }
+.mail-shell [data-tone="5"] { --tone: #a8327a; --tone-deep: #85225e; }
+.mail-shell [data-tone="6"] { --tone: #4355b9; --tone-deep: #31409a; }
+.mail-shell [data-tone="7"] { --tone: #0f766e; --tone-deep: #0a5a54; }
+.mail-shell [data-tone="8"] { --tone: #9a3b12; --tone-deep: #762a08; }
+.mail-shell [data-tone="9"] { --tone: #5b6472; --tone-deep: #434b57; }
+.mail-shell .mail-account[data-tone] { color: #fff; background: var(--tone); }
+.mail-shell .mail-account[data-tone] small { color: #ffffffd9; }
+.mail-shell .mail-account[data-tone]:is(:hover,:focus-visible,[aria-pressed="true"]) { background: var(--tone-deep); border-color: #fff; }
+.mail-shell .mail-account[data-tone] .mail-avatar { background: #fff; color: var(--tone-deep); }
+.mail-shell .mail-account[data-tone] .mail-badge { background: #ffffff33; }
+.mail-item { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; border-radius: .75rem; box-shadow: inset 3px 0 0 var(--tone); padding-left: .45rem; }
+.mail-item-selected { background: #b879eb2e; }
+.mail-shell .mail-item .mail-avatar { background: var(--tone); color: #fff; }
+.mail-select, .mail-select-all { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--mail-accent); cursor: pointer; }
+.mail-star { font: inherit; font-size: 1.15rem; min-width: 2.25rem; min-height: 2.75rem; cursor: pointer; background: transparent; border: 1px solid transparent; border-radius: .6rem; color: var(--mail-muted); }
+.mail-star[aria-pressed="true"] { color: #ffd36a; }
+.mail-search { display: flex; flex-wrap: wrap; gap: .4rem; padding: .6rem .6rem 0; }
+.mail-search input { flex: 1 1 8rem; min-width: 0; min-height: 2.75rem; font: inherit; font-size: .87rem; color: var(--mail-fg); padding: .5rem .7rem; border: 1px solid var(--mail-line); border-radius: .75rem; background: #f0d7ff12; }
+.mail-list-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding: .35rem .95rem 0; }
+.mail-shell select.mail-button { appearance: auto; max-width: 100%; }
+.mail-shell select option { background: #291d3a; color: var(--mail-fg); }
+.mail-bulk { display: grid; gap: .4rem; padding: .5rem .6rem; border-block: 1px solid var(--mail-line); background: #b879eb1f; }
+.mail-bulk .mail-button, .mail-filing .mail-button { min-height: 2.35rem; padding: .3rem .6rem; font-size: .8rem; }
+.mail-filing { margin-block: .6rem; }
+.mail-bulk .mail-filing { margin: 0; }
+.mail-shell .mail-danger { background: #b3213f; border-color: #ff9db1; color: #fff; }
+
+/* Each kind of action has its own color and icon, the same everywhere it appears. */
+.mail-glyph { flex: 0 0 auto; width: 1.05em; height: 1.05em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.mail-shell :is(.mail-reply,.mail-reply-all,.mail-forward) { --kind: #4355b9; }
+.mail-shell :is(.mail-toggle,.mail-do-read,.mail-do-unread) { --kind: #0f766e; }
+.mail-shell :is(.mail-do-archive,.mail-do-inbox,.mail-rename-save,.mail-add) { --kind: #1f7a4d; }
+.mail-shell .mail-do-spam { --kind: #8a4b17; }
+.mail-shell :is(.mail-do-trash,.mail-do-erase,.mail-do-delete,.mail-disconnect) { --kind: #b3213f; }
+.mail-shell .mail-do-star { --kind: #7a5c00; }
+.mail-shell .mail-do-pin { --kind: #a8327a; }
+.mail-shell :is(.mail-do-move,.mail-manage,.mail-filter) { --kind: #64449a; }
+.mail-shell :is(.mail-do-search,.mail-more) { --kind: #1578a8; }
+.mail-shell :is(.mail-do-clear,.mail-search-clear) { --kind: #5b6472; }
+.mail-shell :is(.mail-reply,.mail-reply-all,.mail-forward,.mail-toggle,.mail-do-read,.mail-do-unread,.mail-do-archive,.mail-do-inbox,.mail-rename-save,.mail-add,.mail-do-spam,.mail-do-trash,.mail-do-erase,.mail-do-delete,.mail-disconnect,.mail-do-star,.mail-do-pin,.mail-do-move,.mail-manage,.mail-filter,.mail-do-search,.mail-more,.mail-do-clear,.mail-search-clear) {
+  color: #fff; background-color: var(--kind); border-color: #ffffff3d;
+}
+.mail-shell :is(.mail-reply,.mail-reply-all,.mail-forward,.mail-toggle,.mail-do-read,.mail-do-unread,.mail-do-archive,.mail-do-inbox,.mail-rename-save,.mail-add,.mail-do-spam,.mail-do-trash,.mail-do-erase,.mail-do-delete,.mail-disconnect,.mail-do-star,.mail-do-pin,.mail-do-move,.mail-manage,.mail-filter,.mail-do-search,.mail-more,.mail-do-clear,.mail-search-clear):not(:disabled):is(:hover,:focus-visible) {
+  background-color: var(--kind); filter: brightness(1.18);
+}
+.mail-shell [data-kind="inbox"], .mail-shell .mail-all { --kind: #1578a8; }
+.mail-shell [data-kind="sent"] { --kind: #1f7a4d; }
+.mail-shell [data-kind="drafts"] { --kind: #8a4b17; }
+.mail-shell [data-kind="archive"] { --kind: #0f766e; }
+.mail-shell [data-kind="spam"] { --kind: #9a3b12; }
+.mail-shell [data-kind="trash"] { --kind: #b3213f; }
+.mail-shell [data-kind="folder"] { --kind: #64449a; }
+.mail-shell .mail-folder[data-kind] { display: flex; align-items: center; gap: .55rem; color: #fff; background: color-mix(in srgb, var(--kind) 38%, transparent); box-shadow: inset 4px 0 0 var(--kind); }
+.mail-shell .mail-folder[data-kind]:is(:hover,:focus-visible,[aria-pressed="true"]) { background: var(--kind); border-color: #fff; }
+.mail-shell .mail-all { color: #fff; background: linear-gradient(115deg,#1578a8,#64449a 55%,#a8327a); }
+.mail-shell .mail-all[aria-pressed="true"] { border-color: #fff; }
+.mail-shell .mail-all .mail-avatar { background: #fff; color: #4d2f7f; }
+.mail-list-tools:has(.mail-select-all:checked, .mail-select-all:indeterminate) { background: #1578a84d; padding-block: .25rem; }
+.mail-shell .mail-bulk[data-tone] { background: color-mix(in srgb, var(--tone) 30%, transparent); }
+.mail-shell .mail-item-selected { background: color-mix(in srgb, var(--tone) 42%, transparent); }
+.mail-manage-row[data-tone] { flex-wrap: wrap; border-left: 4px solid var(--tone); padding-left: .65rem; }
+.mail-rename { display: flex; flex-wrap: wrap; gap: .4rem; flex: 1 1 100%; }
+.mail-rename input { flex: 1 1 9rem; min-width: 0; min-height: 2.75rem; font: inherit; color: var(--mail-fg); padding: .5rem .7rem; border: 1px solid var(--mail-line); border-radius: .75rem; background: #f0d7ff12; }
+.mail-rename-status { margin: 0; flex: 1; font-size: .8rem; color: var(--mail-muted); }
+.mail-shell .mail-list-top .mail-icon { color: #fff; background: #1578a8; border-color: #ffffff3d; }
+.mail-shell .mail-primary.mail-disconnect:not(:disabled), .mail-shell .mail-primary.mail-disconnect { color: #fff; background: #b3213f; border-color: #ffffff3d; box-shadow: none; }

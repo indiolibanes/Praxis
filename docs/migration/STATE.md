@@ -57,3 +57,17 @@ The visual refresh in PR #72 is kept. Compact navigation wraps at 360 CSS pixels
 ## Webmail priority follow-up
 
 Webmail gained a one-step Purelymail connection, a default limit of ten mailboxes, a unified inbox with visible-tab refresh, a Markdown composer, links in plain-text messages and a send receipt. `tests/webmail-observations.json` (and its hash in `tests/react-cleanup.test.mjs`) was re-recorded from the current tree for these intentional changes, and `unified` was added as a live-assertion journey in all three languages. The follow-up adds Cc, Bcc, several recipients, a sender name, forwarding and an image signature, and re-records the same reference. The gateway now accepts `send-v2`, so it must be published again by the owner.
+
+## Webmail filing follow-up
+
+Webmail gained selection, account nicknames, a color and icon per action and folder, archive, move, trash, permanent deletion with
+confirmation, spam reporting, stars, pins, search, filters, reply all, a color
+per account and lists ordered by arrival time. Folders and messages are read
+together, unified inboxes use more readers and fall back on a gateway limit,
+and read lists and messages stay in page memory until a change or page exit.
+`tests/webmail-observations.json` (and its hash in
+`tests/react-cleanup.test.mjs`) was re-recorded for these intentional changes,
+and `filing` was added as a live-assertion journey in all three languages. The
+gateway accepts `search-messages` and `update-messages`, so the owner must
+publish it again. Real provider behaviour for pins, search and special folders
+was not exercised.

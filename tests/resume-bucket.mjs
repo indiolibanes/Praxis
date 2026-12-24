@@ -10,5 +10,9 @@ export function resumeBucket() {
       return file;
     },
     async delete(key) { files.delete(key); },
+    async list({ prefix = '' } = {}) {
+      return { truncated: false, objects: [...files].filter(([key]) => key.startsWith(prefix))
+        .map(([key, file]) => ({ ...file, key, uploaded: new Date(0) })) };
+    },
   };
 }

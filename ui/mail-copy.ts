@@ -153,9 +153,21 @@ const richCopy = {
 };
 export const rich = richCopy[lang] ?? richCopy['pt-BR'];
 
+const actionErrors = {
+  'pt-BR':{ failed:'O servidor não concluiu a ação. Atualize a lista e confira.', pin:'Este provedor não permite fixar mensagens. Use o favorito.',
+    erase:'Este provedor não permite excluir apenas as mensagens escolhidas. Esvazie a pasta no webmail dele.',
+    update:'Esta ação precisa do gateway de e-mail atualizado. Publique-o novamente.' },
+  en:{ failed:'The server did not complete the action. Refresh the list and check.', pin:'This provider does not allow pinning. Use the star instead.',
+    erase:'This provider cannot delete only the chosen messages. Empty the folder in its webmail.',
+    update:'This action needs the updated mail gateway. Publish it again.' },
+  it:{ failed:'Il server non ha completato l’azione. Aggiorna l’elenco e controlla.', pin:'Questo provider non permette di fissare i messaggi. Usa i preferiti.',
+    erase:'Questo provider non può eliminare solo i messaggi scelti. Svuota la cartella nella sua webmail.',
+    update:'Questa azione richiede il gateway di posta aggiornato. Pubblicalo di nuovo.' },
+}[lang];
 const errors = {
   mail_server_invalid:s.privateServer, mail_server_unavailable:s.serverUnavailable,
   mail_credentials:s.credentials, mail_unavailable:s.unavailable, mail_invalid:s.invalid, mail_rich_unavailable:rich.unavailable,
+  mail_action_failed:actionErrors.failed, mail_pin_unsupported:actionErrors.pin, mail_delete_unsupported:actionErrors.erase, mail_update_required:actionErrors.update,
   mail_limit:s.limit, mail_duplicate:s.duplicate, mail_folder_changed:s.folderChanged,
   mail_send_rejected:s.sendRejected, mail_send_conflict:s.sendUncertain, mail_send_uncertain:s.sendUncertain,
 };
@@ -168,7 +180,7 @@ export function api<T = unknown>(route:string,method='GET',data?:object){
 export type Account={id:string;email:string;label:string;provider:string};
 export type Folder={path:string;specialUse?:string;name:string};
 type Addresses={name:string;address:string}[];
-export type Row={uid:number;from:Addresses;date:string;subject:string;unread:boolean};
-export type Message=Row & {to:Addresses;replyTo?:Addresses;messageId:string;html:string;text:string;oversized:boolean;truncated:boolean;attachments:{cid:string;imageType:string;index:number;name:string}[]};
+export type Row={uid:number;from:Addresses;date:string;subject:string;unread:boolean;starred?:boolean;pinned?:boolean};
+export type Message=Row & {to:Addresses;cc?:Addresses;replyTo?:Addresses;messageId:string;html:string;text:string;oversized:boolean;truncated:boolean;attachments:{cid:string;imageType:string;index:number;name:string}[]};
 export type FilePart={name:string;data:string;size:number;imageType:string|null;cid:string|undefined};
 export type Draft={to:string;subject:string;inReplyTo?:string|undefined;text?:string;html?:string|undefined;markdown?:string|undefined;cc?:string;bcc?:string;fromName?:string;signature?:FilePart|undefined;files?:FilePart[]};
