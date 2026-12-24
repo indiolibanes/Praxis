@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { simpleParser } from 'mailparser';
 import { maxMailFileBytes } from '../src/mail-attachments.mjs';
-import { mailNodes, serializeMail } from '../src/mail-html.mjs';
+import { contrast, mailSurface, themeColors, mailNodes, serializeMail } from '../src/mail-html.mjs';
 import { mailboxInput } from '../src/webmail-contract.mjs';
 import { createMailServer } from '../web/mail/server.mjs';
 import { approvedPairs, createWorkspaceMail, publicAddress } from '../web/mail/workspace.mjs';
@@ -274,6 +274,19 @@ test('received mail keeps cell colors and image widths that readability depends 
   assert.match(out, /color:rgb\(255, 255, 255\);background-color:#0b57d0/);
   assert.doesNotMatch(out, /url\(|rgb\(1,2\)|100%/);
   assert.match(out, /a\.png" alt="" width="24"/);
+});
+
+test('sender colors are refitted to the dark theme and stay readable', () => {
+  const page = themeColors('div', { color: '#222222', 'background-color': '#ffffff' }, null);
+  assert.deepEqual(page, { styling: {}, ground: null });
+  const button = themeColors('td', { 'background-color': '#0b57d0', color: '#111111' }, null);
+  assert.equal(button.styling.color, '#ffffff');
+  assert.equal(themeColors('a', {}, button.ground).styling.color, '#ffffff');
+  assert.equal(themeColors('td', { 'background-color': '#ffd54f' }, null).styling.color, '#111111');
+  assert.deepEqual(themeColors('span', { color: '#000080' }, null).styling, {});
+  const accent = themeColors('span', { color: 'orange', 'font-weight': 'bold' }, null).styling;
+  assert.deepEqual(accent, { 'font-weight': 'bold', color: 'orange' });
+  assert.ok(contrast(accent.color, mailSurface) >= 4.5);
 });
 
 test('iCloud preset verifies and persists safely in the existing mailbox schema', async () => {
