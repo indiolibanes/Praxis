@@ -24,8 +24,6 @@ html[data-mode="autoral"][data-theme="light"]:has(.praxis-workspace) {
   --nx-rule: #ddcfba;
   --nx-link: #6c0cae;
 }
-.praxis-workspace { --nx-serif: 'EB Garamond', 'Source Serif 4', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif; }
-
 /* Header: depth instead of one flat purple. */
 .praxis-hero {
   background:
@@ -33,14 +31,10 @@ html[data-mode="autoral"][data-theme="light"]:has(.praxis-workspace) {
     radial-gradient(34rem 18rem at 8% 120%, rgb(190 90 240 / .38), transparent 70%),
     linear-gradient(135deg, #2c0a4a, #5b1190 60%, #6e14a8);
 }
-.praxis-workspace .praxis-hero h1,
-.praxis-workspace :is(.praxis-heading, .praxis-subheading) {
-  font-family: var(--nx-serif);
-  font-style: italic;
-  font-weight: 600;
-}
-.praxis-workspace .praxis-heading { font-size: 1.9rem; }
-.praxis-workspace .praxis-subheading { font-size: 1.4rem; border-top-color: var(--nx-card); }
+.praxis-workspace .praxis-hero h1 { font-family: var(--font-title); font-style: italic; font-weight: 400; }
+.praxis-workspace :is(.praxis-heading, .praxis-subheading) { font-family: var(--font-section); font-style: normal; font-weight: 650; }
+.praxis-workspace .praxis-heading { font-size: 1.75rem; }
+.praxis-workspace .praxis-subheading { font-size: 1.3rem; border-top-color: var(--nx-card); }
 
 /* Shortcuts: one centred row whatever their number, so none is left alone on a second line. */
 html:not([data-mail-view]) .praxis-workspace [data-praxis-nav]:not([hidden]) {
@@ -123,7 +117,7 @@ html:not([data-mail-view]) .praxis-workspace .praxis-career-menu > summary { pad
 .praxis-profile .praxis-profile-fields,
 .praxis-profile details { border: 1px solid var(--nx-rule); border-radius: 1rem; background: var(--nx-card); }
 .praxis-profile .praxis-profile-fields { gap: 1rem; padding: 1.1rem; scroll-margin-block-start: 1rem; }
-.praxis-profile .praxis-profile-fields legend { font: italic 600 1.2rem var(--nx-serif); }
+.praxis-profile .praxis-profile-fields legend { font: 700 1.05rem var(--font-reading); }
 .praxis-profile .praxis-profile-fields > p { margin: 0; }
 .praxis-profile details { padding-inline: 1.1rem; }
 .praxis-profile details .praxis-profile-fields { padding-inline: 0; border: 0; }
@@ -148,7 +142,8 @@ html:not([data-mail-view]) .praxis-workspace .praxis-career-menu > summary { pad
 }
 @keyframes praxis-rise { from { opacity: 0; transform: translateY(.4rem); } }
 /* The same headings on the subscriptions and mail surfaces that share the workspace. */
-.praxis-workspace :is(h2, h3) { font-family: var(--nx-serif); }
+.praxis-workspace h2 { font-family: var(--font-section); font-style: normal; font-weight: 650; }
+.praxis-workspace :is(h3, h4) { font-family: var(--font-reading); font-style: normal; font-weight: 700; }
 /* The résumé already keeps its own save bar in reach; two stuck bars would cover each other. */
 .praxis-resume-panel .praxis-profile-savebar { position: static; }
 

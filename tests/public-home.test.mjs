@@ -10,8 +10,9 @@ const call = (path, { method = 'GET', host = 'https://praxis.indiolibanes.dev', 
   }).then((response) => ({ response, served }));
 };
 
-test('only the bare root and its two files are public', async () => {
-  for (const [path, file] of [['/', '/home/'], ['/home/home.css', '/home/home.css'], ['/home/mark.svg', '/home/mark.svg']]) {
+test('only the bare root, its styles, mark and fonts are public', async () => {
+  for (const [path, file] of [['/', '/home/'], ['/home/home.css', '/home/home.css'], ['/home/mark.svg', '/home/mark.svg'],
+    ['/home/fonts.css', '/home/fonts.css'], ['/assets/font-atkinson-regular.woff', '/assets/font-atkinson-regular.woff']]) {
     const { response, served } = await call(path);
     assert.equal(response.status, 200);
     assert.deepEqual(served, [file]);

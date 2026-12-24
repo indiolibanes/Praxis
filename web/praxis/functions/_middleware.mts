@@ -23,8 +23,17 @@ type Environment = AccessContext['env'] & Parameters<typeof radarApi>[1] &
   };
 type PagesContext = AccessContext & { env: Environment };
 
+const publicFonts = new Set([
+  "/assets/font-atkinson-bold.woff",
+  "/assets/font-atkinson-regular.woff",
+  "/assets/font-garamond-italic-ext-latin.woff2",
+  "/assets/font-garamond-italic-latin.woff2",
+  "/assets/font-plex-mono-ext-latin.woff2",
+  "/assets/font-plex-mono-latin.woff2",
+  "/assets/font-source-serif.woff",
+]);
 const policies = {
-  'Content-Security-Policy': "default-src 'none'; manifest-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'",
+  'Content-Security-Policy': "default-src 'none'; manifest-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'",
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
 };
 
@@ -37,7 +46,7 @@ export async function onRequest(context: PagesContext) {
   // The only public addresses: the welcome page at the bare root and its own files.
   const read = request.method === 'GET' || request.method === 'HEAD';
   const welcome = url.pathname === '/' && !url.search;
-  const publicFile = url.pathname === '/home/home.css' || url.pathname === '/home/mark.svg';
+  const publicFile = ["/home/home.css", "/home/fonts.css", "/home/mark.svg"].includes(url.pathname) || publicFonts.has(url.pathname);
   // Views used to live at the root: saved links move to /app, which asks for sign-in.
   const moved = url.pathname === '/' && !welcome;
   if (read && praxisProduction(env, url.origin) && (welcome || publicFile || moved)) {

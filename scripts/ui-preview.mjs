@@ -111,7 +111,8 @@ const access = signedAccess({ issuer, audience });
 globalThis.fetch = access.fetchCerts;
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript',
-  '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+  '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json',
+  '.woff': 'font/woff', '.woff2': 'font/woff2', '.txt': 'text/plain' };
 async function asset(path) {
   const file = path === '/' ? '/index.html' : ['/app', '/subscriptions', '/webmail'].includes(path) ? path + '.html' : path;
   try {

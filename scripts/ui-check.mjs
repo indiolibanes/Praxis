@@ -138,7 +138,7 @@ const browser = await chromium.launch({ executablePath: process.env.PRAXIS_TEST_
   args: ['--disable-background-networking', '--disable-component-update', '--disable-sync', '--no-first-run', '--no-default-browser-check'] });
 // The production policy and response headers, written out in full. A deliberate change to any of them is an edit here,
 // reviewed on purpose; a drift anywhere (a wider connect-src, a lost frame-ancestors, a new unsafe source) fails the suite.
-const policy = "default-src 'none'; manifest-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; " +
+const policy = "default-src 'none'; manifest-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; " +
   "base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'";
 // The mail reader may show remote images in messages; everything else stays identical.
 const webmailPolicy = policy.replace("img-src 'self' data:", "img-src 'self' data: https:");
@@ -170,7 +170,8 @@ async function assetCheck() {
   try {
     const [origin] = await timeLimit(Promise.race([listening, exited]), 15_000, 'Preview did not report its address');
     const types = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml',
-      '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+      '.png': 'image/png', '.webmanifest': 'application/manifest+json',
+      '.woff': 'font/woff', '.woff2': 'font/woff2', '.txt': 'text/plain' };
     const paths = builtAssets.map(name => '/assets/' + name);
     // Files the pages point to must be among the built ones.
     for (const path of referenced) assert.ok(paths.includes(path), 'Referenced but not built: ' + path);

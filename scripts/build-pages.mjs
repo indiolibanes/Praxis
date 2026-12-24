@@ -1,5 +1,5 @@
 import { build } from 'esbuild';
-import { copyFile, mkdir } from 'node:fs/promises';
+import { copyFile, mkdir, readdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
@@ -92,12 +92,15 @@ await Promise.all([
   copyFile(resolve(site, 'index.html'), resolve(output, 'subscriptions.html')),
   ...['gmail', 'icloud', 'outlook'].map(provider =>
     copyFile(resolve(site, 'mail-icons', provider + '.png'), resolve(output, 'assets', 'mail-' + provider + '.png'))),
+  ...(await readdir(resolve(site, 'fonts'))).map(name => copyFile(resolve(site, 'fonts', name), resolve(output, 'assets', name))),
+  copyFile(resolve(site, 'fonts.css'), resolve(output, 'home/fonts.css')),
   copyFile(resolve(site, '404.html'), resolve(output, '404.html')),
   copyFile(resolve(site, '_routes.json'), resolve(output, '_routes.json')),
   copyFile(resolve(root, 'docs/assets/praxis-mark.svg'), resolve(output, 'assets/mark.svg')),
   build({
-    stdin: { contents: "@import './shell.css';\n@import '../share/src/styles/praxis-workspace.css';\n@import './resume.css';\n@import './mail.css';\n@import './watchdog.css';\n@import './career-menu.css';\n@import './identity.css';" + matchWidths + '\n' + areaWeights, loader: 'css', resolveDir: site },
+    stdin: { contents: "@import './fonts.css';\n@import './shell.css';\n@import '../share/src/styles/praxis-workspace.css';\n@import './resume.css';\n@import './mail.css';\n@import './watchdog.css';\n@import './career-menu.css';\n@import './identity.css';" + matchWidths + '\n' + areaWeights, loader: 'css', resolveDir: site },
     bundle: true,
+    external: ['/assets/*'],
     outfile: resolve(output, 'assets/praxis.css'),
   }),
 ]);

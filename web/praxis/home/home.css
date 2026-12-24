@@ -1,11 +1,12 @@
+@import './fonts.css';
 :root { color-scheme: dark; --fg: #f8f0ff; --muted: #c7bada; --line: #edd4ff28; --gold: #e9c75b; }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
-body { margin: 0; color: var(--fg); background: radial-gradient(70rem 40rem at 50% -10rem, #4a2475, transparent 70%), #16121c; font: 1rem/1.65 system-ui, sans-serif; }
+body { margin: 0; color: var(--fg); background: radial-gradient(70rem 40rem at 50% -10rem, #4a2475, transparent 70%), #16121c; font: 1rem/1.65 'Praxis Atkinson', system-ui, sans-serif; }
 main { width: min(64rem, 100% - 2rem); margin: 0 auto; padding: 3rem 0; }
 .intro { display: grid; justify-items: center; text-align: center; gap: .5rem; }
-h1 { margin: 0; font: italic 700 clamp(3rem, 12vw, 5rem)/1.05 Georgia, serif; }
-h2 { margin: 4rem 0 1.25rem; text-align: center; font: 600 1.6rem Georgia, serif; }
+h1 { margin: 0; font: italic 400 clamp(3rem, 12vw, 5rem)/1.05 'Praxis Garamond', Georgia, serif; }
+h2 { margin: 4rem 0 1.25rem; text-align: center; font: 650 1.6rem 'Praxis Source Serif', Georgia, serif; }
 h3 { margin: 0 0 .35rem; font-size: 1.05rem; }
 p { margin: 0; }
 .overline { color: var(--gold); letter-spacing: .08em; }
