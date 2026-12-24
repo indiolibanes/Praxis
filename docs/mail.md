@@ -66,8 +66,9 @@ merges the newest page of each inbox and names any account that could not be
 read. While the tab is visible the list refreshes every two minutes and on
 return to the tab.
 
-Webmail supports Purelymail with prefilled servers, Gmail with an app password
-and approved custom IMAP/SMTP pairs, including Fastmail. Connect a mailbox with the
+Webmail supports Gmail with an app password and approved IMAP/SMTP pairs under
+the custom provider, which starts with Purelymail's servers prefilled; other
+pairs, including Fastmail, are entered manually. Connect a mailbox with the
 provider's app password and verify both transports before saving. iCloud
 Mail and Outlook are present in the catalog with onboarding disabled.
 Administrators can allow another pair, such as the user's Atomic provider

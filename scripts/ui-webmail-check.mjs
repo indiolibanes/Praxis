@@ -257,6 +257,7 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
       await click('.mail-empty .mail-primary');
       await wait('.mail-provider-list input[value=gmail]:enabled');
       await click('input[value=custom]');
+      await L('.mail-server-preset').selectOption('manual');
       await wait('.mail-servers input[type=checkbox]');
       assert.deepEqual(calls.map(([method,path]) => [method,path]),Array(3).fill(['GET','accounts']));
       assert.deepEqual(errors, []);
@@ -329,7 +330,7 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
       await click('.mail-receipt button:first-child');
       await wait('.mail-folder[aria-pressed=true]:nth-child(2)');
       await click('.mail-add');
-      await click('input[value=purelymail]');
+      await click('input[value=custom]');
       await L('.mail-credentials input[type=email]').fill('three@example.test');
       await L('.mail-credentials input[type=password]').first().fill('fixture');
       await click('.mail-add-another');
@@ -351,13 +352,15 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
         await click(provider === 'gmail' ? '.mail-empty button' : '.mail-add');
         await wait('.mail-provider-list');
         assert.equal(await L('.mail-provider-list input:disabled').count(), 2);
-        assert.equal(await L('.mail-provider-list input:focus').getAttribute('value'), 'purelymail');
+        assert.equal(await L('.mail-provider-list input:focus').getAttribute('value'), 'gmail');
         await record(provider + '-picker');
         await click('input[value=' + provider + ']');
         await L('.mail-credentials input[type=email]').fill(provider === 'gmail' ? account.email : other.email);
         const secret = L('.mail-credentials input[type=password]').first();
         await secret.fill('fixture');
         if (provider === 'custom') {
+          assert.equal(await L('.mail-server-preset').inputValue(), 'purelymail');
+          await L('.mail-server-preset').selectOption('manual');
           await L('.mail-servers input').nth(0).fill('imap.example.test');
           await L('.mail-servers input').nth(1).fill('smtp.example.test');
         }
