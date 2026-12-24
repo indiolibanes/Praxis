@@ -6,7 +6,7 @@ const copy = {
     cc:'Cc', bcc:'Cco', copies:'Cc e Cco', recipientsHint:'Separe vários endereços com vírgula (até 20 no total).', senderName:'Seu nome como remetente (opcional)',
     signature:'Assinatura por imagem', signatureAdd:'Escolher imagem', signatureUse:'Incluir nesta mensagem', signatureHint:'Fica salva neste navegador, para esta conta. PNG, JPEG, GIF ou WebP.', signatureBad:'Use uma imagem menor (até 200 KB depois de reduzida).',
     forward:'Encaminhar', forwarded:'Mensagem encaminhada', date:'Data', skipped:'Anexos não incluídos no encaminhamento (limite de tamanho):', refused:'Recusados pelo servidor:',
-    all:'Todas as caixas de entrada', unreadRecent:'não lidas entre as recentes', stale:'Não foi possível atualizar agora. A lista é das', partialAll:'Não foi possível atualizar:',
+    all:'Todas as caixas de entrada', unreadRecent:'não lidas entre as recentes', stale:'Não foi possível atualizar agora. A lista é das', partialAll:'Não foi possível atualizar:', expired:'Sua sessão expirou. Entre novamente para atualizar o correio.', signInAgain:'Entrar novamente',
     sentReceipt:'O servidor de envio aceitou a mensagem', copySaved:'Cópia em Enviados confirmada.', copyMissing:'Cópia em Enviados não confirmada.', openSent:'Abrir Enviados', dismiss:'Dispensar',
     addAnother:'Conectar e adicionar outra', server:'Servidor', otherServer:'Outro servidor', added:'Conta conectada:', purelymailHint:'Servidores já preenchidos. Informe o endereço e a senha (senha de aplicativo, se usar verificação em duas etapas).',
     heading:'Correio', new:'Escrever', add:'Adicionar conta', manage:'Gerenciar contas', accounts:'Contas', folders:'Pastas',
@@ -44,7 +44,7 @@ const copy = {
     cc:'Cc', bcc:'Bcc', copies:'Cc and Bcc', recipientsHint:'Separate several addresses with commas (up to 20 in total).', senderName:'Your sender name (optional)',
     signature:'Image signature', signatureAdd:'Choose image', signatureUse:'Include in this message', signatureHint:'Saved in this browser for this account. PNG, JPEG, GIF or WebP.', signatureBad:'Use a smaller image (up to 200 KB after resizing).',
     forward:'Forward', forwarded:'Forwarded message', date:'Date', skipped:'Attachments left out of the forward (size limit):', refused:'Refused by the server:',
-    all:'All inboxes', unreadRecent:'unread among recent messages', stale:'Could not refresh just now. This list is from', partialAll:'Could not refresh:',
+    all:'All inboxes', unreadRecent:'unread among recent messages', stale:'Could not refresh just now. This list is from', partialAll:'Could not refresh:', expired:'Your session expired. Sign in again to refresh your mail.', signInAgain:'Sign in again',
     sentReceipt:'The mail server accepted the message', copySaved:'Copy in Sent confirmed.', copyMissing:'Copy in Sent not confirmed.', openSent:'Open Sent', dismiss:'Dismiss',
     addAnother:'Connect and add another', server:'Server', otherServer:'Other server', added:'Account connected:', purelymailHint:'Servers are prefilled. Enter the address and password (an app password if you use two-step verification).',
     heading:'Mail', new:'Compose', add:'Add account', manage:'Manage accounts', accounts:'Accounts', folders:'Folders',
@@ -81,7 +81,7 @@ const copy = {
     cc:'Cc', bcc:'Ccn', copies:'Cc e Ccn', recipientsHint:'Separa più indirizzi con virgole (fino a 20 in totale).', senderName:'Il tuo nome come mittente (facoltativo)',
     signature:'Firma con immagine', signatureAdd:'Scegli immagine', signatureUse:'Includi in questo messaggio', signatureHint:'Salvata in questo browser per questo account. PNG, JPEG, GIF o WebP.', signatureBad:'Usa un’immagine più piccola (fino a 200 KB dopo il ridimensionamento).',
     forward:'Inoltra', forwarded:'Messaggio inoltrato', date:'Data', skipped:'Allegati esclusi dall’inoltro (limite di dimensione):', refused:'Rifiutati dal server:',
-    all:'Tutte le caselle in arrivo', unreadRecent:'non letti tra i recenti', stale:'Impossibile aggiornare ora. L’elenco è delle', partialAll:'Impossibile aggiornare:',
+    all:'Tutte le caselle in arrivo', unreadRecent:'non letti tra i recenti', stale:'Impossibile aggiornare ora. L’elenco è delle', partialAll:'Impossibile aggiornare:', expired:'La sessione è scaduta. Accedi di nuovo per aggiornare la posta.', signInAgain:'Accedi di nuovo',
     sentReceipt:'Il server di invio ha accettato il messaggio', copySaved:'Copia in Inviati confermata.', copyMissing:'Copia in Inviati non confermata.', openSent:'Apri Inviati', dismiss:'Chiudi',
     addAnother:'Collega e aggiungine un altro', server:'Server', otherServer:'Altro server', added:'Account collegato:', purelymailHint:'Server già compilati. Inserisci indirizzo e password (password per app se usi la verifica in due passaggi).',
     heading:'Posta', new:'Scrivi', add:'Aggiungi account', manage:'Gestisci account', accounts:'Account', folders:'Cartelle',
@@ -173,6 +173,7 @@ const errors = {
 };
 export const code=(error:unknown)=>String((error as {code?:string})?.code);
 const descriptions:Record<string,string>={...messages,...errors};
+export const signedOut=(error:unknown)=>['authentication_required','invalid_session','session_expired'].includes(code(error));
 export const explain=(error:unknown)=>descriptions[code(error)]||s.loadError;
 export function api<T = unknown>(route:string,method='GET',data?:object){
  return requestPraxis<T>(base+route,{method,referrerPolicy:'same-origin',...(data?{headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})});
