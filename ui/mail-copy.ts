@@ -175,8 +175,17 @@ export const code=(error:unknown)=>String((error as {code?:string})?.code);
 const descriptions:Record<string,string>={...messages,...errors};
 export const signedOut=(error:unknown)=>['authentication_required','invalid_session','session_expired'].includes(code(error));
 export const explain=(error:unknown)=>descriptions[code(error)]||s.loadError;
-export function api<T = unknown>(route:string,method='GET',data?:object){
- return requestPraxis<T>(base+route,{method,referrerPolicy:'same-origin',...(data?{headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})});
+// A mail server now and then refuses one read and answers the next. Only reads are repeated:
+// a write that failed may still have happened.
+const transient=['operation_failed','mail_server_unavailable','service_unavailable'];
+export async function api<T = unknown>(route:string,method='GET',data?:object){
+ const send=()=>requestPraxis<T>(base+route,{method,referrerPolicy:'same-origin',...(data?{headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})});
+ try{return await send();}
+ catch(error){
+  if(method!=='GET'||!transient.includes(code(error)))throw error;
+  await new Promise(resolve=>setTimeout(resolve,700));
+  return send();
+ }
 }
 export type Account={id:string;email:string;label:string;provider:string};
 export type Folder={path:string;specialUse?:string;name:string};
