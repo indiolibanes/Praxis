@@ -1,6 +1,8 @@
 :root {
-  --font-reading: system-ui, sans-serif;
-  --font-mono: ui-monospace, monospace;
+  --font-reading: 'Praxis Atkinson', system-ui, sans-serif;
+  --font-title: 'Praxis Garamond', Georgia, serif;
+  --font-section: 'Praxis Source Serif', Georgia, serif;
+  --font-mono: 'Praxis Plex Mono', ui-monospace, monospace;
   --radius-block: .75rem;
   --radius-control: .75rem;
   --radius-panel: 1.25rem;
@@ -18,7 +20,9 @@
   --motion-emphasized: cubic-bezier(.2, .8, .2, 1);
 }
 *, *::before, *::after { box-sizing: border-box; }
-body { margin: 0; line-height: 1.5; }
+body { margin: 0; line-height: 1.5; font-family: var(--font-reading); }
+button, input, select, textarea { font-family: var(--font-reading); }
+code, kbd, pre, samp { font-family: var(--font-mono); }
 [hidden] { display: none !important; }
 .praxis-body { padding-bottom: 3rem; }
 .praxis-brand { display: flex; align-items: center; gap: 1rem; }

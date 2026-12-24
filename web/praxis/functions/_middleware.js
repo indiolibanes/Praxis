@@ -14,8 +14,17 @@ import { mailApi } from "../mail-api.mjs";
 import { updatesApi } from "../updates-api.mjs";
 import { watchdogApi } from "../watchdog-api.mjs";
 import { workspaceMailApi } from "../mail-workspace-api.mjs";
+const publicFonts = /* @__PURE__ */ new Set([
+  "/assets/font-atkinson-bold.woff",
+  "/assets/font-atkinson-regular.woff",
+  "/assets/font-garamond-italic-ext-latin.woff2",
+  "/assets/font-garamond-italic-latin.woff2",
+  "/assets/font-plex-mono-ext-latin.woff2",
+  "/assets/font-plex-mono-latin.woff2",
+  "/assets/font-source-serif.woff"
+]);
 const policies = {
-  "Content-Security-Policy": "default-src 'none'; manifest-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'",
+  "Content-Security-Policy": "default-src 'none'; manifest-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'",
   "Permissions-Policy": "camera=(), microphone=(), geolocation=()"
 };
 export async function onRequest(context) {
@@ -26,7 +35,7 @@ export async function onRequest(context) {
   const api = url.pathname.startsWith("/api/");
   const read = request.method === "GET" || request.method === "HEAD";
   const welcome = url.pathname === "/" && !url.search;
-  const publicFile = url.pathname === "/home/home.css" || url.pathname === "/home/mark.svg";
+  const publicFile = ["/home/home.css", "/home/fonts.css", "/home/mark.svg"].includes(url.pathname) || publicFonts.has(url.pathname);
   const moved = url.pathname === "/" && !welcome;
   if (read && praxisProduction(env, url.origin) && (welcome || publicFile || moved)) {
     if (moved) {
