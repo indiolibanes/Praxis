@@ -10,11 +10,12 @@ const reply = (status, value) => Response.json(value, { status, headers });
 function workspaceRequest(input) {
   if (!/^acct_[\w-]{1,120}$/.test(input.account || "") || !webmailActions.has(input.action)) throw new TypeError();
   const { email, provider, settings } = input.box;
+  const query = input.action === "search-messages" && input.query.q === void 0 ? { ...input.query, q: input.query.search } : input.query;
   return {
     account: input.account,
     action: input.action,
     box: mailboxInput({ ...settings, email, provider, label: "" }),
-    query: folderQuery(input.action, input.query)
+    query: folderQuery(input.action, query)
   };
 }
 export function createMailGateway(config, adapters = { imap: readImap, jmap: readJmap }, workspace = createWorkspaceMail()) {
