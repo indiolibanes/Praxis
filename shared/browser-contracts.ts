@@ -2,6 +2,7 @@
 export interface Session {
   watchdog?: boolean;
   mailLinks?: boolean;
+  updates?: boolean;
   roles: { praxis?: string };
   account?: { email?: string };
   readOnly: boolean;

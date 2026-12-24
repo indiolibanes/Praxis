@@ -15,7 +15,7 @@ import { Install } from './Install';
 // Hydrate the static fallback, including its formatting text nodes.
 const line = (spaces: number) => '\n' + ' '.repeat(spaces);
 
-const Navigation = memo(function Navigation({ watch, mail }: { mail: string | undefined; watch?: typeof import('./Watchdog') | undefined }) {
+const Navigation = memo(function Navigation({ watch, mail, updates }: { updates: boolean; mail: string | undefined; watch?: typeof import('./Watchdog') | undefined }) {
   const [expanded, setExpanded] = useState(false);
   const [narrow, setNarrow] = useState(false);
   useLayoutEffect(() => {
@@ -79,6 +79,7 @@ const Navigation = memo(function Navigation({ watch, mail }: { mail: string | un
       {line(8)}
     </details>
     {line(8)}<a href="/subscriptions" data-praxis-watchdog="" hidden={!watch} aria-current={watch ? 'page' : undefined}><span aria-hidden="true">◷</span>Assinaturas</a>
+    {updates && <>{line(8)}<a href="/?view=updates" aria-current={view === 'updates' ? 'page' : undefined}><span aria-hidden="true">↻</span>Apps</a></>}
     {line(8)}<a href="/webmail" aria-current={mail ? "page" : undefined}><span aria-hidden="true">✉</span>{mail || 'Correio'}</a>
     {line(8)}<a href="/?view=integrations"><span aria-hidden="true">⇄</span>Integrações</a>
     {line(6)}
@@ -89,7 +90,7 @@ const params = new URLSearchParams(location.search);
 const requested = params.get('view') || 'overview';
 // Unrecognized views have always opened the overview.
 const view = ['history', 'knowledge', 'documents', 'integrations', 'applications', 'opportunities',
-  'limits', 'accounts', 'resume', 'radar', 'mail'].includes(requested) ? requested : 'overview';
+  'limits', 'accounts', 'resume', 'radar', 'mail', 'updates'].includes(requested) ? requested : 'overview';
 const selected = params.get('app');
 // Self-service writes follow the role, not the global readOnly flag: an owner or member edits their own profile,
 // photo and résumé; a reader or an unknown role gets no write control (owner decision, stage 6).
@@ -110,6 +111,7 @@ function Shell({ host }: { host: HTMLElement }) {
     limits: typeof import('./LimitsLab') | undefined;
     accounts: typeof import('./Accounts') | undefined;
     resume: typeof import('./Resume') | undefined;
+    updates: typeof import('./Updates') | undefined;
     radarPage?: { module: RadarModule; data: Awaited<ReturnType<RadarModule['loadRadar']>> };
     detail: unknown;
   }>();
@@ -117,6 +119,7 @@ function Shell({ host }: { host: HTMLElement }) {
   const [mail, setMail] = useState<typeof import("./Webmail")>();
   const [watch, setWatch] = useState<typeof import('./Watchdog')>();
   const [writable, setWritable] = useState(false);
+  const [updates, setUpdates] = useState(false);
   const [error, setError] = useState('');
   const fail = useCallback((reason: unknown) => {
     host.querySelector('[data-praxis-results]')?.classList.remove('praxis-enter');
@@ -133,6 +136,7 @@ function Shell({ host }: { host: HTMLElement }) {
         document.title = module.heading + ' · Praxis';
         setMail(module);
         void getVaultSession().then(session => {
+          if (session.updates) setUpdates(true);
           if (session.mailLinks) setAccess(writer(session) ? "writer" : "reader");
         }).catch(() => {});
       }).catch(fail);
@@ -143,7 +147,7 @@ function Shell({ host }: { host: HTMLElement }) {
         document.body.classList.add('watchdog-page');
         document.documentElement.lang = module.lang;
         document.title = module.label('title') + ' · Praxis';
-        void getVaultSession().catch(() => {});
+        void getVaultSession().then(session => { if (session.updates) setUpdates(true); }).catch(() => {});
         setWatch(module);
       }).catch(fail);
       return;
@@ -172,11 +176,16 @@ function Shell({ host }: { host: HTMLElement }) {
     const limitsModule = view === 'limits' ? import('./LimitsLab') : Promise.resolve(undefined);
     const accountsModule = view === 'accounts' ? import('./Accounts') : Promise.resolve(undefined);
     const resumeModule = view === 'resume' ? import('./Resume') : Promise.resolve(undefined);
+    const updatesModule = view === 'updates' ? import('./Updates') : Promise.resolve(undefined);
     const radarModule = radar ? import('./Radar') : Promise.resolve(undefined);
-    Promise.all([sessionRequest, data, detailRequest, routeModule, opportunitiesModule, limitsModule, accountsModule, resumeModule, radarModule]).then(
-      async ([session, items, detail, applicationRoutes, opportunities, limits, accounts, resume, module]) => {
+    Promise.all([sessionRequest, data, detailRequest, routeModule, opportunitiesModule, limitsModule, accountsModule, resumeModule, radarModule, updatesModule]).then(
+      async ([session, items, detail, applicationRoutes, opportunities, limits, accounts, resume, module, updates]) => {
         if (!session.roles.praxis) throw { code: 'collection_denied' };
-        const base = { session, items, section, applicationRoutes, opportunities, limits, accounts, resume, detail };
+        if (session.updates) {
+          setUpdates(true);
+          if (view === 'updates') document.title = 'Atualizações · Praxis';
+        }
+        const base = { session, items, section, applicationRoutes, opportunities, limits, accounts, resume, updates, detail };
         if (module && session.personalRadar === true && session.roles.praxis === 'member') {
           document.title = 'Radar Pessoal · Praxis';
           host.querySelector('[data-praxis-radar]')!.setAttribute('aria-current', 'page');
@@ -209,7 +218,7 @@ function Shell({ host }: { host: HTMLElement }) {
       {line(4)}
     </header>
     {line(4)}<div className="praxis-body">
-      {line(6)}<Navigation mail={mail?.heading} watch={watch} />
+      {line(6)}<Navigation mail={mail?.heading} watch={watch} updates={updates} />
       {line(6)}<p data-praxis-message="" role="status" hidden={(!!mail || !!watch) && !error}>{error || notice || (page ? '' : 'Consultando a Praxis…')}</p>
       {line(6)}<div data-praxis-actions="" hidden={radar || !error}><a href="/cdn-cgi/access/logout">Renovar sessão</a> · <a href="">Tentar novamente</a></div>
       {line(6)}<section data-praxis-results="" lang={mail?.lang} className={page?.radarPage ? 'praxis-radar' : undefined} aria-label="Conteúdo da Praxis">
@@ -226,6 +235,9 @@ function Shell({ host }: { host: HTMLElement }) {
             : <page.limits.LimitsReadOnly section={page.section} />)}
           {page.accounts && <page.accounts.Accounts section={page.section} writer={writer(page.session)} fail={fail} />}
           {page.resume && <page.resume.Resume section={page.section} writer={writer(page.session)} fail={fail} />}
+          {page.updates && (page.session.updates && page.session.account?.email
+            ? <page.updates.Updates section={page.section} account={page.session.account.email} />
+            : <p>Atualizações não estão habilitadas para esta conta.</p>)}
           {view === 'overview' && <Overview items={page.items} section={page.section} />}
           {view === 'history' && <History section={page.section} fail={fail} />}
           {view === 'integrations' && <Integrations section={page.section} owner={page.session.roles.praxis === 'owner'} fail={fail} />}

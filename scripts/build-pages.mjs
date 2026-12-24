@@ -32,13 +32,14 @@ const routeEntries = new Map([
   ['./Webmail', './webmail-view.js'],
   ['./Watchdog', './subscriptions.js'],
   ['./Radar', './personal-radar.js'],
+  ['./Updates', './updates.js'],
 ]);
 const fixedReactImports = {
   name: 'fixed-react-imports',
   setup(build) {
     build.onResolve({ filter: /^(react|react\/jsx-runtime|react-dom\/client)$/ }, () =>
       ({ path: './standalone-runtime.js', external: true }));
-    build.onResolve({ filter: /^\.\/(ApplicationRoutes|Opportunities|Handoff|LimitsLab|Accounts|Resume|Webmail|Watchdog|Radar|radar-extract)$/ }, ({ kind, path }) =>
+    build.onResolve({ filter: /^\.\/(ApplicationRoutes|Opportunities|Handoff|LimitsLab|Accounts|Resume|Webmail|Watchdog|Radar|Updates|radar-extract)$/ }, ({ kind, path }) =>
       kind === 'dynamic-import' ? { path: routeEntries.get(path), external: true } : null);
   },
 };
@@ -78,6 +79,7 @@ await Promise.all([
       'webmail-view': resolve(root, 'ui/Webmail.tsx'),
       subscriptions: resolve(root, 'ui/Watchdog.tsx'),
       'personal-radar': resolve(root, 'ui/Radar.tsx'),
+      updates: resolve(root, 'ui/Updates.tsx'),
     },
     plugins: [fixedReactImports],
   }),
