@@ -11,7 +11,8 @@ export function renderMailContent(
 ) {
   const nodes = mailNodes(html);
   let blocked = false;
-  let images = 0;
+  let embeddedImages = 0;
+  let remoteImages = 0;
   function append(target: HTMLElement | DocumentFragment, entries: Part[]) {
     for (const node of entries) {
       if ('text' in node) {
@@ -28,9 +29,10 @@ export function renderMailContent(
         (element as HTMLAnchorElement).referrerPolicy = 'no-referrer';
       }
       if (node.tag === 'img') {
-        if (++images > 16) continue;
         const source = node.attrs.src!;
         const embedded = source.startsWith('cid:');
+        // Embedded images are fetched through the gateway, so their limit stays lower.
+        if (embedded ? ++embeddedImages > 16 : ++remoteImages > 64) continue;
         if (!embedded && !external) blocked = true;
         const src = embedded
           ? inline(source.slice(4))

@@ -132,6 +132,9 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
       u = new URL(req.url()),
       method = req.method();
     if (u.origin !== origin) {
+      // The hostile fixtures' two plain images load like any other; nothing else from there may.
+      if (req.resourceType() === 'image' && /^https:\/\/fixture\.example\.org\/(track|pixel)$/.test(u.href) && !req.headers().referer)
+        return route.fulfill({ body: pixel, contentType: 'image/png' });
       if (external && u.href === 'https://images.example.org/a.png' && !req.headers().referer)
         return route.fulfill({ body: pixel, contentType: 'image/png' });
       errors.push(u.href);
@@ -184,7 +187,10 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
           uidValidity: '42',
         };
       } else if (/messages\/\d+$/.test(path))
-        json = dated(Number(path.split('/').pop()), { cc: [{ address: 'third@example.test' }] });
+        json = dated(Number(path.split('/').pop()), {
+          cc: [{ address: 'third@example.test' }],
+          ...(u.searchParams.get('folder') === 'Junk' ? { html: '<p>Prize</p><img src="https://images.example.org/a.png">' } : {}),
+        });
       else errors.push(path);
     } else if (group === 'account-recovery' && path === 'accounts' && method === 'GET') {
       status = [503,404,200][calls.length - 1] ?? 500;
@@ -355,6 +361,12 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
       await click('.mail-search-clear');
       await shows([9]);
       assert.equal(await L('.mail-search input').inputValue(), '');
+      // Junk keeps remote images until the person asks, so spam cannot confirm the address.
+      await click('.mail-folder[data-kind=spam]');
+      await shows([2, 1]);
+      await L('.mail-row').first().click();
+      await wait('.mail-external-images button');
+      assert.equal(await L('.mail-body-text img').count(), 0);
       await click('.mail-folder:has-text("' + { 'pt-BR': 'Lixeira', en: 'Trash', it: 'Cestino' }[locale] + '")');
       await shows([2, 1]);
       await L('.mail-row').first().click();
@@ -569,18 +581,14 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
             '<img src="cid:x">'.repeat(20),
           attachments: [{ name: 'x.png', cid: 'x', imageType: 'image/png', index: 0 }],
         };
-        await open();
-        assert.equal(await L('.mail-body-text img[src^=https]').count(), 0, 'remote image before consent');
-        await wait('.mail-external-images button');
-        await record('blocked');
-        assert.equal(await L('.mail-body-text img').count(), 15);
         external = true;
-        await click('.mail-external-images button');
-        await wait('.mail-body-text img:nth-of-type(16)');
-        assert.equal(await L('.mail-body-text img').count(), 16);
+        await open();
+        // Remote images load with the message, still without a referrer.
+        await wait('.mail-body-text img:nth-of-type(17)');
+        assert.equal(await L('.mail-body-text img').count(), 17);
         assert.equal(
           await L('.mail-body-text img[referrerpolicy=no-referrer][loading=lazy][decoding=async]').count(),
-          16,
+          17,
         );
         assert.equal(await L('.mail-body-text a').getAttribute('rel'), 'noopener noreferrer');
         await record('allowed');
@@ -614,7 +622,7 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
           await open(i % 2);
           assert.equal(
             await L(
-              '.mail-body-text :is(script,iframe,object,form,meta,base,svg,img,[onerror],[style*=fixed],[style*=url])',
+              '.mail-body-text :is(script,iframe,object,form,meta,base,svg,[onerror],[style*=fixed],[style*=url])',
             ).count(),
             0,
           );

@@ -136,8 +136,10 @@ renders a limited set of HTML elements, styles and links. Embedded images use
 the same authorized mailbox, folder validity and message ID as downloads.
 Only signature-checked PNG, JPEG, GIF and WebP files up to 2 MiB can be shown
 inline. Other files are served as opaque downloads from messages up to 8 MiB.
-HTTPS images from other hosts require a separate choice in each message.
-The browser then contacts the image host directly without a referrer.
+HTTPS images from other hosts load when a message opens, except in the Junk
+folder, where they wait for a choice in each message. The browser contacts the
+image host directly without a referrer, so the sender can learn that the
+message was opened. Formatted mail is shown on a white page in either theme.
 
 A message accepts up to 20 recipients across To, Cc and Bcc; Bcc addresses are
 only in the SMTP envelope, so the Sent copy does not list them. The sender name

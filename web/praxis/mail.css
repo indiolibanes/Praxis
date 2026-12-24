@@ -271,11 +271,15 @@ html[data-mail-view] body {
 }
 
 .mail-rich-content { white-space: normal; overflow: auto; }
+/* Senders write HTML mail for a white page, so it keeps one in either theme. */
+.mail-rich-content:not(:empty) { background: #fff; color: #1f1f1f; color-scheme: light; padding: clamp(.75rem, 2.5vw, 1.25rem); border: 1px solid #d9d9e0; border-radius: .9rem; line-height: 1.55; }
 .mail-rich-content pre { white-space: pre-wrap; }
-.mail-rich-content img { display: block; max-width: 100%; max-height: 32rem; object-fit: contain; margin: .65rem 0; }
-.mail-rich-content a { color: var(--nx-link); text-decoration: underline; }
+.mail-rich-content img { display: inline-block; vertical-align: middle; max-width: 100%; height: auto; }
+.mail-rich-content a { color: #0b57d0; text-decoration: underline; }
 .mail-rich-content table { border-collapse: collapse; max-width: 100%; }
-.mail-rich-content td,.mail-rich-content th { padding: .4rem; border: 1px solid var(--mail-line); }
+.mail-rich-content td,.mail-rich-content th { padding: .2rem; }
+/* Only data tables, those with headings, get lines; layout tables stay clean. */
+.mail-rich-content table:has(> * > tr > th) > * > tr > :is(td,th) { padding: .4rem; border: 1px solid #c9c9d1; }
 .mail-image-controls { margin-top: .7rem; }
 .mail-external-images { margin-top: .5rem; }
 .mail-external-images p { font-size: .85rem; margin: .25rem 0 .5rem; }

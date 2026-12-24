@@ -896,6 +896,7 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
                   compose={compose}
                   toggle={(button) => toggle(reading, button)}
                   own={active?.email ?? ''}
+                  junk={role === 'junk'}
                   filing={
                     openRow && (
                       <MailActions

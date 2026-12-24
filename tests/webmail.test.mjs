@@ -267,6 +267,15 @@ test('message markup preserves formatting and drops active content and unapprove
   assert.equal(serializeMail(mailNodes(outgoing,{outgoingCids:new Set(['good@praxis.invalid'])})),outgoing);
 });
 
+test('received mail keeps cell colors and image widths that readability depends on', () => {
+  const out = serializeMail(mailNodes('<table><tr><td bgcolor="#0B57D0" style="color:rgb(255, 255, 255)">Go</td>' +
+    '<td bgcolor="url(x)" style="color:rgb(1,2)">No</td></tr></table>' +
+    '<img src="https://remote.example.com/a.png" width="24"><img src="https://remote.example.com/b.png" width="100%">'));
+  assert.match(out, /color:rgb\(255, 255, 255\);background-color:#0b57d0/);
+  assert.doesNotMatch(out, /url\(|rgb\(1,2\)|100%/);
+  assert.match(out, /a\.png" alt="" width="24"/);
+});
+
 test('iCloud preset verifies and persists safely in the existing mailbox schema', async () => {
   const db = d1();
   db.sql.exec(readFileSync(new URL('../migrations/0010_webmail.sql',import.meta.url),'utf8'));
