@@ -57,12 +57,12 @@ test('the compiler rejects the mistakes a React bridge is most likely to contain
 import { createRoot } from 'react-dom/client';
 import { Documents } from '${mount}';
 export function Probe() { useLayoutEffect(() => () => undefined, []); return null; }
-createRoot(document.body).render(<Documents section={document.body} />);`],
+createRoot(document.body).render(<Documents section={document.body} writer={true} />);`],
       'official.tsx': [0, `import { StrictMode, useState } from 'react';
 export function Probe() { const [n] = useState(1); return <StrictMode><div>{n}</div></StrictMode>; }`],
       'bad-jsx.tsx': ['TS2322', `export const a = <div tabIndex="wrong" />;`],
-      'missing-prop.tsx': ['TS2741', `import { Documents } from '${mount}';\nexport const a = <Documents />;`],
-      'null-section.tsx': ['TS2322', `import { Documents } from '${mount}';\nexport const a = <Documents section={null} />;`],
+      'missing-prop.tsx': ['TS2741', `import { Documents } from '${mount}';\nexport const a = <Documents writer={true} />;`],
+      'null-section.tsx': ['TS2322', `import { Documents } from '${mount}';\nexport const a = <Documents section={null} writer={true} />;`],
       'bad-container.tsx': ['TS2345', `import { createRoot } from 'react-dom/client';\ncreateRoot('not an element');`],
       'bad-effect.tsx': ['TS2322', `import { useLayoutEffect } from 'react';\nexport function P() { useLayoutEffect(() => 5, []); return null; }`],
       'bad-component.tsx': ['TS2786', `function Bad() { return { invalid: true }; }\nexport const a = <Bad />;`],

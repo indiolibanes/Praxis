@@ -114,6 +114,7 @@ export async function guardShare(context: AccessContext, accessPlugin: AccessPlu
             && pathname === '/api/praxis/v1/draft-suggestion' && env.PRAXIS_APPLICATIONS_OWNER_WRITE === 'true';
           const profileWrite = standalone && writer && request.method === 'PUT'
             && ['/api/praxis/v1/me/profile', '/api/praxis/v1/me/photo', '/api/praxis/v1/me/resume'].includes(pathname);
+          const documentsWrite = standalone && writer && ((request.method === 'POST' && pathname === '/api/praxis/v1/documents') || (request.method === 'DELETE' && /^\/api\/praxis\/v1\/documents\/[a-f0-9-]{36}$/.test(pathname)));
           const ownerAccountsWrite = standalone && role === 'owner'
             && ((request.method === 'POST' && pathname === '/api/praxis/v1/accounts')
               || (request.method === 'PATCH' && /^\/api\/praxis\/v1\/accounts\/acct_[a-zA-Z0-9_-]{1,120}$/.test(pathname)));
@@ -132,7 +133,7 @@ export async function guardShare(context: AccessContext, accessPlugin: AccessPlu
           const financialWrite = standalone && writer && env.PRAXIS_WATCHDOG_ENABLED === 'true'
             && pathname.startsWith(watchdogPrefix)
             && watchdogWrite(request.method, pathname.slice(watchdogPrefix.length).replace(/\/$/,''));
-          if (!reading && readOnly && !ownerFeedWrite && !ownerLifecycleWrite && !draftSuggestion && !profileWrite
+          if (!reading && readOnly && !ownerFeedWrite && !ownerLifecycleWrite && !draftSuggestion && !profileWrite && !documentsWrite
             && !ownerRadarSync && !radarWrite && !ownerAccountsWrite && !mailWrite && !financialWrite && !labWrite && !mailLinkWrite) return denied(405, 'read_only');
           if (!reading && !writer) return denied(403, 'write_denied');
           if (env.PRAXIS_ENABLED !== 'true' || !env.PRAXIS_DB) return denied(503, 'service_unavailable');
