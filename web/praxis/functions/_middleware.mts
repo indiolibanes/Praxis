@@ -10,6 +10,7 @@ import { onRequest as opportunities } from '../../share/functions/api/praxis-opp
 import { syncOpportunityFeed } from '../sync.mjs';
 import { radarApi } from '../radar-api.mjs';
 import { mailApi } from '../mail-api.mjs';
+import { updatesApi } from '../updates-api.mjs';
 import { watchdogApi } from '../watchdog-api.mjs';
 import { workspaceMailApi } from '../mail-workspace-api.mjs';
 
@@ -17,7 +18,7 @@ import type { AccessContext, AccessPlugin } from '../../../src/access-types';
 import type { Inbox } from '../sync.mjs';
 
 type Environment = AccessContext['env'] & Parameters<typeof radarApi>[1] &
-  Parameters<typeof watchdogApi>[1] & Parameters<typeof workspaceMailApi>[1] & {
+  Parameters<typeof watchdogApi>[1] & Parameters<typeof updatesApi>[1] & Parameters<typeof workspaceMailApi>[1] & {
     PRAXIS_CURATOR_INBOX?: Inbox;
   };
 type PagesContext = AccessContext & { env: Environment };
@@ -30,7 +31,7 @@ const policies = {
 export async function onRequest(context: PagesContext) {
   const { request, env } = context;
   const url = new URL(request.url);
-  const apiRoute = /^\/api\/(praxis|praxis-opportunities|praxis-radar|praxis-mail|praxis-watchdog|praxis-limits|praxis-mail-links)\/v1\/([a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*)\/?$/.exec(url.pathname);
+  const apiRoute = /^\/api\/(praxis|praxis-opportunities|praxis-radar|praxis-mail|praxis-watchdog|praxis-limits|praxis-mail-links|praxis-updates)\/v1\/([a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*)\/?$/.exec(url.pathname);
   const webmailRoute = /^\/api\/praxis-mail\/v2\/([a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*)\/?$/.exec(url.pathname);
   const api = url.pathname.startsWith('/api/');
   const response = await guardShare({
@@ -48,6 +49,7 @@ export async function onRequest(context: PagesContext) {
         if (area === 'praxis-radar') return radarApi(request, env, identity, path);
         if (area === 'praxis-mail-links') return mailLinksApi(request, env, identity);
         if (area === 'praxis-limits') return limitsApi(request, env, identity);
+        if (area === 'praxis-updates') return updatesApi(request, env, identity);
         if (area === 'praxis-watchdog') return watchdogApi(request, env, identity, path);
         if (area === 'praxis-mail') return mailApi(request, env, identity, path);
         if (area === 'praxis' && path === 'session' && request.method === 'GET') {
@@ -56,6 +58,7 @@ export async function onRequest(context: PagesContext) {
             ...(personalRadarEnabled(env, identity) ? {personalRadar:true} : {}),
             ...(env.PRAXIS_MAIL_LINKS_ENABLED === 'true' && env.PRAXIS_WEBMAIL_ENABLED === 'true' ? {mailLinks:true} : {}),
             ...(env.PRAXIS_WATCHDOG_ENABLED === 'true' ? {watchdog:true} : {}),
+            ...(env.PRAXIS_UPDATES_ENABLED === 'true' ? {updates:true} : {}),
           });
         }
         if (area === 'praxis-opportunities' && path === 'sync' && request.method === 'POST') {

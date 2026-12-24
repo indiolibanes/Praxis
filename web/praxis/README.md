@@ -61,3 +61,10 @@ Praxis** or their browser's install menu. Keep the existing manifest URL
 and ID so browsers can recognize earlier Personal Radar installs. The
 installed app opens the signed-in workspace online and does not use an
 offline cache for private data.
+
+Set `PRAXIS_UPDATES_ENABLED=true` to show the update watch (`?view=updates`).
+It asks GitHub, GitLab and Codeberg for the latest stable release of the apps
+a person lists, and links to Play Store apps without checking them. The list
+stays in that browser. GitHub limits anonymous requests by server address, so
+set the optional Pages secret `PRAXIS_UPDATES_GITHUB_TOKEN` (a token with no
+repository permissions) if checks report that limit.
