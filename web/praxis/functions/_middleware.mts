@@ -1,3 +1,4 @@
+import { documentsApi } from '../documents-api.mjs';
 import { mailLinksApi } from '../mail-links-api.mjs';
 import { limitsApi } from '../limits-api.mjs';
 import accessPlugin from '@cloudflare/pages-plugin-cloudflare-access';
@@ -43,6 +44,7 @@ export async function onRequest(context: PagesContext) {
         if (!apiRoute) return denied(404, 'not_found');
         const area = apiRoute[1]!;
         const path = apiRoute[2]!;
+        if (area === 'praxis' && (path === 'documents' || path.startsWith('documents/'))) return documentsApi(request, env, identity, path);
         if (area === 'praxis-radar') return radarApi(request, env, identity, path);
         if (area === 'praxis-mail-links') return mailLinksApi(request, env, identity);
         if (area === 'praxis-limits') return limitsApi(request, env, identity);

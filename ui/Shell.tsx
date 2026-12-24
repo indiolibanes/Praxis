@@ -229,7 +229,7 @@ function Shell({ host }: { host: HTMLElement }) {
           {view === 'overview' && <Overview items={page.items} section={page.section} />}
           {view === 'history' && <History section={page.section} fail={fail} />}
           {view === 'integrations' && <Integrations section={page.section} owner={page.session.roles.praxis === 'owner'} fail={fail} />}
-          {view === 'documents' && <Documents section={page.section} />}
+          {view === 'documents' && <Documents section={page.section} writer={writer(page.session)} />}
           {view === 'knowledge' && <Knowledge section={page.section} fail={fail} />}
         </Boundary>}
       </section>

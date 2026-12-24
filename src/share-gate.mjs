@@ -90,6 +90,7 @@ export async function guardShare(context, accessPlugin, { collection, api = fals
           const ownerLifecycleWrite = request.method === "POST" && pathname === "/api/praxis/v1/lifecycle" && writer && env.PRAXIS_APPLICATIONS_OWNER_WRITE === "true";
           const draftSuggestion = standalone && writer && request.method === "POST" && pathname === "/api/praxis/v1/draft-suggestion" && env.PRAXIS_APPLICATIONS_OWNER_WRITE === "true";
           const profileWrite = standalone && writer && request.method === "PUT" && ["/api/praxis/v1/me/profile", "/api/praxis/v1/me/photo", "/api/praxis/v1/me/resume"].includes(pathname);
+          const documentsWrite = standalone && writer && (request.method === "POST" && pathname === "/api/praxis/v1/documents" || request.method === "DELETE" && /^\/api\/praxis\/v1\/documents\/[a-f0-9-]{36}$/.test(pathname));
           const ownerAccountsWrite = standalone && role === "owner" && (request.method === "POST" && pathname === "/api/praxis/v1/accounts" || request.method === "PATCH" && /^\/api\/praxis\/v1\/accounts\/acct_[a-zA-Z0-9_-]{1,120}$/.test(pathname));
           const ownerRadarSync = standalone && request.method === "POST" && pathname === "/api/praxis-opportunities/v1/sync" && role === "owner" && env.PRAXIS_RADAR_SYNC === "true";
           const radarWrite = standalone && personalRadarEnabled(env, data.share) && (request.method === "PUT" && pathname === "/api/praxis-radar/v1/profile" || ["PUT", "DELETE"].includes(request.method) && pathname === "/api/praxis-radar/v1/resume");
@@ -97,7 +98,7 @@ export async function guardShare(context, accessPlugin, { collection, api = fals
           const mailLinkWrite = standalone && writer && env.PRAXIS_MAIL_LINKS_ENABLED === "true" && env.PRAXIS_WEBMAIL_ENABLED === "true" && linkWrite(request.method, pathname);
           const labWrite = standalone && writer && env.PRAXIS_LIMITS_ENABLED === "true" && limitsWrite(request.method, pathname);
           const financialWrite = standalone && writer && env.PRAXIS_WATCHDOG_ENABLED === "true" && pathname.startsWith(watchdogPrefix) && watchdogWrite(request.method, pathname.slice(watchdogPrefix.length).replace(/\/$/, ""));
-          if (!reading && readOnly && !ownerFeedWrite && !ownerLifecycleWrite && !draftSuggestion && !profileWrite && !ownerRadarSync && !radarWrite && !ownerAccountsWrite && !mailWrite && !financialWrite && !labWrite && !mailLinkWrite) return denied(405, "read_only");
+          if (!reading && readOnly && !ownerFeedWrite && !ownerLifecycleWrite && !draftSuggestion && !profileWrite && !documentsWrite && !ownerRadarSync && !radarWrite && !ownerAccountsWrite && !mailWrite && !financialWrite && !labWrite && !mailLinkWrite) return denied(405, "read_only");
           if (!reading && !writer) return denied(403, "write_denied");
           if (env.PRAXIS_ENABLED !== "true" || !env.PRAXIS_DB) return denied(503, "service_unavailable");
           const minute = Math.floor(now / 60);

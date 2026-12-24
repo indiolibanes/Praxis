@@ -52,7 +52,7 @@ const screens = {
   'handled': { headings: ['Oportunidades'], actions: [['link', 'Ocultar oportunidades tratadas']] },
   'history': { headings: ['Histórico de candidaturas'], actions: [] },
   'knowledge': { headings: ['Banco de respostas'], actions: [] },
-  'documents': { headings: ['Documentos', 'O que vem por aí'], actions: [['link', 'Abrir candidaturas']] },
+  'documents': { headings: ['Documentos', 'Acervo de documentos'], actions: [['link', 'Abrir candidaturas']] },
   'limits': { headings: ['Laboratório de limites'], actions: [['button', 'Salvar']] },
   'integrations': { headings: ['Integrações'], actions: [['link', 'Diagnóstico da Praxis']] },
   'accounts': { headings: ['Minha conta', 'Meu perfil', 'Convidar alguém'], actions: [['button', 'Salvar foto']] },
