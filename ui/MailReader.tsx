@@ -46,7 +46,9 @@ export function MailReader({
   toggle,
   own,
   filing,
+  junk,
 }: {
+  junk: boolean;
   own: string;
   filing: import('react').ReactNode;
   access: import('./mail-links').Access;
@@ -58,7 +60,7 @@ export function MailReader({
 }) {
   const body = useRef<HTMLDivElement>(null);
   const [formatted, format] = useState(true),
-    [external, allow] = useState(false),
+    [external, allow] = useState(!junk),
     [blocked, block] = useState(false);
   const reply = (m.replyTo?.[0] || m.from[0])?.address;
   // Everyone on the conversation except this mailbox, each once.

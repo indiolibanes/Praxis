@@ -6,8 +6,8 @@ const tags = new Set("a b blockquote br code div em h1 h2 h3 h4 hr i img li ol p
 const discard = /* @__PURE__ */ new Set(["applet", "audio", "button", "embed", "form", "iframe", "input", "math", "object", "script", "select", "style", "svg", "template", "textarea", "video"]);
 const voidTags = /* @__PURE__ */ new Set(["br", "hr", "img"]);
 const styles = {
-  color: /^(?:#[\da-f]{3}(?:[\da-f]{3})?|black|white|gray|red|blue|green|purple|navy|teal|maroon|orange)$/i,
-  "background-color": /^(?:#[\da-f]{3}(?:[\da-f]{3})?|black|white|gray|red|blue|green|purple|navy|teal|maroon|orange|transparent)$/i,
+  color: /^(?:#[\da-f]{3}(?:[\da-f]{3})?|rgb\(\d{1,3}, ?\d{1,3}, ?\d{1,3}\)|black|white|gray|red|blue|green|purple|navy|teal|maroon|orange)$/i,
+  "background-color": /^(?:#[\da-f]{3}(?:[\da-f]{3})?|rgb\(\d{1,3}, ?\d{1,3}, ?\d{1,3}\)|black|white|gray|red|blue|green|purple|navy|teal|maroon|orange|transparent)$/i,
   "font-size": /^(?:1[2-9]|[23]\d)px$/,
   "font-weight": /^(?:normal|bold|[1-9]00)$/,
   "font-style": /^(?:normal|italic)$/,
@@ -67,6 +67,7 @@ export function mailNodes(html, { outgoingCids } = {}) {
         if (!src || outgoingCids && (!src.startsWith("cid:") || !outgoingCids.has(src.slice(4)))) continue;
         clean.src = src;
         clean.alt = attrs.alt?.slice(0, 300) ?? "";
+        if (/^(?:[1-9]\d{0,2}|1[01]\d\d|1200)$/.test(attrs.width ?? "")) clean.width = attrs.width;
       } else if (tag === "a") {
         const href = url(attrs.href, false);
         if (href) clean.href = href;
@@ -78,6 +79,7 @@ export function mailNodes(html, { outgoingCids } = {}) {
       }
       if (["ltr", "rtl", "auto"].includes(attrs.dir)) clean.dir = attrs.dir;
       const styling = safeStyles(attrs.style);
+      if (!styling["background-color"] && styles["background-color"].test(attrs.bgcolor ?? "")) styling["background-color"] = attrs.bgcolor.toLowerCase();
       if (!styling["text-align"] && /^(?:left|right|center|justify)$/.test(attrs.align ?? "")) styling["text-align"] = attrs.align;
       result.push({ tag, attrs: clean, styling, children: visit(node.childNodes ?? [], depth + 1) });
     }
