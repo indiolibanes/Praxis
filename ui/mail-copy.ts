@@ -8,7 +8,7 @@ const copy = {
     forward:'Encaminhar', forwarded:'Mensagem encaminhada', date:'Data', skipped:'Anexos não incluídos no encaminhamento (limite de tamanho):', refused:'Recusados pelo servidor:',
     all:'Todas as caixas de entrada', unreadRecent:'não lidas entre as recentes', stale:'Não foi possível atualizar agora. A lista é das', partialAll:'Não foi possível atualizar:',
     sentReceipt:'O servidor de envio aceitou a mensagem', copySaved:'Cópia em Enviados confirmada.', copyMissing:'Cópia em Enviados não confirmada.', openSent:'Abrir Enviados', dismiss:'Dispensar',
-    addAnother:'Conectar e adicionar outra', added:'Conta conectada:', purelymailHint:'Servidores já preenchidos. Informe o endereço e a senha (senha de aplicativo, se usar verificação em duas etapas).',
+    addAnother:'Conectar e adicionar outra', server:'Servidor', otherServer:'Outro servidor', added:'Conta conectada:', purelymailHint:'Servidores já preenchidos. Informe o endereço e a senha (senha de aplicativo, se usar verificação em duas etapas).',
     heading:'Correio', new:'Escrever', add:'Adicionar conta', manage:'Gerenciar contas', accounts:'Contas', folders:'Pastas',
     inbox:'Caixa de entrada', sent:'Enviados', drafts:'Rascunhos', junk:'Spam', trash:'Lixeira', archive:'Arquivo',
     emptyAccounts:'Conecte sua primeira conta', accountsHint:'Reúna contas de diferentes provedores.',
@@ -46,7 +46,7 @@ const copy = {
     forward:'Forward', forwarded:'Forwarded message', date:'Date', skipped:'Attachments left out of the forward (size limit):', refused:'Refused by the server:',
     all:'All inboxes', unreadRecent:'unread among recent messages', stale:'Could not refresh just now. This list is from', partialAll:'Could not refresh:',
     sentReceipt:'The mail server accepted the message', copySaved:'Copy in Sent confirmed.', copyMissing:'Copy in Sent not confirmed.', openSent:'Open Sent', dismiss:'Dismiss',
-    addAnother:'Connect and add another', added:'Account connected:', purelymailHint:'Servers are prefilled. Enter the address and password (an app password if you use two-step verification).',
+    addAnother:'Connect and add another', server:'Server', otherServer:'Other server', added:'Account connected:', purelymailHint:'Servers are prefilled. Enter the address and password (an app password if you use two-step verification).',
     heading:'Mail', new:'Compose', add:'Add account', manage:'Manage accounts', accounts:'Accounts', folders:'Folders',
     inbox:'Inbox', sent:'Sent', drafts:'Drafts', junk:'Spam', trash:'Trash', archive:'Archive',
     emptyAccounts:'Connect your first account', accountsHint:'Bring together accounts from different providers.',
@@ -83,7 +83,7 @@ const copy = {
     forward:'Inoltra', forwarded:'Messaggio inoltrato', date:'Data', skipped:'Allegati esclusi dall’inoltro (limite di dimensione):', refused:'Rifiutati dal server:',
     all:'Tutte le caselle in arrivo', unreadRecent:'non letti tra i recenti', stale:'Impossibile aggiornare ora. L’elenco è delle', partialAll:'Impossibile aggiornare:',
     sentReceipt:'Il server di invio ha accettato il messaggio', copySaved:'Copia in Inviati confermata.', copyMissing:'Copia in Inviati non confermata.', openSent:'Apri Inviati', dismiss:'Chiudi',
-    addAnother:'Collega e aggiungine un altro', added:'Account collegato:', purelymailHint:'Server già compilati. Inserisci indirizzo e password (password per app se usi la verifica in due passaggi).',
+    addAnother:'Collega e aggiungine un altro', server:'Server', otherServer:'Altro server', added:'Account collegato:', purelymailHint:'Server già compilati. Inserisci indirizzo e password (password per app se usi la verifica in due passaggi).',
     heading:'Posta', new:'Scrivi', add:'Aggiungi account', manage:'Gestisci account', accounts:'Account', folders:'Cartelle',
     inbox:'Posta in arrivo', sent:'Inviati', drafts:'Bozze', junk:'Spam', trash:'Cestino', archive:'Archivio',
     emptyAccounts:'Collega il tuo primo account', accountsHint:'Riunisci account di provider diversi.',
@@ -120,7 +120,6 @@ const language = new URLSearchParams(location.search).get('lang') ?? document.do
 export const lang = language==='en'||language==='it' ? language : 'pt-BR';
 export const s = copy[lang];
 export const providers = [
-  { id:'purelymail', name:providerNames.purelymail, hint:s.purelymailHint },
   { id:'gmail', name:providerNames.gmail, hint:s.gmailHint },
   { id:'icloud', name:providerNames.icloud, hint:s.icloudHint, unavailable:true },
   { id:'outlook', name:'Outlook', hint:s.outlookHint, unavailable:true },

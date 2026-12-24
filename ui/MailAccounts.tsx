@@ -31,8 +31,8 @@ function Cards({ select }: { select?: (value: string) => void }) {
               onChange={() => select(id)}
             />
           )}
-          <span className="mail-provider-mark" aria-hidden={id === 'custom' || id === 'purelymail' || undefined}>
-            {id === 'custom' || id === 'purelymail' ? '✉︎' : <img src={'/assets/mail-' + id + '.png'} alt="" width={32} height={32} />}
+          <span className="mail-provider-mark" aria-hidden={id === 'custom' || undefined}>
+            {id === 'custom' ? '✉︎' : <img src={'/assets/mail-' + id + '.png'} alt="" width={32} height={32} />}
           </span>
           <span className="mail-provider-copy">
             <strong>{name}</strong>
@@ -49,8 +49,10 @@ export function AccountsDialog({ screen, accounts, limit, show, close, remove, a
     [busy, lock] = useState(false),
     [done, confirm] = useState('');
   const another = useRef(false);
-  const manual = provider === 'custom',
-    config = provider && !manual ? mailConnection(provider) : null;
+  const [server, choose] = useState('purelymail');
+  const preset = provider === 'custom' && server === 'purelymail',
+    manual = provider === 'custom' && !preset,
+    config = preset ? mailConnection('purelymail') : provider && !manual ? mailConnection(provider) : null;
   const feedback = (
     <p className="mail-error" role="status">
       {status}
@@ -123,11 +125,11 @@ export function AccountsDialog({ screen, accounts, limit, show, close, remove, a
           const [email, name, password, imapHost, smtpHost, sent, imapUser, smtpUser, smtpPassword] = Array.from(
             form.querySelectorAll<HTMLInputElement>('.mail-credentials input'),
           );
-          const [imapPort, smtpPort] = Array.from(form.querySelectorAll('select'));
+          const [imapPort, smtpPort] = Array.from(form.querySelectorAll<HTMLSelectElement>('.mail-servers select'));
           const data = {
             email: email!.value,
             label: name!.value,
-            provider: provider === 'purelymail' ? 'custom' : provider,
+            provider,
             password: password!.value,
             imapUser: imapUser!.value.trim(),
             smtpUser: smtpUser!.value.trim(),
@@ -138,7 +140,7 @@ export function AccountsDialog({ screen, accounts, limit, show, close, remove, a
                   smtp: { host: smtpHost!.value, port: Number(smtpPort!.value) },
                   serverSavesSent: sent!.checked,
                 }
-              : provider === 'purelymail' && config
+              : preset && config
                 ? {
                     imap: { host: config.imap.host, port: config.imap.port },
                     smtp: { host: config.smtp.host, port: config.smtp.port },
@@ -168,6 +170,16 @@ export function AccountsDialog({ screen, accounts, limit, show, close, remove, a
       >
         <Cards select={set} />
         <fieldset className="mail-form mail-credentials" hidden={!provider} disabled={!provider}>
+          {provider === 'custom' && (
+            <label className="mail-field">
+              {s.server}
+              <select className="mail-server-preset" value={server} onChange={(e) => choose(e.target.value)}>
+                <option value="purelymail">{providerNames.purelymail}</option>
+                <option value="manual">{s.otherServer}</option>
+              </select>
+            </label>
+          )}
+          {preset && <p>{s.purelymailHint}</p>}
           <p className="mail-provider-summary" hidden={!config}>
             {config
               ? config.imap.host + ':' + config.imap.port + ' · ' + config.smtp.host + ':' + config.smtp.port
