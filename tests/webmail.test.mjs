@@ -128,7 +128,7 @@ test('webmail connects, lists, reads, writes flags, downloads, sends once and di
     assert.equal((await api('accounts','POST',fixture)).status,409);
     const path = 'accounts/' + box.id;
     const other = {account:'acct_other',role:'member'};
-    assert.deepEqual(await (await api('accounts','GET',undefined,other)).json(),{items:[],limit:5});
+    assert.deepEqual(await (await api('accounts','GET',undefined,other)).json(),{items:[],limit:10});
     assert.equal((await api(path + '/folders','GET',undefined,other)).status,404);
     assert.equal((await api(path + '/folders')).status,200);
     const messages = await (await api(path + '/messages?folder=INBOX')).json();

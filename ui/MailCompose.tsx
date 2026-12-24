@@ -9,21 +9,31 @@ import {
 import { escapeMailHtml, mailNodes, mailPlainText, maxMailHtml, serializeMail } from '../src/domain/mail-html';
 import { s, rich, lang, api, code, explain, type Draft, type Account, type FilePart } from './mail-copy';
 import { renderMailContent } from './mail-content';
+import { fileData } from './mail-file';
+import { Signature, storedName, storeName, withSignature } from './MailSignature';
+import { markdownToHtml } from './mail-markdown';
 type Props = { sender: Account; draft: Draft };
 const label = (file: FilePart) =>
   file.name + ' · ' + new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(file.size / 1024) + ' KiB';
-const fileData = (file: File) =>
-  new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result).slice(String(reader.result).indexOf(',') + 1));
-    reader.onerror = reader.onabort = reject;
-    reader.readAsDataURL(file);
-  });
-export function Composer({ sender, draft, review }: Props & { review: (d: Draft) => void }) {
+type Mode = 'plain' | 'markdown' | 'html';
+export function Composer({
+  sender,
+  draft,
+  review,
+  accounts,
+  from,
+}: Props & { review: (d: Draft) => void; accounts: Account[]; from: (account: Account) => void }) {
   const body = useRef<HTMLTextAreaElement>(null),
     to = useRef<HTMLInputElement>(null),
+    cc = useRef<HTMLInputElement>(null),
+    bcc = useRef<HTMLInputElement>(null),
+    fromName = useRef<HTMLInputElement>(null),
+    signature = useRef<FilePart | undefined>(undefined),
     subject = useRef<HTMLInputElement>(null);
-  const [htmlMode, mode] = useState(draft.html !== undefined),
+  const [format, mode] = useState<Mode>(
+      draft.markdown !== undefined ? 'markdown' : draft.html !== undefined ? 'html' : 'plain',
+    ),
+    htmlMode = format === 'html',
     [files, change] = useState(draft.files ?? []),
     [status, error] = useState(''),
     [busy, lock] = useState(false);
@@ -35,12 +45,12 @@ export function Composer({ sender, draft, review }: Props & { review: (d: Draft)
       pendingImage.current = '';
     }
   }, [files, htmlMode]);
-  function update(next: boolean) {
+  function update(next: Mode) {
     const field = body.current!;
-    if ((field.maxLength === maxMailHtml) !== next)
-      field.value = next
-        ? escapeMailHtml(field.value).replace(/\n/g, '<br>\n')
-        : mailPlainText(mailNodes(field.value)).slice(0, 24000);
+    if (next === 'html' && format !== 'html')
+      field.value =
+        format === 'markdown' ? markdownToHtml(field.value) : escapeMailHtml(field.value).replace(/\n/g, '<br>\n');
+    else if (next !== 'html' && format === 'html') field.value = mailPlainText(mailNodes(field.value)).slice(0, 24000);
     mode(next);
   }
   function insert(before: string, after = '') {
@@ -83,7 +93,7 @@ export function Composer({ sender, draft, review }: Props & { review: (d: Draft)
       }
       if (!input.isConnected) return;
       if (inline) {
-        update(true);
+        update('html');
         const file = next[0]!;
         pendingImage.current = '<img src="cid:' + file.cid + '" alt="' + escapeMailHtml(file.name) + '">';
       }
@@ -96,7 +106,24 @@ export function Composer({ sender, draft, review }: Props & { review: (d: Draft)
   }
   return (
     <>
-      <p>{s.from + ' · ' + sender.email}</p>
+      {accounts.length > 1 ? (
+        <label className="mail-field">
+          {s.from}
+          <select
+            aria-label={s.from}
+            value={sender.id}
+            onChange={(e) => from(accounts.find((a) => a.id === e.target.value)!)}
+          >
+            {accounts.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.email}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        <p>{s.from + ' · ' + sender.email}</p>
+      )}
       <form
         className="mail-form"
         onSubmit={(e) => {
@@ -104,18 +131,34 @@ export function Composer({ sender, draft, review }: Props & { review: (d: Draft)
           if (busy) return;
           const value = body.current!.value;
           if (htmlMode && value.length > maxMailHtml) return error(s.invalid);
-          const nodes = htmlMode
-            ? mailNodes(value, { outgoingCids: new Set(files.map((f) => f.cid).filter(Boolean)) })
+          const rendered = format !== 'plain';
+          const nodes = rendered
+            ? mailNodes(format === 'markdown' ? markdownToHtml(value) : value, {
+                outgoingCids: new Set(files.map((f) => f.cid).filter(Boolean)),
+              })
             : [];
-          const html = htmlMode ? serializeMail(nodes) : undefined,
-            text = htmlMode ? mailPlainText(nodes).slice(0, 24000) : value;
-          if ((!text.trim() && !files.length) || (html?.length ?? 0) > maxMailHtml || text.length > 24000)
+          const html = rendered ? serializeMail(nodes) : undefined,
+            text = rendered ? mailPlainText(nodes).slice(0, 24000) : value;
+          if ((!text.trim() && !files.length && !signature.current) || (html?.length ?? 0) > maxMailHtml || text.length > 24000)
             return error(s.invalid);
+          const sign = signature.current;
+          if (
+            sign &&
+            (files.length >= maxMailFiles || files.reduce((n, f) => n + f.size, sign.size) > maxMailFilesBytes)
+          )
+            return error(rich.invalidFile);
+          const name = fromName.current!.value.trim();
+          storeName(sender.id, name);
           review({
             to: to.current!.value,
+            ...(cc.current!.value ? { cc: cc.current!.value } : {}),
+            ...(bcc.current!.value ? { bcc: bcc.current!.value } : {}),
+            ...(name ? { fromName: name } : {}),
+            signature: sign,
             subject: subject.current!.value,
             text,
             html,
+            markdown: format === 'markdown' ? value : undefined,
             files,
             inReplyTo: draft.inReplyTo,
           });
@@ -123,8 +166,20 @@ export function Composer({ sender, draft, review }: Props & { review: (d: Draft)
       >
         <label className="mail-field">
           {s.recipient}
-          <input ref={to} type="email" required maxLength={254} defaultValue={draft.to} />
+          <input ref={to} type="email" multiple required maxLength={6000} defaultValue={draft.to} />
         </label>
+        <details className="mail-login" open={!!(draft.cc || draft.bcc)}>
+          <summary>{s.copies}</summary>
+          <p>{s.recipientsHint}</p>
+          <label className="mail-field">
+            {s.cc}
+            <input ref={cc} type="email" multiple maxLength={6000} defaultValue={draft.cc} />
+          </label>
+          <label className="mail-field">
+            {s.bcc}
+            <input ref={bcc} type="email" multiple maxLength={6000} defaultValue={draft.bcc} />
+          </label>
+        </details>
         <label className="mail-field">
           {s.subject}
           <input ref={subject} maxLength={200} defaultValue={draft.subject.slice(0, 200)} />
@@ -133,10 +188,11 @@ export function Composer({ sender, draft, review }: Props & { review: (d: Draft)
           {rich.format}
           <select
             aria-label={rich.format}
-            value={htmlMode ? 'html' : 'plain'}
-            onChange={(e) => update(e.target.value === 'html')}
+            value={format}
+            onChange={(e) => update(e.target.value as Mode)}
           >
             <option value="plain">{rich.plain}</option>
+            <option value="markdown">{rich.markdown}</option>
             <option value="html">{rich.html}</option>
           </select>
         </label>
@@ -153,12 +209,13 @@ export function Composer({ sender, draft, review }: Props & { review: (d: Draft)
           ))}
           <small>{rich.htmlHint}</small>
         </div>
+        {format === 'markdown' && <small>{rich.markdownHint}</small>}
         <label className="mail-field">
           {s.body}
           <textarea
             ref={body}
             rows={9}
-            defaultValue={draft.html ?? draft.text ?? ''}
+            defaultValue={draft.markdown ?? draft.html ?? draft.text ?? ''}
             maxLength={htmlMode ? maxMailHtml : 24000}
           />
         </label>
@@ -193,6 +250,14 @@ export function Composer({ sender, draft, review }: Props & { review: (d: Draft)
             ))}
           </ul>
         </div>
+        <details className="mail-login">
+          <summary>{s.senderName + ' · ' + s.signature}</summary>
+          <label className="mail-field">
+            {s.senderName}
+            <input key={sender.id} ref={fromName} maxLength={80} defaultValue={draft.fromName ?? storedName(sender.id)} />
+          </label>
+          <Signature key={sender.id} mailbox={sender.id} change={(part) => (signature.current = part)} />
+        </details>
         <p className="mail-error" role="status">
           {status}
         </p>
@@ -209,16 +274,23 @@ export function Review({
   edit,
   close,
   notice,
-}: Props & { edit: () => void; close: () => void; notice: (message: string, error?: boolean) => void }) {
+  sent,
+}: Props & {
+  edit: () => void;
+  close: () => void;
+  notice: (message: string, error?: boolean) => void;
+  sent: (to: string, copy: boolean, rejected: string[]) => void;
+}) {
   const [requestId] = useState(() => crypto.randomUUID());
   const claimed = useRef(false),
     preview = useRef<HTMLDivElement>(null);
   const [status, report] = useState(''),
     [locked, lock] = useState(false);
-  const { files = [], ...payload } = draft;
+  const final = withSignature(draft);
+  const { files = [], markdown: _source, signature: _signature, ...payload } = final;
   useLayoutEffect(() => {
-    if (draft.html)
-      renderMailContent(preview.current!, draft.html, {
+    if (final.html)
+      renderMailContent(preview.current!, final.html, {
         inline: (id) => {
           const file = files.find((f) => f.cid === id);
           return file ? 'data:' + file.imageType + ';base64,' + file.data : null;
@@ -232,7 +304,7 @@ export function Review({
     report(s.loading);
     const attachments = files.map(({ name, data, cid }) => ({ name, data, cid }));
     try {
-      const result = await api<{sentCopy: boolean}>('accounts/' + sender.id + '/send', 'POST', {
+      const result = await api<{sentCopy: boolean; rejected?: string[]}>('accounts/' + sender.id + '/send', 'POST', {
         ...payload,
         ...(files.length ? { attachments } : {}),
         requestId,
@@ -240,6 +312,7 @@ export function Review({
       });
       if (button.isConnected) close();
       notice(result.sentCopy ? s.sentStatus : s.noCopy);
+      sent([draft.to, draft.cc, draft.bcc].filter(Boolean).join(', '), result.sentCopy, result.rejected ?? []);
     } catch (e) {
       if (['mail_invalid', 'mail_send_rejected', 'mail_rich_unavailable', 'rate_limited'].includes(code(e))) {
         const message = explain(e);
@@ -257,11 +330,13 @@ export function Review({
   }
   return (
     <>
-      <p>{s.from + ' · ' + sender.email}</p>
+      <p>{s.from + ' · ' + (draft.fromName ? draft.fromName + ' <' + sender.email + '>' : sender.email)}</p>
       <p>{s.to + ' · ' + draft.to}</p>
+      {draft.cc && <p>{s.cc + ' · ' + draft.cc}</p>}
+      {draft.bcc && <p>{s.bcc + ' · ' + draft.bcc}</p>}
       <strong>{draft.subject || s.noSubject}</strong>
-      <div ref={preview} className={'mail-body-text mail-review-text' + (draft.html ? ' mail-rich-content' : '')}>
-        {draft.html ? null : draft.text}
+      <div ref={preview} className={'mail-body-text mail-review-text' + (final.html ? ' mail-rich-content' : '')}>
+        {final.html ? null : final.text}
       </div>
       {!!files.length && (
         <>

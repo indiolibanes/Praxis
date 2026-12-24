@@ -3,13 +3,13 @@ import { scanQuery } from "./watchdog/mail-contract.mjs";
 import { attachmentName, base64FileSize, maxMailFiles, maxMailFileBytes, maxMailFilesBytes } from "./mail-attachments.mjs";
 import { contentId, mailNodes, mailPlainText, maxMailHtml, serializeMail } from "./mail-html.mjs";
 import { mailSettings } from "./mail-providers.mjs";
-export const maxMailboxes = 5;
+export const maxMailboxes = 10;
 export function configuredMailboxLimit(value) {
   return typeof value === "string" && /^(?:[5-9]|1[0-9]|20)$/.test(value) ? Number(value) : maxMailboxes;
 }
 export const maxMessageBytes = 8 * 1024 * 1024;
 export const maxMailRequestBytes = 160 * 1024;
-export const webmailActions = /* @__PURE__ */ new Set(["verify", "list-folders", "list-messages", "get-message", "attachment", "inline-image", "flags", "send", "send-rich", "watchdog-scan"]);
+export const webmailActions = /* @__PURE__ */ new Set(["verify", "list-folders", "list-messages", "get-message", "attachment", "inline-image", "flags", "send", "send-rich", "send-v2", "watchdog-scan"]);
 const email = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i;
 const control = /[\u0000-\u001f\u007f]/u;
 const messageId = /^<[^<>\s\u0000-\u001f\u007f]+>$/u;
@@ -59,10 +59,29 @@ function sendFiles(input = []) {
   });
   return { files, cids };
 }
+export const maxRecipients = 20;
+export function recipients(value) {
+  if (value === void 0 || value === "") return [];
+  if (typeof value !== "string" || value.length > 6e3 || control.test(value)) throw invalid();
+  return value.split(/[,;]/).map((item) => item.trim()).filter(Boolean).map((item) => {
+    if (!validEmail(item)) throw invalid();
+    return item;
+  });
+}
+export function sendAction(input) {
+  if (input?.cc || input?.bcc || input?.fromName || /[,;]/.test(String(input?.to))) return "send-v2";
+  return input?.html !== void 0 || input?.attachments !== void 0 ? "send-rich" : "send";
+}
 export function sendInput(input, rich = false) {
-  if (!input || input.confirmed !== true || !validMailboxId(input.requestId) || !validEmail(input.to) || typeof input.subject !== "string" || input.subject.length > 200 || control.test(input.subject) || typeof input.text !== "string" || input.text.length > 24e3 || input.text.includes("\0") || !rich && (!input.text.trim() || input.html !== void 0 || input.attachments !== void 0) || input.inReplyTo != null && (typeof input.inReplyTo !== "string" || input.inReplyTo.length > 512 || !messageId.test(input.inReplyTo))) throw invalid();
+  if (!input || input.confirmed !== true || !validMailboxId(input.requestId) || typeof input.subject !== "string" || input.subject.length > 200 || control.test(input.subject) || typeof input.text !== "string" || input.text.length > 24e3 || input.text.includes("\0") || !rich && (!input.text.trim() || input.html !== void 0 || input.attachments !== void 0) || input.inReplyTo != null && (typeof input.inReplyTo !== "string" || input.inReplyTo.length > 512 || !messageId.test(input.inReplyTo))) throw invalid();
+  const to = recipients(input.to), cc = recipients(input.cc), bcc = recipients(input.bcc);
+  const fromName = input.fromName ?? "";
+  if (!to.length || to.length + cc.length + bcc.length > maxRecipients || typeof fromName !== "string" || fromName.length > 80 || control.test(fromName) || !rich && sendAction(input) === "send-v2") throw invalid();
   const result = {
-    to: input.to,
+    to: to.join(", "),
+    ...cc.length ? { cc: cc.join(", ") } : {},
+    ...bcc.length ? { bcc: bcc.join(", ") } : {},
+    ...fromName.trim() ? { fromName: fromName.trim() } : {},
     subject: input.subject.trim(),
     text: input.text,
     inReplyTo: input.inReplyTo ?? void 0,
@@ -95,7 +114,7 @@ function uid(value) {
 export function folderQuery(action, query) {
   if (action === "watchdog-scan") return { ...scanQuery(query), folder: "INBOX" };
   if (action === "verify" || action === "list-folders") return {};
-  if (action === "send" || action === "send-rich") return sendInput(query, action === "send-rich");
+  if (action === "send" || action === "send-rich" || action === "send-v2") return sendInput(query, action !== "send");
   const { folder, validity, before } = query;
   if (typeof folder !== "string" || !folder || folder.length > 512 || control.test(folder)) throw invalid();
   if (validity != null && (typeof validity !== "string" || !/^[1-9]\d{0,19}$/.test(validity))) throw invalid();

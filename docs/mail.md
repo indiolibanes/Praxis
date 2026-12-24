@@ -60,8 +60,14 @@ The standalone page lives at `/webmail`. The previous `/?view=mail` entry
 redirects to it. The self-service API lives under `/api/praxis-mail/v2`.
 Legacy operator-configured IMAP/JMAP reads remain available through v1.
 
-Webmail supports Gmail with an app password and approved custom IMAP/SMTP
-pairs, including Purelymail and Fastmail. Connect a mailbox with the
+Webmail keeps up to ten mailboxes per Praxis account by default;
+`PRAXIS_WEBMAIL_MAX_ACCOUNTS` accepts 5 to 20. With two or more, **All inboxes**
+merges the newest page of each inbox and names any account that could not be
+read. While the tab is visible the list refreshes every two minutes and on
+return to the tab.
+
+Webmail supports Purelymail with prefilled servers, Gmail with an app password
+and approved custom IMAP/SMTP pairs, including Fastmail. Connect a mailbox with the
 provider's app password and verify both transports before saving. iCloud
 Mail and Outlook are present in the catalog with onboarding disabled.
 Administrators can allow another pair, such as the user's Atomic provider
@@ -104,8 +110,20 @@ inline. Other files are served as opaque downloads from messages up to 8 MiB.
 HTTPS images from other hosts require a separate choice in each message.
 The browser then contacts the image host directly without a referrer.
 
-The composer supports plain text, a constrained HTML editor, inline images and
-up to eight files (2 MiB each, 3 MiB total). It shows the sanitized message and
+A message accepts up to 20 recipients across To, Cc and Bcc; Bcc addresses are
+only in the SMTP envelope, so the Sent copy does not list them. The sender name
+and an image signature (resized to 480 px, up to 200 KB) are saved in the
+browser for each mailbox. Forwarding refetches the attachments that fit the
+limits and names the ones left out. These sends use the `send-v2` action, which
+a gateway that has not been published again rejects instead of dropping fields.
+
+The composer supports plain text, a Markdown subset, a constrained HTML editor,
+inline images and up to eight files (2 MiB each, 3 MiB total). Markdown is
+converted in the browser and passes the same HTML allowlist. After a send, a
+receipt shows that the SMTP server accepted the message, which is not proof of
+delivery, and whether the Sent copy was confirmed. A gateway published before
+rich messages rejects Markdown, HTML and attachments; publish it again from
+`web/mail` with `npx wrangler deploy`. It shows the sanitized message and
 file list before the person confirms the recipient and sends. HTML messages
 include a plain-text alternative. Files and drafts for this flow are not
 persisted by Praxis. Deploy the private Mail gateway before Pages so the

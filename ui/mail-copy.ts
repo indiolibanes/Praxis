@@ -3,6 +3,12 @@ import { messages, requestPraxis } from './http';
 export const base = '/api/praxis-mail/v2/';
 const copy = {
   'pt-BR': {
+    cc:'Cc', bcc:'Cco', copies:'Cc e Cco', recipientsHint:'Separe vários endereços com vírgula (até 20 no total).', senderName:'Seu nome como remetente (opcional)',
+    signature:'Assinatura por imagem', signatureAdd:'Escolher imagem', signatureUse:'Incluir nesta mensagem', signatureHint:'Fica salva neste navegador, para esta conta. PNG, JPEG, GIF ou WebP.', signatureBad:'Use uma imagem menor (até 200 KB depois de reduzida).',
+    forward:'Encaminhar', forwarded:'Mensagem encaminhada', date:'Data', skipped:'Anexos não incluídos no encaminhamento (limite de tamanho):', refused:'Recusados pelo servidor:',
+    all:'Todas as caixas de entrada', unreadRecent:'não lidas entre as recentes', stale:'Não foi possível atualizar agora. A lista é das', partialAll:'Não foi possível atualizar:',
+    sentReceipt:'O servidor de envio aceitou a mensagem', copySaved:'Cópia em Enviados confirmada.', copyMissing:'Cópia em Enviados não confirmada.', openSent:'Abrir Enviados', dismiss:'Dispensar',
+    addAnother:'Conectar e adicionar outra', added:'Conta conectada:', purelymailHint:'Servidores já preenchidos. Informe o endereço e a senha (senha de aplicativo, se usar verificação em duas etapas).',
     heading:'Correio', new:'Escrever', add:'Adicionar conta', manage:'Gerenciar contas', accounts:'Contas', folders:'Pastas',
     inbox:'Caixa de entrada', sent:'Enviados', drafts:'Rascunhos', junk:'Spam', trash:'Lixeira', archive:'Arquivo',
     emptyAccounts:'Conecte sua primeira conta', accountsHint:'Reúna contas de diferentes provedores.',
@@ -35,6 +41,12 @@ const copy = {
     partial:'Texto longo. A prévia foi abreviada.',
   },
   en: {
+    cc:'Cc', bcc:'Bcc', copies:'Cc and Bcc', recipientsHint:'Separate several addresses with commas (up to 20 in total).', senderName:'Your sender name (optional)',
+    signature:'Image signature', signatureAdd:'Choose image', signatureUse:'Include in this message', signatureHint:'Saved in this browser for this account. PNG, JPEG, GIF or WebP.', signatureBad:'Use a smaller image (up to 200 KB after resizing).',
+    forward:'Forward', forwarded:'Forwarded message', date:'Date', skipped:'Attachments left out of the forward (size limit):', refused:'Refused by the server:',
+    all:'All inboxes', unreadRecent:'unread among recent messages', stale:'Could not refresh just now. This list is from', partialAll:'Could not refresh:',
+    sentReceipt:'The mail server accepted the message', copySaved:'Copy in Sent confirmed.', copyMissing:'Copy in Sent not confirmed.', openSent:'Open Sent', dismiss:'Dismiss',
+    addAnother:'Connect and add another', added:'Account connected:', purelymailHint:'Servers are prefilled. Enter the address and password (an app password if you use two-step verification).',
     heading:'Mail', new:'Compose', add:'Add account', manage:'Manage accounts', accounts:'Accounts', folders:'Folders',
     inbox:'Inbox', sent:'Sent', drafts:'Drafts', junk:'Spam', trash:'Trash', archive:'Archive',
     emptyAccounts:'Connect your first account', accountsHint:'Bring together accounts from different providers.',
@@ -66,9 +78,15 @@ const copy = {
     partial:'This long message preview was shortened.',
   },
   it: {
+    cc:'Cc', bcc:'Ccn', copies:'Cc e Ccn', recipientsHint:'Separa più indirizzi con virgole (fino a 20 in totale).', senderName:'Il tuo nome come mittente (facoltativo)',
+    signature:'Firma con immagine', signatureAdd:'Scegli immagine', signatureUse:'Includi in questo messaggio', signatureHint:'Salvata in questo browser per questo account. PNG, JPEG, GIF o WebP.', signatureBad:'Usa un’immagine più piccola (fino a 200 KB dopo il ridimensionamento).',
+    forward:'Inoltra', forwarded:'Messaggio inoltrato', date:'Data', skipped:'Allegati esclusi dall’inoltro (limite di dimensione):', refused:'Rifiutati dal server:',
+    all:'Tutte le caselle in arrivo', unreadRecent:'non letti tra i recenti', stale:'Impossibile aggiornare ora. L’elenco è delle', partialAll:'Impossibile aggiornare:',
+    sentReceipt:'Il server di invio ha accettato il messaggio', copySaved:'Copia in Inviati confermata.', copyMissing:'Copia in Inviati non confermata.', openSent:'Apri Inviati', dismiss:'Chiudi',
+    addAnother:'Collega e aggiungine un altro', added:'Account collegato:', purelymailHint:'Server già compilati. Inserisci indirizzo e password (password per app se usi la verifica in due passaggi).',
     heading:'Posta', new:'Scrivi', add:'Aggiungi account', manage:'Gestisci account', accounts:'Account', folders:'Cartelle',
     inbox:'Posta in arrivo', sent:'Inviati', drafts:'Bozze', junk:'Spam', trash:'Cestino', archive:'Archivio',
-    emptyAccounts:'Collega il tuo primo account', accountsHint:'Riunisci fino a cinque account di provider diversi.',
+    emptyAccounts:'Collega il tuo primo account', accountsHint:'Riunisci account di provider diversi.',
     offlineAccounts:'Tutta la tua posta in un solo posto', offlineHint:'Impossibile caricare gli account. Seleziona Aggiorna per riprovare. L’elenco dei provider è solo informativo.',
     viewProviders:'Vedi i provider', availableProviders:'Provider di posta', manualHint:'Purelymail, Fastmail, Atomic e altri provider con server IMAP e SMTP autorizzati.',
     emptyFolder:'Nessun messaggio in questa cartella.', emptyReader:'Seleziona un messaggio da leggere.', refresh:'Aggiorna',
@@ -84,7 +102,7 @@ const copy = {
     attachments:'Allegati', oversized:'Il messaggio supera 8 MB. Aprilo nella webmail del tuo provider.',
     credentials:'Il provider ha rifiutato le credenziali. Controlla utenti e password di IMAP e SMTP.',
     unavailable:'Posta non disponibile. Riprova tra poco.', folderChanged:'La cartella è cambiata. Aggiorna l’elenco.',
-    invalid:'Controlla i dati inseriti.', limit:'Puoi collegare al massimo cinque account.', duplicate:'Questo account è già collegato.',
+    invalid:'Controlla i dati inseriti.', limit:'Hai raggiunto il limite di account collegati.', duplicate:'Questo account è già collegato.',
     loadError:'Impossibile caricare i messaggi.', settings:'Account collegati', count:'account', noAttachments:'File',
     provider:'Provider', custom:'Altro provider (IMAP/SMTP)',
     imapHost:'Server IMAP', smtpHost:'Server SMTP', imapPort:'Sicurezza IMAP', smtpPort:'Sicurezza SMTP',
@@ -102,6 +120,7 @@ const language = new URLSearchParams(location.search).get('lang') ?? document.do
 export const lang = language==='en'||language==='it' ? language : 'pt-BR';
 export const s = copy[lang];
 export const providers = [
+  { id:'purelymail', name:providerNames.purelymail, hint:s.purelymailHint },
   { id:'gmail', name:providerNames.gmail, hint:s.gmailHint },
   { id:'icloud', name:providerNames.icloud, hint:s.icloudHint, unavailable:true },
   { id:'outlook', name:'Outlook', hint:s.outlookHint, unavailable:true },
@@ -109,7 +128,7 @@ export const providers = [
 ];
 const richCopy = {
   'pt-BR': {
-    format:'Formato da mensagem', plain:'Texto simples', html:'HTML', bold:'Negrito', italic:'Itálico', underline:'Sublinhado',
+    format:'Formato da mensagem', markdown:'Markdown', markdownHint:'Use **negrito**, *itálico*, # títulos, listas e [links](https://…). A revisão mostra o resultado.', plain:'Texto simples', html:'HTML', bold:'Negrito', italic:'Itálico', underline:'Sublinhado',
     addFiles:'Anexar arquivos', addImage:'Inserir imagem', remove:'Remover', placeholder:'Seu texto',
     fileLimits:'Até 8 arquivos, 2 MiB por arquivo e 3 MiB no total.', invalidFile:'Confira o tipo e o tamanho dos arquivos.',
     htmlHint:'Use a barra de formatação ou edite o HTML. A revisão mostra o conteúdo que será enviado.',
@@ -117,7 +136,7 @@ const richCopy = {
     showText:'Texto simples', showHtml:'Ver formatado', unavailable:'O envio com formatação e anexos está temporariamente indisponível.',
   },
   en: {
-    format:'Message format', plain:'Plain text', html:'HTML', bold:'Bold', italic:'Italic', underline:'Underline',
+    format:'Message format', markdown:'Markdown', markdownHint:'Use **bold**, *italic*, # headings, lists and [links](https://…). Review shows the result.', plain:'Plain text', html:'HTML', bold:'Bold', italic:'Italic', underline:'Underline',
     addFiles:'Attach files', addImage:'Insert image', remove:'Remove', placeholder:'Your text',
     fileLimits:'Up to 8 files, 2 MiB each and 3 MiB total.', invalidFile:'Check the file type and size.',
     htmlHint:'Use the formatting toolbar or edit the HTML. Review shows what will be sent.',
@@ -125,7 +144,7 @@ const richCopy = {
     showText:'Plain text', showHtml:'Show formatted', unavailable:'Sending formatted messages and attachments is temporarily unavailable.',
   },
   it: {
-    format:'Formato del messaggio', plain:'Testo semplice', html:'HTML', bold:'Grassetto', italic:'Corsivo', underline:'Sottolineato',
+    format:'Formato del messaggio', markdown:'Markdown', markdownHint:'Usa **grassetto**, *corsivo*, # titoli, elenchi e [link](https://…). L’anteprima mostra il risultato.', plain:'Testo semplice', html:'HTML', bold:'Grassetto', italic:'Corsivo', underline:'Sottolineato',
     addFiles:'Allega file', addImage:'Inserisci immagine', remove:'Rimuovi', placeholder:'Il tuo testo',
     fileLimits:'Fino a 8 file, 2 MiB ciascuno e 3 MiB in totale.', invalidFile:'Controlla il tipo e la dimensione dei file.',
     htmlHint:'Usa la barra di formattazione o modifica l’HTML. L’anteprima mostra cosa verrà inviato.',
@@ -153,4 +172,4 @@ type Addresses={name:string;address:string}[];
 export type Row={uid:number;from:Addresses;date:string;subject:string;unread:boolean};
 export type Message=Row & {to:Addresses;replyTo?:Addresses;messageId:string;html:string;text:string;oversized:boolean;truncated:boolean;attachments:{cid:string;imageType:string;index:number;name:string}[]};
 export type FilePart={name:string;data:string;size:number;imageType:string|null;cid:string|undefined};
-export type Draft={to:string;subject:string;inReplyTo?:string|undefined;text?:string;html?:string|undefined;files?:FilePart[]};
+export type Draft={to:string;subject:string;inReplyTo?:string|undefined;text?:string;html?:string|undefined;markdown?:string|undefined;cc?:string;bcc?:string;fromName?:string;signature?:FilePart|undefined;files?:FilePart[]};

@@ -1,11 +1,31 @@
 import { MailLink } from './MailLink';
 import { useLayoutEffect, useState, useRef } from 'react';
 import { renderMailContent } from './mail-content';
+import { forwardDraft } from './mail-forward';
 import { s, rich, lang, type Message, type Draft } from './mail-copy';
 const dates = new Intl.DateTimeFormat(lang, { dateStyle: 'medium' });
 export function date(value: string) {
   const d = new Date(value);
   return value && Number.isFinite(d.getTime()) ? dates.format(d) : '';
+}
+// Web addresses in plain text become links that open in a new tab, built without parsing markup.
+function showPlainText(parent: HTMLElement, text: string) {
+  const nodes: (Node | string)[] = [];
+  let last = 0;
+  for (const match of text.matchAll(/https?:\/\/[^\s<>"']+/g)) {
+    const url = match[0].replace(/[.,;:!?)\]]+$/, '');
+    if (!URL.canParse(url)) continue;
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.textContent = url;
+    anchor.target = '_blank';
+    anchor.rel = 'noopener noreferrer';
+    anchor.referrerPolicy = 'no-referrer';
+    nodes.push(text.slice(last, match.index), anchor);
+    last = match.index + url.length;
+  }
+  nodes.push(text.slice(last));
+  parent.replaceChildren(...nodes.filter(Boolean));
 }
 const addr = (entries: Message['from']) =>
   entries.map((item) => (item.name ? item.name + ' <' + item.address + '>' : item.address)).join(', ');
@@ -27,6 +47,7 @@ export function MailReader({
     [external, allow] = useState(false),
     [blocked, block] = useState(false);
   const reply = (m.replyTo?.[0] || m.from[0])?.address;
+  const [left, leave] = useState<string[]>([]);
   const html = m.html && !m.oversized;
   useLayoutEffect(() => {
     const el = body.current!;
@@ -38,7 +59,8 @@ export function MailReader({
       block(display.blocked);
       if (display.rendered) return;
     }
-    el.textContent = m.oversized ? s.oversized : m.text;
+    if (m.oversized) el.textContent = s.oversized;
+    else showPlainText(el, m.text);
   }, [m, formatted, external]);
   return (
     <>
@@ -66,10 +88,28 @@ export function MailReader({
             {s.reply}
           </button>
         )}
+        {!m.oversized && (
+          <button
+            className="mail-button mail-forward"
+            type="button"
+            onClick={async (e) => {
+              const button = e.currentTarget;
+              button.disabled = true;
+              const { draft, skipped } = await forwardDraft(m, url);
+              button.disabled = false;
+              if (!button.isConnected) return;
+              leave(skipped);
+              compose(draft);
+            }}
+          >
+            {s.forward}
+          </button>
+        )}
         <button className="mail-button" type="button" onClick={(e) => toggle(e.currentTarget)}>
           {m.unread ? s.read : s.unread}
         </button>
       </div>
+      {!!left.length && <p className="mail-error">{s.skipped + ' ' + left.join(', ')}</p>}
       {access && mailbox && <MailLink key={mailbox+m.messageId} reader={access==='reader'} mailbox={mailbox}
         message={m} reply={reply} compose={compose} />}
       {html && (
