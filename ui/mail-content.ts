@@ -1,4 +1,4 @@
-import { mailNodes } from '../src/domain/mail-html';
+import { mailNodes, themeColors } from '../src/domain/mail-html';
 
 // Construct elements without handing message markup to the browser parser.
 type Part =
@@ -7,13 +7,13 @@ type Part =
 export function renderMailContent(
   parent: HTMLElement,
   html: string,
-  { inline, external = false }: { inline: (cid: string) => string | null | undefined; external?: boolean },
+  { inline, external = false, original = false }: { inline: (cid: string) => string | null | undefined; external?: boolean; original?: boolean },
 ) {
   const nodes = mailNodes(html);
   let blocked = false;
   let embeddedImages = 0;
   let remoteImages = 0;
-  function append(target: HTMLElement | DocumentFragment, entries: Part[]) {
+  function append(target: HTMLElement | DocumentFragment, entries: Part[], ground: string | null) {
     for (const node of entries) {
       if ('text' in node) {
         target.append(document.createTextNode(node.text));
@@ -49,13 +49,14 @@ export function renderMailContent(
         image.decoding = 'async';
         image.src = src;
       }
-      for (const [key, value] of Object.entries(node.styling)) element.style.setProperty(key, value);
-      append(element, node.children);
+      const fitted = original ? { styling: node.styling, ground } : themeColors(node.tag, node.styling, ground);
+      for (const [key, value] of Object.entries(fitted.styling)) element.style.setProperty(key, value);
+      append(element, node.children, fitted.ground);
       target.append(element);
     }
   }
   const fragment = document.createDocumentFragment();
-  append(fragment, nodes);
+  append(fragment, nodes, null);
   parent.replaceChildren(fragment);
   return { blocked, rendered: parent.hasChildNodes() };
 }

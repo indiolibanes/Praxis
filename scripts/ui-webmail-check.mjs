@@ -592,7 +592,11 @@ async function exercise(origin, tree, locale, group, replaceDraft = false) {
         );
         assert.equal(await L('.mail-body-text a').getAttribute('rel'), 'noopener noreferrer');
         await record('allowed');
-        await click('.mail-image-controls>button');
+        // The sender's own colors stay one click away.
+        await click('.mail-image-controls>button[aria-pressed=false]');
+        assert.equal(await L('.mail-body-text.mail-original').count(), 1);
+        await click('.mail-image-controls>button[aria-pressed=true]');
+        await click('.mail-image-controls>button:first-child');
         await record('text');
         scenario = { oversized: true };
         await open(1);

@@ -61,6 +61,7 @@ export function MailReader({
   const body = useRef<HTMLDivElement>(null);
   const [formatted, format] = useState(true),
     [external, allow] = useState(!junk),
+    [original, keep] = useState(false),
     [blocked, block] = useState(false);
   const reply = (m.replyTo?.[0] || m.from[0])?.address;
   // Everyone on the conversation except this mailbox, each once.
@@ -76,13 +77,13 @@ export function MailReader({
       const ids = new Map<string, string | null>();
       for (const f of m.attachments)
         if (f.cid && f.imageType) ids.set(f.cid, ids.has(f.cid) ? null : url('/images/' + f.index));
-      const display = renderMailContent(el, m.html, { inline: (id) => ids.get(id), external });
+      const display = renderMailContent(el, m.html, { inline: (id) => ids.get(id), external, original });
       block(display.blocked);
       if (display.rendered) return;
     }
     if (m.oversized) el.textContent = s.oversized;
     else showPlainText(el, m.text);
-  }, [m, formatted, external]);
+  }, [m, formatted, external, original]);
   return (
     <>
       <h3 className="mail-message-title" tabIndex={-1}>
@@ -142,6 +143,11 @@ export function MailReader({
           <button className="mail-button" type="button" onClick={() => format(!formatted)}>
             {formatted ? rich.showText : rich.showHtml}
           </button>
+          {formatted && (
+            <button className="mail-button" type="button" aria-pressed={original} onClick={() => keep(!original)}>
+              {original ? rich.themeColors : rich.originalColors}
+            </button>
+          )}
           <div className="mail-external-images" hidden={!formatted || !blocked}>
             <p>{rich.externalHint}</p>
             <button type="button" className="mail-button" onClick={() => allow(true)}>
@@ -150,7 +156,7 @@ export function MailReader({
           </div>
         </div>
       )}
-      <div ref={body} className={'mail-body-text' + (html && formatted ? ' mail-rich-content' : '')} />
+      <div ref={body} className={'mail-body-text' + (html && formatted ? ' mail-rich-content' + (original ? ' mail-original' : '') : '')} />
       {m.truncated && <p className="mail-placeholder">{s.partial}</p>}
       {!!m.attachments.length && (
         <>

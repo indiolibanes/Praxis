@@ -139,7 +139,9 @@ inline. Other files are served as opaque downloads from messages up to 8 MiB.
 HTTPS images from other hosts load when a message opens, except in the Junk
 folder, where they wait for a choice in each message. The browser contacts the
 image host directly without a referrer, so the sender can learn that the
-message was opened. Formatted mail is shown on a white page in either theme.
+message was opened. Formatted mail follows the dark theme: pale backgrounds and dull text colors
+are replaced, colored buttons and highlights are kept with readable text, and a
+button shows the sender's original colors on a white page.
 
 A message accepts up to 20 recipients across To, Cc and Bcc; Bcc addresses are
 only in the SMTP envelope, so the Sent copy does not list them. The sender name

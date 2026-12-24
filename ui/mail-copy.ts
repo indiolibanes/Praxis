@@ -132,7 +132,7 @@ const richCopy = {
     fileLimits:'Até 8 arquivos, 2 MiB por arquivo e 3 MiB no total.', invalidFile:'Confira o tipo e o tamanho dos arquivos.',
     htmlHint:'Use a barra de formatação ou edite o HTML. A revisão mostra o conteúdo que será enviado.',
     showImages:'Carregar imagens externas', externalHint:'Carregar imagens externas pode avisar ao remetente que você abriu o e-mail.',
-    showText:'Texto simples', showHtml:'Ver formatado', unavailable:'O envio com formatação e anexos está temporariamente indisponível.',
+    showText:'Texto simples', showHtml:'Ver formatado', originalColors:'Cores originais', themeColors:'Cores do tema', unavailable:'O envio com formatação e anexos está temporariamente indisponível.',
   },
   en: {
     format:'Message format', markdown:'Markdown', markdownHint:'Use **bold**, *italic*, # headings, lists and [links](https://…). Review shows the result.', plain:'Plain text', html:'HTML', bold:'Bold', italic:'Italic', underline:'Underline',
@@ -140,7 +140,7 @@ const richCopy = {
     fileLimits:'Up to 8 files, 2 MiB each and 3 MiB total.', invalidFile:'Check the file type and size.',
     htmlHint:'Use the formatting toolbar or edit the HTML. Review shows what will be sent.',
     showImages:'Load external images', externalHint:'Loading external images can tell the sender you opened this email.',
-    showText:'Plain text', showHtml:'Show formatted', unavailable:'Sending formatted messages and attachments is temporarily unavailable.',
+    showText:'Plain text', showHtml:'Show formatted', originalColors:'Original colors', themeColors:'Theme colors', unavailable:'Sending formatted messages and attachments is temporarily unavailable.',
   },
   it: {
     format:'Formato del messaggio', markdown:'Markdown', markdownHint:'Usa **grassetto**, *corsivo*, # titoli, elenchi e [link](https://…). L’anteprima mostra il risultato.', plain:'Testo semplice', html:'HTML', bold:'Grassetto', italic:'Corsivo', underline:'Sottolineato',
@@ -148,7 +148,7 @@ const richCopy = {
     fileLimits:'Fino a 8 file, 2 MiB ciascuno e 3 MiB in totale.', invalidFile:'Controlla il tipo e la dimensione dei file.',
     htmlHint:'Usa la barra di formattazione o modifica l’HTML. L’anteprima mostra cosa verrà inviato.',
     showImages:'Carica immagini esterne', externalHint:'Caricare immagini esterne può avvisare il mittente che hai aperto il messaggio.',
-    showText:'Testo semplice', showHtml:'Mostra formattato', unavailable:'L’invio di messaggi formattati e allegati è temporaneamente non disponibile.',
+    showText:'Testo semplice', showHtml:'Mostra formattato', originalColors:'Colori originali', themeColors:'Colori del tema', unavailable:'L’invio di messaggi formattati e allegati è temporaneamente non disponibile.',
   },
 };
 export const rich = richCopy[lang] ?? richCopy['pt-BR'];

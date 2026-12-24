@@ -104,3 +104,51 @@ export function mailPlainText(nodes) {
   }
   return text(nodes).replace(/\n{3,}/g, "\n\n").trim();
 }
+const namedColors = {
+  black: "#000000",
+  white: "#ffffff",
+  gray: "#808080",
+  red: "#ff0000",
+  blue: "#0000ff",
+  green: "#008000",
+  purple: "#800080",
+  navy: "#000080",
+  teal: "#008080",
+  maroon: "#800000",
+  orange: "#ffa500"
+};
+export const mailSurface = "#241c38";
+function channels(value) {
+  const color = namedColors[value] ?? value;
+  const hex = /^#([\da-f]{3}|[\da-f]{6})$/.exec(color)?.[1];
+  if (hex) {
+    const full = hex.length === 3 ? [...hex].map((digit) => digit + digit).join("") : hex;
+    return [0, 2, 4].map((at) => parseInt(full.slice(at, at + 2), 16));
+  }
+  return /^rgb\(/.test(color) ? (color.match(/\d+/g) ?? []).map(Number) : null;
+}
+const luminance = (rgb) => {
+  const [r, g, b] = rgb.map((channel) => {
+    const c = Math.min(channel, 255) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+export function contrast(a, b) {
+  const [x, y] = [a, b].map((value) => luminance(channels(value) ?? [0, 0, 0]));
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+const chroma = (rgb) => Math.max(...rgb) - Math.min(...rgb);
+export function themeColors(tag, styling, ground) {
+  const { color, "background-color": background, ...result } = styling;
+  const fill = background ? channels(background) : null;
+  const kept = fill && (luminance(fill) <= 0.4 || chroma(fill) >= 80 && luminance(fill) < 0.75) ? background : null;
+  const under = kept ?? ground;
+  if (kept) result["background-color"] = kept;
+  if (under) {
+    const readable = contrast("#ffffff", under) >= contrast("#111111", under) ? "#ffffff" : "#111111";
+    if (color && contrast(color, under) >= 4.5) result.color = color;
+    else if (color || kept || tag === "a") result.color = readable;
+  } else if (color && chroma(channels(color) ?? [0, 0, 0]) >= 60 && contrast(color, mailSurface) >= 4.5) result.color = color;
+  return { styling: result, ground: under };
+}
