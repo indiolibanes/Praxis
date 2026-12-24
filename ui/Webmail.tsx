@@ -6,6 +6,7 @@ import {
   api,
   explain,
   code,
+  signedOut,
   base,
   type Account,
   type Folder,
@@ -76,6 +77,7 @@ const initial = () => ({
   unread: {} as Record<string, number>,
   checkedAt: 0,
   stale: false,
+  expired: false,
   failed: [] as string[],
   receipt: null as null | { account: Account; to: string; copy: boolean; at: number; rejected: string[] },
   next: null as number | null,
@@ -162,6 +164,12 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
             .concat(listed(data).map((item) => ({ ...item, box, validity: data.uidValidity })));
           render();
         } catch (e) {
+          // Every other account would fail the same way: stop and say why once.
+          if (signedOut(e)) {
+            if (operation === state.refreshId) state.expired = true;
+            queue.length = 0;
+            return;
+          }
           // A gateway with a lower limit per person: fewer readers, and this account waits its turn.
           if (code(e) === 'rate_limited' && running > 1) {
             running--;
@@ -192,6 +200,7 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
   async function refresh(withFolders: boolean, older = false, quiet = false) {
     const operation = ++state.refreshId;
     state.loading = true;
+    state.expired = false;
     state.listError = '';
     render();
     try {
@@ -244,7 +253,8 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
       if (!quiet) notice('');
     } catch (e) {
       if (operation !== state.refreshId) return;
-      if (quiet) state.stale = true;
+      if (signedOut(e)) state.expired = true;
+      else if (quiet) state.stale = true;
       else state.listError = explain(e);
     } finally {
       if (operation === state.refreshId) {
@@ -449,7 +459,7 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
         notice('');
         return;
       }
-      if (['authentication_required', 'invalid_session', 'session_expired'].includes(code(e)))
+      if (signedOut(e))
         document.querySelector<HTMLElement>('[data-praxis-actions]')!.hidden = false;
       state.phase = 'failed';
       notice(explain(e), true);
@@ -793,6 +803,14 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
                     disabled={state.acting}
                     act={(operation, destination) => void act(operation, chosen, destination)}
                   />
+                </div>
+              )}
+              {state.expired && (
+                <div className="mail-placeholder mail-error" role="alert">
+                  <p>{s.expired}</p>
+                  <button type="button" className="mail-button" onClick={() => location.reload()}>
+                    {s.signInAgain}
+                  </button>
                 </div>
               )}
               {state.stale && <p className="mail-placeholder mail-error">{s.stale + ' ' + clock(state.checkedAt)}</p>}
