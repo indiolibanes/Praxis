@@ -145,7 +145,7 @@ button shows the sender's original colors on a white page.
 
 A message accepts up to 20 recipients across To, Cc and Bcc; Bcc addresses are
 only in the SMTP envelope, so the Sent copy does not list them. The sender name
-and an image signature (resized to 480 px, up to 200 KB) are saved in the
+and an image signature (resized to 480 px, up to 200 KB; a GIF keeps its frames, up to 2 MiB, and is only displayed at 480 px) are saved in the
 browser for each mailbox. Forwarding refetches the attachments that fit the
 limits and names the ones left out. These sends use the `send-v2` action, which
 a gateway that has not been published again rejects instead of dropping fields.
