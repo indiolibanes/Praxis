@@ -1,6 +1,5 @@
 import { readOnly as mailReadOnly } from './mail-links';
 import { useEffect, useLayoutEffect, useState, useRef } from 'react';
-import { createPortal } from 'react-dom';
 import {
   s,
   lang,
@@ -132,13 +131,11 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
     // Listen from the next tick, so the click that raised the message does not close it.
     const later = setTimeout(() => {
       document.addEventListener('pointerdown', close);
-      document.addEventListener('keydown', close);
     });
     return () => {
       clearTimeout(timer);
       clearTimeout(later);
       document.removeEventListener('pointerdown', close);
-      document.removeEventListener('keydown', close);
     };
   }, [state.noticeId]);
   const [closed, setClosed] = useState<Record<string, boolean>>({});
@@ -585,7 +582,9 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
     state.selected = selected;
     render();
   };
+  // Outside the panel: its blur would otherwise anchor the fixed card to it.
   return (
+    <>
     <section ref={shell} className="mail-shell" aria-labelledby="praxis-mail-title">
       <header className="mail-header">
         <div className="mail-title">
@@ -973,12 +972,6 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
           )}
         </article>
       </div>
-      {createPortal(
-        <p className={'mail-status' + (state.error ? ' mail-error' : '')} role="status" data-gone={dismissed === state.noticeId ? 'true' : undefined}>
-        {state.notice}
-      </p>,
-        document.body,
-      )}
       <dialog
         className="mail-dialog"
         ref={dialog}
@@ -1041,5 +1034,9 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
         )}
       </dialog>
     </section>
+      <p className={'mail-status' + (state.error ? ' mail-error' : '')} role="status" data-gone={dismissed === state.noticeId ? 'true' : undefined}>
+        {state.notice}
+      </p>
+    </>
   );
 }
