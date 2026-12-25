@@ -4,7 +4,7 @@ export const base = '/api/praxis-mail/v2/';
 const copy = {
   'pt-BR': {
     cc:'Cc', bcc:'Cco', copies:'Cc e Cco', recipientsHint:'Separe vários endereços com vírgula (até 20 no total).', senderName:'Seu nome como remetente (opcional)',
-    signature:'Assinatura por imagem', signatureAdd:'Escolher imagem', signatureUse:'Incluir nesta mensagem', signatureHint:'Fica salva neste navegador, para esta conta. PNG, JPEG, GIF ou WebP.', signatureBad:'Use uma imagem menor (até 200 KB depois de reduzida).',
+    signature:'Assinatura por imagem', signatureAdd:'Escolher imagem', signatureUse:'Incluir nesta mensagem', signatureHint:'Fica salva neste navegador, para esta conta. PNG, JPEG, GIF ou WebP.', signatureBad:'Use uma imagem menor (até 200 KB depois de reduzida; GIF até 2 MiB).', signatureUnsaved:'Não foi possível salvar a assinatura neste navegador. Ela vale só enquanto esta janela estiver aberta.',
     forward:'Encaminhar', forwarded:'Mensagem encaminhada', date:'Data', skipped:'Anexos não incluídos no encaminhamento (limite de tamanho):', refused:'Recusados pelo servidor:',
     all:'Todas as caixas de entrada', unreadRecent:'não lidas entre as recentes', stale:'Não foi possível atualizar agora. A lista é das', partialAll:'Não foi possível atualizar:', expired:'Sua sessão expirou. Entre novamente para atualizar o correio.', signInAgain:'Entrar novamente',
     sentReceipt:'O servidor de envio aceitou a mensagem', copySaved:'Cópia em Enviados confirmada.', copyMissing:'Cópia em Enviados não confirmada.', openSent:'Abrir Enviados', dismiss:'Dispensar',
@@ -42,7 +42,7 @@ const copy = {
   },
   en: {
     cc:'Cc', bcc:'Bcc', copies:'Cc and Bcc', recipientsHint:'Separate several addresses with commas (up to 20 in total).', senderName:'Your sender name (optional)',
-    signature:'Image signature', signatureAdd:'Choose image', signatureUse:'Include in this message', signatureHint:'Saved in this browser for this account. PNG, JPEG, GIF or WebP.', signatureBad:'Use a smaller image (up to 200 KB after resizing).',
+    signature:'Image signature', signatureAdd:'Choose image', signatureUse:'Include in this message', signatureHint:'Saved in this browser for this account. PNG, JPEG, GIF or WebP.', signatureBad:'Use a smaller image (up to 200 KB after resizing; GIF up to 2 MiB).', signatureUnsaved:'The signature could not be saved in this browser. It applies only while this window is open.',
     forward:'Forward', forwarded:'Forwarded message', date:'Date', skipped:'Attachments left out of the forward (size limit):', refused:'Refused by the server:',
     all:'All inboxes', unreadRecent:'unread among recent messages', stale:'Could not refresh just now. This list is from', partialAll:'Could not refresh:', expired:'Your session expired. Sign in again to refresh your mail.', signInAgain:'Sign in again',
     sentReceipt:'The mail server accepted the message', copySaved:'Copy in Sent confirmed.', copyMissing:'Copy in Sent not confirmed.', openSent:'Open Sent', dismiss:'Dismiss',
@@ -79,7 +79,7 @@ const copy = {
   },
   it: {
     cc:'Cc', bcc:'Ccn', copies:'Cc e Ccn', recipientsHint:'Separa più indirizzi con virgole (fino a 20 in totale).', senderName:'Il tuo nome come mittente (facoltativo)',
-    signature:'Firma con immagine', signatureAdd:'Scegli immagine', signatureUse:'Includi in questo messaggio', signatureHint:'Salvata in questo browser per questo account. PNG, JPEG, GIF o WebP.', signatureBad:'Usa un’immagine più piccola (fino a 200 KB dopo il ridimensionamento).',
+    signature:'Firma con immagine', signatureAdd:'Scegli immagine', signatureUse:'Includi in questo messaggio', signatureHint:'Salvata in questo browser per questo account. PNG, JPEG, GIF o WebP.', signatureBad:'Usa un’immagine più piccola (fino a 200 KB dopo il ridimensionamento; GIF fino a 2 MiB).', signatureUnsaved:'Non è stato possibile salvare la firma in questo browser. Vale solo finché questa finestra è aperta.',
     forward:'Inoltra', forwarded:'Messaggio inoltrato', date:'Data', skipped:'Allegati esclusi dall’inoltro (limite di dimensione):', refused:'Rifiutati dal server:',
     all:'Tutte le caselle in arrivo', unreadRecent:'non letti tra i recenti', stale:'Impossibile aggiornare ora. L’elenco è delle', partialAll:'Impossibile aggiornare:', expired:'La sessione è scaduta. Accedi di nuovo per aggiornare la posta.', signInAgain:'Accedi di nuovo',
     sentReceipt:'Il server di invio ha accettato il messaggio', copySaved:'Copia in Inviati confermata.', copyMissing:'Copia in Inviati non confermata.', openSent:'Apri Inviati', dismiss:'Chiudi',
@@ -192,5 +192,5 @@ export type Folder={path:string;specialUse?:string;name:string};
 type Addresses={name:string;address:string}[];
 export type Row={uid:number;from:Addresses;date:string;subject:string;unread:boolean;starred?:boolean;pinned?:boolean};
 export type Message=Row & {to:Addresses;cc?:Addresses;replyTo?:Addresses;messageId:string;html:string;text:string;oversized:boolean;truncated:boolean;attachments:{cid:string;imageType:string;index:number;name:string}[]};
-export type FilePart={name:string;data:string;size:number;imageType:string|null;cid:string|undefined};
+export type FilePart={name:string;data:string;size:number;imageType:string|null;cid:string|undefined;width?:number};
 export type Draft={to:string;subject:string;inReplyTo?:string|undefined;text?:string;html?:string|undefined;markdown?:string|undefined;cc?:string;bcc?:string;fromName?:string;signature?:FilePart|undefined;files?:FilePart[]};

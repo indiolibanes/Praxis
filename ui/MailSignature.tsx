@@ -6,6 +6,8 @@ import { fileData } from './mail-file';
 
 // The signature and sender name are per-browser preferences for one mailbox; the server does not keep them.
 const maxBytes = 200 * 1024,
+  // A GIF keeps its original bytes, since a canvas copy would hold only one frame.
+  maxGifBytes = 2 * 1024 * 1024,
   maxWidth = 480;
 const read = (key: string) => {
   try {
@@ -18,8 +20,10 @@ const write = (key: string, value: string | null) => {
   try {
     if (value === null) localStorage.removeItem(key);
     else localStorage.setItem(key, value);
+    return true;
   } catch {
     /* The preference is optional. */
+    return false;
   }
 };
 export const storedName = (mailbox: string) => read('praxis.mail.name.' + mailbox) ?? '';
@@ -34,10 +38,13 @@ function stored(mailbox: string): FilePart | undefined {
   }
 }
 async function prepare(file: File): Promise<FilePart> {
-  if (!rasterImageType(new Uint8Array(await file.slice(0, 12).arrayBuffer()))) throw Error();
+  const sourceType = rasterImageType(new Uint8Array(await file.slice(0, 12).arrayBuffer()));
+  if (!sourceType) throw Error();
+  const gif = sourceType === 'image/gif';
   let blob: Blob = file;
   const bitmap = await createImageBitmap(file);
-  if (bitmap.width > maxWidth) {
+  const scaled = bitmap.width > maxWidth;
+  if (scaled && !gif) {
     const canvas = document.createElement('canvas');
     canvas.width = maxWidth;
     canvas.height = Math.max(1, Math.round((bitmap.height * maxWidth) / bitmap.width));
@@ -48,13 +55,15 @@ async function prepare(file: File): Promise<FilePart> {
   }
   bitmap.close();
   const imageType = rasterImageType(new Uint8Array(await blob.slice(0, 12).arrayBuffer()));
-  if (!imageType || blob.size > maxBytes) throw Error();
+  if (!imageType || blob.size > (gif ? maxGifBytes : maxBytes)) throw Error();
   return {
     name: attachmentName(file.name),
     size: blob.size,
     cid: crypto.randomUUID() + '@praxis.invalid',
     imageType,
     data: await fileData(blob),
+    // A wide GIF is only displayed smaller.
+    ...(gif && scaled ? { width: maxWidth } : {}),
   };
 }
 export function withSignature(draft: Draft): Draft {
@@ -63,7 +72,7 @@ export function withSignature(draft: Draft): Draft {
   const body = draft.html ?? escapeMailHtml(draft.text ?? '').replace(/\n/g, '<br>\n');
   return {
     ...draft,
-    html: body + '<br><br><img src="cid:' + sign.cid + '" alt="">',
+    html: body + '<br><br><img src="cid:' + sign.cid + '" alt=""' + (sign.width ? ' width="' + Number(sign.width) + '"' : '') + '>',
     files: [...(draft.files ?? []), sign],
   };
 }
@@ -92,9 +101,10 @@ export function Signature({ mailbox, change }: { mailbox: string; change: (part:
             error('');
             try {
               const next = await prepare(file);
-              write(key(mailbox), JSON.stringify(next));
+              const saved = write(key(mailbox), JSON.stringify(next));
               set(next);
               toggle(true);
+              if (!saved) error(s.signatureUnsaved);
             } catch {
               error(s.signatureBad);
             }
