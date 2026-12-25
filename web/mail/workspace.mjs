@@ -67,8 +67,9 @@ function contentDisposition(name) {
   const clean = attachmentName(name);
   return "attachment; filename*=UTF-8''" + encodeURIComponent(clean).replace(/['()*]/g, (char) => "%" + char.charCodeAt(0).toString(16));
 }
+const beforeDelivery = /^(Connection timeout|Greeting never received|SMTP (TLS )?connection timed out)$/;
 function rejected(error) {
-  return error.responseCode >= 400 || ["EAUTH", "EENVELOPE", "ECONNREFUSED", "EDNS", "ETLS"].includes(error.code) || /^(CONN|EHLO|HELO|AUTH|MAIL FROM|RCPT TO)/.test(error.command || "");
+  return error.responseCode >= 400 || ["EAUTH", "EENVELOPE", "ECONNREFUSED", "EDNS", "ETLS"].includes(error.code) || /^(EHLO|HELO|AUTH|MAIL FROM|RCPT TO)/.test(error.command || "") || error.command === "CONN" && beforeDelivery.test(error.message || "");
 }
 function authFailure(error) {
   return error.code === "EAUTH" || error.authenticationFailed || error.responseCode === 535;
@@ -267,7 +268,7 @@ export function createWorkspaceMail({
       auth: { user: settings.smtpUser, pass: settings.smtpPassword },
       connectionTimeout: 5500,
       greetingTimeout: 5500,
-      socketTimeout: 8500,
+      socketTimeout: 2e4,
       disableFileAccess: true,
       disableUrlAccess: true,
       logger: false
