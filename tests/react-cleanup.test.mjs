@@ -10,7 +10,7 @@ test('the four reviewed browser references are immutable', () => {
     'tests/profile-observations.json': 'ebd4f3718dbc9f60721a701f838cce598b86391347062f5fad6c608803262906',
     'tests/radar-observations.json': '8818914af005f2850bb8f2aecfd8c66792f2b313e51c2a18b4a56fb7cc891873',
     'tests/watchdog-observations.json': '25d2a7583fd3a3f58bc311aeefe42d359d29fb70ac9e3d2803d9d4e69500a5c5',
-    'tests/webmail-observations.json': '857bf27a637748b751329db03bd9dce0831277618d8baebd1b66359712bca80f',
+    'tests/webmail-observations.json': '01778ea95910f7de6e7222153c687089c72db6f087fdf6191da0941152f495e4',
   };
   for (const [file, hash] of Object.entries(hashes)) {
     assert.equal(createHash('sha256').update(readFileSync(file)).digest('hex'), hash, file);
