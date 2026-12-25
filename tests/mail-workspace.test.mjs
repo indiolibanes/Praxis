@@ -83,8 +83,10 @@ test('oversized compiled MIME never reaches the SMTP transport', async () => {
   assert.equal(calls,0);
 });
 
-for (const [error,expected] of [[{responseCode:550},'mail_send_rejected'],[{code:'ECONNRESET'},'mail_send_uncertain']]) {
-  test('SMTP reports '+expected+' without retry or append', async () => {
+for (const [error,expected] of [[{responseCode:550},'mail_send_rejected'],[{code:'ECONNRESET'},'mail_send_uncertain'],
+  [{code:'ETIMEDOUT',command:'CONN',message:'Timeout'},'mail_send_uncertain'],
+  [{code:'ETIMEDOUT',command:'CONN',message:'Connection timeout'},'mail_send_rejected']]) {
+  test('SMTP reports '+expected+' for '+JSON.stringify(error)+' without retry or append', async () => {
     const events=[];
     const run=createWorkspaceMail({resolve,imap(){events.push('imap');},
       smtp:()=>({async sendMail(){events.push('smtp');throw Object.assign(new Error('fixture'),error);}})});

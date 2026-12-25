@@ -44,7 +44,7 @@ export type WorkspaceQueries = {
   'send-v2': Draft;
 };
 type Action = keyof WorkspaceQueries;
-type Failure = { responseCode?: number; code?: string; command?: string; authenticationFailed?: boolean };
+type Failure = { responseCode?: number; code?: string; command?: string; message?: string; authenticationFailed?: boolean };
 type Dependencies = {
   pairs?: ReadonlySet<string>; resolve?: (host: string) => Promise<string>; requireImplicitTls?: boolean;
   imap?: (options: WorkspaceOptions) => WorkspaceClient;
@@ -108,9 +108,12 @@ function contentDisposition(name: unknown) {
   return "attachment; filename*=UTF-8''" + encodeURIComponent(clean).replace(/['()*]/g, char => '%' + char.charCodeAt(0).toString(16));
 }
 
+// Nodemailer labels every socket failure CONN, also one that happens after the message was sent.
+const beforeDelivery = /^(Connection timeout|Greeting never received|SMTP (TLS )?connection timed out)$/;
 function rejected(error: Failure) {
   return error.responseCode! >= 400 || ['EAUTH','EENVELOPE','ECONNREFUSED','EDNS','ETLS'].includes(error.code!)
-    || /^(CONN|EHLO|HELO|AUTH|MAIL FROM|RCPT TO)/.test(error.command || '');
+    || /^(EHLO|HELO|AUTH|MAIL FROM|RCPT TO)/.test(error.command || '')
+    || (error.command === 'CONN' && beforeDelivery.test(error.message || ''));
 }
 
 function authFailure(error: Failure) {
@@ -283,7 +286,7 @@ export function createWorkspaceMail({
       host:await resolve(target.host), servername:target.host, port:target.port!, secure:target.secure,
       requireTLS:!target.secure, tls:{servername:target.host,rejectUnauthorized:true},
       auth:{user:settings.smtpUser,pass:settings.smtpPassword}, connectionTimeout:5500,
-      greetingTimeout:5500,socketTimeout:8500,disableFileAccess:true,disableUrlAccess:true,logger:false,
+      greetingTimeout:5500,socketTimeout:20000,disableFileAccess:true,disableUrlAccess:true,logger:false,
     });
   }
 
