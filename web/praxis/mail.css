@@ -362,3 +362,11 @@ html[data-mail-view] body {
 .mail-rename-status { margin: 0; flex: 1; font-size: .8rem; color: var(--mail-muted); }
 .mail-shell .mail-list-top .mail-icon { color: #fff; background: #1578a8; border-color: #ffffff3d; }
 .mail-shell .mail-primary.mail-disconnect:not(:disabled), .mail-shell .mail-primary.mail-disconnect { color: #fff; background: #b3213f; border-color: #ffffff3d; box-shadow: none; }
+/* Wide screens: a taller mailbox whose account list scrolls on its own, so the folders stay in reach. */
+@media (min-width: 58.01rem) {
+  .mail-workspace:not([data-welcome]) { min-height: min(48rem, 88vh); }
+  .mail-account-tabs { max-height: 15.5rem; overflow-y: auto; padding: .15rem; }
+  .mail-shell .mail-folders-title { margin-top: .8rem; }
+  .mail-shell .mail-folder[data-kind] { min-height: 2.25rem; }
+  .mail-rows { max-height: min(60rem, 82vh); }
+}
