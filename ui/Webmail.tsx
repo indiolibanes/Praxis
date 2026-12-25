@@ -1,5 +1,6 @@
 import { readOnly as mailReadOnly } from './mail-links';
-import { useLayoutEffect, useState, useRef } from 'react';
+import { useEffect, useLayoutEffect, useState, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   s,
   lang,
@@ -90,6 +91,7 @@ const initial = () => ({
   loading: false,
   phase: 'loading',
   notice: s.loading,
+  noticeId: 0,
   error: false,
 });
 const folders: Record<string, string> = {
@@ -121,9 +123,39 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
   const dialog = useRef<HTMLDialogElement>(null),
     shell = useRef<HTMLElement>(null);
   const [hidden, hide] = useState(false);
+  // The feedback card leaves on its own, or on the next click or key press. Errors stay longer.
+  const [dismissed, dismiss] = useState(-1);
+  useEffect(() => {
+    const id = state.noticeId,
+      close = () => dismiss(id),
+      timer = setTimeout(close, state.error ? 10000 : 3500);
+    // Listen from the next tick, so the click that raised the message does not close it.
+    const later = setTimeout(() => {
+      document.addEventListener('pointerdown', close);
+      document.addEventListener('keydown', close);
+    });
+    return () => {
+      clearTimeout(timer);
+      clearTimeout(later);
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', close);
+    };
+  }, [state.noticeId]);
+  const [closed, setClosed] = useState<Record<string, boolean>>({});
+  const section = (name: 'accounts' | 'folders', text: string) => (
+    <button
+      type="button"
+      className="mail-toggle-section"
+      aria-expanded={!closed[name]}
+      onClick={() => setClosed({ ...closed, [name]: !closed[name] })}
+    >
+      {text}
+    </button>
+  );
   function notice(message: string, error = false) {
     state.notice = message;
     state.error = error;
+    state.noticeId++;
     render();
   }
   const label = (folder?: Folder) =>
@@ -616,10 +648,10 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
           {ready && (
             <>
               <div className="mail-section-top">
-                <h3>{s.accounts}</h3>
+                <h3>{section('accounts', s.accounts)}</h3>
                 <small>{accounts.length + ' / ' + state.limit}</small>
               </div>
-              <div className="mail-account-tabs">
+              <div className="mail-account-tabs" hidden={closed.accounts}>
                 {accounts.length > 1 && (
                   <button type="button" className="mail-account mail-all" aria-pressed={state.unified} onClick={chooseAll}>
                     <Avatar value="∗" />
@@ -657,8 +689,8 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
               )}
               {!!state.folders.length && (
                 <>
-                  <h3 className="mail-folders-title">{s.folders}</h3>
-                  <div className="mail-folders">
+                  <h3 className="mail-folders-title">{section('folders', s.folders)}</h3>
+                  <div className="mail-folders" hidden={closed.folders}>
                     {state.folders.map((f) => (
                       <button
                         key={f.path}
@@ -941,9 +973,12 @@ export function Webmail({access}:{access:import('./mail-links').Access}) {
           )}
         </article>
       </div>
-      <p className={'mail-status' + (state.error ? ' mail-error' : '')} role="status">
+      {createPortal(
+        <p className={'mail-status' + (state.error ? ' mail-error' : '')} role="status" data-gone={dismissed === state.noticeId ? 'true' : undefined}>
         {state.notice}
-      </p>
+      </p>,
+        document.body,
+      )}
       <dialog
         className="mail-dialog"
         ref={dialog}
