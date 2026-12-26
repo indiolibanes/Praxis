@@ -11,6 +11,12 @@
   <link rel="stylesheet" href="/home/home.css">
 </head>
 <body>
+  <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+  <nav class="languages" aria-label="Idioma" hidden>
+    <button type="button" data-lang="pt" lang="pt-BR">PT</button>
+    <button type="button" data-lang="en" lang="en">EN</button>
+    <button type="button" data-lang="it" lang="it">IT</button>
+  </nav>
   <main>
     <header class="intro">
       <svg class="mark" viewBox="0 0 64 64" width="112" height="112" aria-hidden="true">
@@ -21,43 +27,44 @@
       </svg>
       <p class="overline" lang="en">Personal Career Observatory</p>
       <h1>Praxis</h1>
-      <p class="tagline">O trabalho chato preparado. A decisão continua sua.</p>
-      <p class="lede">Praxis é um espaço autohospedado para a rotina profissional: acompanha vagas, organiza candidaturas, currículo e documentos, reúne seus e-mails e conversa com os assistentes que você autoriza.</p>
-      <p class="actions"><a class="button primary" href="/app">Entrar</a><a class="button" href="#baixar">Baixar o app</a></p>
-      <p class="meta">As ferramentas exigem login e autorização do responsável.</p>
+      <p class="tagline" data-i18n="tagline">O trabalho chato preparado. A decisão continua sua.</p>
+      <p class="lede" data-i18n="lede">Praxis é um espaço autohospedado para a rotina profissional: acompanha vagas, organiza candidaturas, currículo e documentos, reúne seus e-mails e conversa com os assistentes que você autoriza.</p>
+      <p class="actions"><a class="button primary" data-app href="/app" data-i18n="enter">Entrar</a><a class="button" href="#baixar" data-i18n="download">Baixar o app</a></p>
+      <p class="meta" data-i18n="signIn">As ferramentas exigem login e autorização do responsável.</p>
     </header>
 
     <section aria-labelledby="modulos">
-      <h2 id="modulos">Módulos</h2>
+      <h2 id="modulos" data-i18n="modules">Módulos</h2>
       <ul class="grid">
-        <li data-tone="violet"><h3>Oportunidades</h3><p>Vagas coletadas diariamente, comparadas com o seu perfil.</p></li>
-        <li data-tone="blue"><h3>Candidaturas</h3><p>Cada envio, resposta e próximo passo em um só histórico.</p></li>
-        <li data-tone="teal"><h3>Currículo e respostas</h3><p>Seu perfil e um banco de respostas para reaproveitar.</p></li>
-        <li data-tone="gold"><h3>Documentos</h3><p>Arquivo privado do que você sempre precisa anexar.</p></li>
-        <li data-tone="pink"><h3>Correio</h3><p>Suas contas profissionais em uma caixa unificada.</p></li>
-        <li data-tone="green"><h3>Assinaturas</h3><p>Avisos sobre o que renova, vence ou muda.</p></li>
+        <li data-tone="violet"><svg class="icon" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12"/><circle cx="16" cy="16" r="6"/><path class="spin" d="M16 16 26 8"/></svg><h3 data-i18n="jobs">Oportunidades</h3><p data-i18n="jobsText">Vagas coletadas diariamente, comparadas com o seu perfil.</p></li>
+        <li data-tone="blue"><svg class="icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M6 8h20M6 16h20M6 24h12"/><circle class="travel" cx="6" cy="8" r="2"/></svg><h3 data-i18n="applications">Candidaturas</h3><p data-i18n="applicationsText">Cada envio, resposta e próximo passo em um só histórico.</p></li>
+        <li data-tone="teal"><svg class="icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M8 4h12l5 5v19H8z"/><path class="draw" d="M12 14h9M12 19h9M12 24h5"/></svg><h3 data-i18n="resume">Currículo e respostas</h3><p data-i18n="resumeText">Seu perfil e um banco de respostas para reaproveitar.</p></li>
+        <li data-tone="gold"><svg class="icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 9h9l3 3h12v15H4z"/><path class="float" d="M12 9V4h12v8"/></svg><h3 data-i18n="documents">Documentos</h3><p data-i18n="documentsText">Arquivo privado do que você sempre precisa anexar.</p></li>
+        <li data-tone="pink"><svg class="icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 8h24v17H4z"/><path class="flap" d="m4 9 12 9 12-9"/></svg><h3 data-i18n="mail">Correio</h3><p data-i18n="mailText">Suas contas profissionais em uma caixa unificada.</p></li>
+        <li data-tone="green"><svg class="icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M10 14a6 6 0 0 1 12 0v6l3 3H7l3-3z"/><path class="ring" d="M13 26a3 3 0 0 0 6 0"/></svg><h3 data-i18n="subscriptions">Assinaturas</h3><p data-i18n="subscriptionsText">Avisos sobre o que renova, vence ou muda.</p></li>
       </ul>
     </section>
 
     <section id="baixar" aria-labelledby="baixar-titulo">
-      <h2 id="baixar-titulo">Leve a Praxis com você</h2>
+      <h2 id="baixar-titulo" data-i18n="takeAlong">Leve a Praxis com você</h2>
       <ul class="grid downloads">
-        <li><h3>Navegador</h3><p>Instale como app no computador ou no celular: entre e toque em “Instalar a Praxis”.</p><a class="button primary" href="/app">Instalar como app</a></li>
-        <li><h3>Android</h3><p>Aplicativo próprio para o celular e o tablet.</p><span class="button soon">APK em breve</span></li>
-        <li><h3>Computador</h3><p>Versões para Windows, Linux e macOS.</p><span class="button soon">Em breve</span></li>
+        <li data-tone="coral"><h3 data-i18n="browser">Navegador</h3><p data-i18n="browserText">Instale como app no computador ou no celular: entre e toque em “Instalar a Praxis”.</p><a class="button primary" data-app href="/app" data-i18n="install">Instalar como app</a></li>
+        <li data-tone="lime"><h3>Android</h3><p data-i18n="androidText">Aplicativo próprio para o celular e o tablet.</p><span class="button soon" data-i18n="apkSoon">APK em breve</span></li>
+        <li data-tone="cyan"><h3 data-i18n="desktop">Computador</h3><p data-i18n="desktopText">Versões para Windows, Linux e macOS.</p><span class="button soon" data-i18n="soon">Em breve</span></li>
       </ul>
     </section>
 
     <section aria-labelledby="principios">
-      <h2 id="principios">Princípios</h2>
+      <h2 id="principios" data-i18n="principles">Princípios</h2>
       <ul class="grid">
-        <li><h3>Você confirma</h3><p>A Praxis prepara e redige. O envio final é sempre um ato seu.</p></li>
-        <li><h3>Seus dados, sua infraestrutura</h3><p>Você implanta a Praxis na própria conta.</p></li>
-        <li><h3>Fechada por padrão</h3><p>Sem configuração ou identidade reconhecida, o acesso é recusado.</p></li>
+        <li data-tone="red"><h3 data-i18n="confirm">Você confirma</h3><p data-i18n="confirmText">A Praxis prepara e redige. O envio final é sempre um ato seu.</p></li>
+        <li data-tone="indigo"><h3 data-i18n="yourData">Seus dados, sua infraestrutura</h3><p data-i18n="yourDataText">Você implanta a Praxis na própria conta.</p></li>
+        <li data-tone="amber"><h3 data-i18n="closed">Fechada por padrão</h3><p data-i18n="closedText">Sem configuração ou identidade reconhecida, o acesso é recusado.</p></li>
       </ul>
     </section>
 
-    <footer><p class="meta">Praxis é software livre sob licença AGPL-3.0. <a href="https://github.com/indiolibanes/Praxis" rel="noreferrer">Código no GitHub</a></p></footer>
+    <footer><p class="meta"><span data-i18n="license">Praxis é software livre sob licença AGPL-3.0.</span> <a href="https://github.com/indiolibanes/Praxis" rel="noreferrer" data-i18n="code">Código no GitHub</a></p></footer>
   </main>
+  <script src="/home/home.js" type="module"></script>
 </body>
 </html>

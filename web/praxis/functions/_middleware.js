@@ -35,7 +35,7 @@ export async function onRequest(context) {
   const api = url.pathname.startsWith("/api/");
   const read = request.method === "GET" || request.method === "HEAD";
   const welcome = url.pathname === "/" && !url.search;
-  const publicFile = ["/home/home.css", "/home/fonts.css", "/home/mark.svg"].includes(url.pathname) || publicFonts.has(url.pathname);
+  const publicFile = ["/home/home.css", "/home/home.js", "/home/fonts.css", "/home/mark.svg"].includes(url.pathname) || publicFonts.has(url.pathname);
   const moved = url.pathname === "/" && !welcome;
   if (read && praxisProduction(env, url.origin) && (welcome || publicFile || moved)) {
     if (moved) {

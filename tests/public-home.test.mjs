@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { onRequest } from '../web/praxis/functions/_middleware.js';
 
 const env = { PRAXIS_PRODUCTION_BRANCH: 'main', CF_PAGES_BRANCH: 'main' };
@@ -10,8 +11,8 @@ const call = (path, { method = 'GET', host = 'https://praxis.indiolibanes.dev', 
   }).then((response) => ({ response, served }));
 };
 
-test('only the bare root, its styles, mark and fonts are public', async () => {
-  for (const [path, file] of [['/', '/home/'], ['/home/home.css', '/home/home.css'], ['/home/mark.svg', '/home/mark.svg'],
+test('only the bare root, its styles, script, mark and fonts are public', async () => {
+  for (const [path, file] of [['/', '/home/'], ['/home/home.css', '/home/home.css'], ['/home/home.js', '/home/home.js'], ['/home/mark.svg', '/home/mark.svg'],
     ['/home/fonts.css', '/home/fonts.css'], ['/assets/font-atkinson-regular.woff', '/assets/font-atkinson-regular.woff']]) {
     const { response, served } = await call(path);
     assert.equal(response.status, 200);
@@ -36,4 +37,14 @@ test('the welcome page fails closed off the production site and for writes', asy
 test('saved root links move to the signed-in address', async () => {
   assert.equal((await call('/?view=radar&lang=en')).response.headers.get('location'), '/app?view=radar&lang=en');
   assert.equal((await call('/?view=mail')).response.headers.get('location'), '/webmail');
+});
+
+test('every welcome page string is translated to English and Italian', async () => {
+  const [html, script] = await Promise.all(['index.html', 'home.js'].map(name =>
+    readFile(new URL('../web/praxis/home/' + name, import.meta.url), 'utf8')));
+  const keys = [...new Set([...html.matchAll(/data-i18n="(\w+)"/g)].map(match => match[1]))].sort();
+  for (const lang of ['en', 'it']) {
+    const block = new RegExp('^  ' + lang + ': \\{\\n([\\s\\S]*?)^  \\},', 'm').exec(script)[1];
+    assert.deepEqual([...block.matchAll(/(\w+): '/g)].map(match => match[1]).sort(), keys, lang);
+  }
 });

@@ -46,7 +46,7 @@ export async function onRequest(context: PagesContext) {
   // The only public addresses: the welcome page at the bare root and its own files.
   const read = request.method === 'GET' || request.method === 'HEAD';
   const welcome = url.pathname === '/' && !url.search;
-  const publicFile = ["/home/home.css", "/home/fonts.css", "/home/mark.svg"].includes(url.pathname) || publicFonts.has(url.pathname);
+  const publicFile = ["/home/home.css", "/home/home.js", "/home/fonts.css", "/home/mark.svg"].includes(url.pathname) || publicFonts.has(url.pathname);
   // Views used to live at the root: saved links move to /app, which asks for sign-in.
   const moved = url.pathname === '/' && !welcome;
   if (read && praxisProduction(env, url.origin) && (welcome || publicFile || moved)) {

@@ -87,7 +87,7 @@ await Promise.all([
   copyFile(resolve(site, 'index.html'), resolve(output, 'index.html')),
   copyFile(resolve(site, 'index.html'), resolve(output, 'app.html')),
   copyFile(resolve(site, 'index.html'), resolve(output, 'webmail.html')),
-  ...['index.html', 'home.css'].map(name => copyFile(resolve(site, 'home', name), resolve(output, 'home', name))),
+  ...['index.html', 'home.css', 'home.js'].map(name => copyFile(resolve(site, 'home', name), resolve(output, 'home', name))),
   copyFile(resolve(root, 'docs/assets/praxis-mark.svg'), resolve(output, 'home/mark.svg')),
   copyFile(resolve(site, 'index.html'), resolve(output, 'subscriptions.html')),
   ...['gmail', 'icloud', 'outlook'].map(provider =>
