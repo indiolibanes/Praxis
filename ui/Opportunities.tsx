@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { postingSections } from './posting';
 import indeedLogo from '../web/praxis/indeed.svg';
 import { initials } from './format';
 import { countUp, enter, settle } from './motion';
@@ -287,7 +288,7 @@ function OpportunityDetail({ data, match, writable }: { data: OpportunityDetailD
     ['Publicação', displayDate(item.published_at)], ['Descoberta', displayDate(item.discovered_at)], ['Última verificação', displayDate(item.verified_at)],
     ['Disponibilidade', availability[item.availability]], ['Situação', states[item.manual_state]],
   ];
-  const texts = [['Atribuições', item.summary], ['Compatibilidade', item.alignment_reason],
+  const texts = [['Compatibilidade', item.alignment_reason],
     ['Possíveis impeditivos', item.blockers], ['Notas pessoais', item.personal_notes]] as const;
   return <>
     <a className="praxis-back" href={opportunityUrl}>← Oportunidades</a>
@@ -301,6 +302,14 @@ function OpportunityDetail({ data, match, writable }: { data: OpportunityDetailD
           <p className="praxis-match__title">{label}</p>
           <ul className="praxis-match__list">{notes.map((line, i) => <li key={i}>{line}</li>)}</ul>
         </Fragment> : null)}
+    </>}
+    {item.summary && <>
+      <h3 className="praxis-subheading">Atribuições</h3>
+      <div className="praxis-posting">{postingSections(item.summary).map((part, i) => <section key={i}>
+        <h4>{part.title}</h4>
+        {part.lead.map((line, n) => <p key={n}>{line}</p>)}
+        {part.items.length > 0 && <ul>{part.items.map((line, n) => <li key={n}>{line}</li>)}</ul>}
+      </section>)}</div>
     </>}
     {texts.filter(([, value]) => value).map(([title, value]) => <Fragment key={title}>
       <h3 className="praxis-subheading">{title}</h3><p className="praxis-answer">{value}</p>
