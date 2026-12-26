@@ -101,6 +101,11 @@ const webmail = location.pathname === "/webmail" || (location.pathname === "/app
 const radar = view === 'radar';
 type RadarModule = typeof import('./Radar');
 
+// Each section has its own browser-tab icon; the overview keeps the brand mark.
+const tabIcon = webmail ? 'mail' : subscriptions ? 'subscriptions' : view === 'integrations' ? 'integrations'
+  : view === 'updates' ? 'apps' : view === 'overview' || view === 'accounts' ? '' : 'jobs';
+if (tabIcon) document.querySelector('link[rel="icon"]')?.setAttribute('href', '/assets/tab-' + tabIcon + '.svg');
+
 function Shell({ host }: { host: HTMLElement }) {
   const [page, setPage] = useState<{
     session: Session;

@@ -165,3 +165,25 @@ html:not([data-mail-view]) .praxis-workspace .praxis-career-menu > summary { pad
 .praxis-posting li { margin-block: .35rem; }
 .praxis-posting li::marker { color: var(--nx-link); }
 .praxis-posting :last-child { margin-bottom: 0; }
+
+/* Drawn menu icons in place of the text glyphs, which stay in the markup. */
+.praxis-workspace [data-praxis-nav] :is(a, summary) > span[aria-hidden] { font-size: 0; }
+.praxis-workspace [data-praxis-nav] a[href="/app"] > span[aria-hidden]::before,
+.praxis-workspace [data-praxis-nav] summary > span[aria-hidden]::before,
+.praxis-workspace [data-praxis-nav] a[href="/subscriptions"] > span[aria-hidden]::before,
+.praxis-workspace [data-praxis-nav] a[href="/?view=updates"] > span[aria-hidden]::before,
+.praxis-workspace [data-praxis-nav] a[href="/webmail"] > span[aria-hidden]::before,
+.praxis-workspace [data-praxis-nav] a[href="/?view=integrations"] > span[aria-hidden]::before {
+  content: '';
+  display: block;
+  width: 20px;
+  height: 20px;
+  background: currentColor;
+  mask: center / contain no-repeat;
+}
+.praxis-workspace [data-praxis-nav] a[href="/app"] > span[aria-hidden]::before { mask-image: url('/assets/nav-overview.svg'); }
+.praxis-workspace [data-praxis-nav] summary > span[aria-hidden]::before { mask-image: url('/assets/nav-jobs.svg'); }
+.praxis-workspace [data-praxis-nav] a[href="/subscriptions"] > span[aria-hidden]::before { mask-image: url('/assets/nav-subscriptions.svg'); }
+.praxis-workspace [data-praxis-nav] a[href="/?view=updates"] > span[aria-hidden]::before { mask-image: url('/assets/nav-apps.svg'); }
+.praxis-workspace [data-praxis-nav] a[href="/webmail"] > span[aria-hidden]::before { mask-image: url('/assets/nav-mail.svg'); }
+.praxis-workspace [data-praxis-nav] a[href="/?view=integrations"] > span[aria-hidden]::before { mask-image: url('/assets/nav-integrations.svg'); }
