@@ -168,6 +168,11 @@ Tools added in 2.0: `praxis_search_knowledge`, `praxis_get_knowledge_history`,
 `praxis_save_knowledge`, `praxis_export_application_markdown` and
 `praxis_get_search_profile`. Version 2.1 adds Antigravity sign-in and the daily
 collection, and removes the hand-off package tool.
+Version 2.2 adds `praxis_collect_openings`, which runs the openings collection on
+request under the ingestion scope, and turns the twelve Subscription Watchdog
+tools on through `PRAXIS_MCP_WATCHDOG`. This Worker does not deploy when a pull
+request is merged: deploy it, then refresh or reconnect each client so it reads
+the new tool list and offers the new consent boxes.
 
 Required Worker bindings: `ACCESS_TEAM_DOMAIN`, `PRAXIS_MCP_OWNER_AUD`,
 `PRAXIS_MCP_OWNER_EMAIL`, `PRAXIS_MCP_ENVIRONMENT`,

@@ -7,6 +7,9 @@ type Environment = { PRAXIS_DAILY_FEED?: string; PRAXIS_MCP_OWNER_EMAIL?: string
 // The cron fires every five minutes; collection is attempted at 07:00, 09:00 and 11:00 in Mato Grosso do Sul.
 export const dailyFeedDue = (time: number) => [11, 13, 15].includes(new Date(time).getUTCHours()) && new Date(time).getUTCMinutes() < 5;
 
+/** Collects on request, for the signed-in owner. The daily guard still applies. */
+export const collectOpenings = (db: Database, account: string, collect = collectDailyFeed) => collect(db, account);
+
 export async function runDailyFeed(env: Environment, scheduledTime = Date.now(), collect = collectDailyFeed) {
   if (env.PRAXIS_DAILY_FEED !== 'true' || !env.PRAXIS_APPLICATIONS_DB || !env.PRAXIS_MCP_OWNER_EMAIL || !dailyFeedDue(scheduledTime)) return;
   const owner = await resolveAccount(env.PRAXIS_APPLICATIONS_DB, env.PRAXIS_MCP_OWNER_EMAIL, env.PRAXIS_MCP_OWNER_EMAIL);

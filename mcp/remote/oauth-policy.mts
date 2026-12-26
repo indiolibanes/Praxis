@@ -38,6 +38,7 @@ export const toolScopes = new Map<string, string>([
   ['praxis_list_opportunities', read],
   ['praxis_get_feed_status', read],
   ['praxis_upsert_opportunities', write],
+  ['praxis_collect_openings', write],
   ...applicationToolScopes,
   ...watchdogToolScopes,
 ]);
