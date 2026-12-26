@@ -1,5 +1,5 @@
 import { build } from 'esbuild';
-import { copyFile, mkdir, readdir } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
@@ -97,6 +97,13 @@ await Promise.all([
   copyFile(resolve(site, '404.html'), resolve(output, '404.html')),
   copyFile(resolve(site, '_routes.json'), resolve(output, '_routes.json')),
   copyFile(resolve(root, 'docs/assets/praxis-mark.svg'), resolve(output, 'assets/mark.svg')),
+  // One drawing per menu section: the menu masks it, the browser tab gets it on the brand disc.
+  ...(await readdir(resolve(site, 'nav-icons'))).flatMap(name => [
+    copyFile(resolve(site, 'nav-icons', name), resolve(output, 'assets', 'nav-' + name)),
+    readFile(resolve(site, 'nav-icons', name), 'utf8').then(svg => writeFile(resolve(output, 'assets', 'tab-' + name), svg
+      .replace('stroke="#000"', 'stroke="#fff"')
+      .replace(/viewBox="0 0 24 24"([^>]*)>/, 'viewBox="-5 -5 34 34"$1><circle cx="12" cy="12" r="16.5" fill="#7a12c4" stroke="#e9c75b" stroke-width="1"/>'))),
+  ]),
   build({
     stdin: { contents: "@import './fonts.css';\n@import './shell.css';\n@import '../share/src/styles/praxis-workspace.css';\n@import './resume.css';\n@import './mail.css';\n@import './watchdog.css';\n@import './career-menu.css';\n@import './identity.css';" + matchWidths + '\n' + areaWeights, loader: 'css', resolveDir: site },
     bundle: true,
