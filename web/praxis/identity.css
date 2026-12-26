@@ -153,3 +153,15 @@ html:not([data-mail-view]) .praxis-workspace .praxis-career-menu > summary { pad
   html:not([data-mail-view]) .praxis-workspace [data-praxis-nav] > :is(a, details) { flex: 0 1 calc((100% - .5rem) / 3); min-width: 0; max-width: none; }
   html:not([data-mail-view]) .praxis-workspace [data-praxis-nav] :is(a, summary) { font-size: .8rem; overflow-wrap: anywhere; }
 }
+
+/* An opening: facts as tiles and the description as readable cards. */
+.praxis-workspace .praxis-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .6rem; }
+.praxis-workspace .praxis-facts > div { padding: .65rem .85rem; border: 1px solid var(--nx-rule); border-radius: .85rem; background: var(--nx-card); }
+.praxis-posting { display: grid; gap: .8rem; max-width: 46rem; }
+.praxis-posting section { padding: 1rem 1.2rem; border: 1px solid var(--nx-rule); border-inline-start: .3rem solid var(--nx-link); border-radius: 1rem; background: var(--nx-card); line-height: 1.7; }
+.praxis-posting h4 { margin: 0 0 .4rem; color: var(--nx-link); }
+.praxis-posting p { margin: 0 0 .6rem; }
+.praxis-posting ul { margin: 0; padding-inline-start: 1.1rem; }
+.praxis-posting li { margin-block: .35rem; }
+.praxis-posting li::marker { color: var(--nx-link); }
+.praxis-posting :last-child { margin-bottom: 0; }
