@@ -10,6 +10,9 @@ keep_vars = true
 # Daily collection of openings that fit the owner's résumé (see daily-feed.mts).
 [vars]
 PRAXIS_DAILY_FEED = "true"
+# Subscription Watchdog tools. Both grants stay unchecked until the account consents,
+# and they need the Watchdog migrations in the database bound below.
+PRAXIS_MCP_WATCHDOG = "true"
 
 [[kv_namespaces]]
 binding = "OAUTH_KV"

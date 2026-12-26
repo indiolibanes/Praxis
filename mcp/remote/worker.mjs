@@ -8,7 +8,7 @@ import { createPraxisTools, toolDefinitions } from "../tools.mjs";
 import { applicationDefinitions, applicationToolScopes, applicationRead, applicationWrite, applicationMerge, opportunityManage, runApplicationTool } from "../application-tools.mjs";
 import { financialRead, financialWrite, watchdogDefinitions, watchdogToolScopes, runWatchdogTool } from "../watchdog-tools.mjs";
 import { consumeInbox } from "./curator-inbox.mjs";
-import { runDailyFeed } from "./daily-feed.mjs";
+import { collectOpenings, runDailyFeed } from "./daily-feed.mjs";
 import { consentError, consentPageHeaders } from "./consent-page.mjs";
 import { resolveAccount, validAccountId } from "../../src/accounts.mjs";
 import {
@@ -31,13 +31,20 @@ import {
   oauthJSON
 } from "./oauth-policy.mjs";
 export { PraxisOAuthReplay } from "./replay.mjs";
-const version = "2.1.0";
+const version = "2.2.0";
 const statusTool = {
   name: "praxis_connection_status",
   description: "Check the authenticated Praxis connection: the account role, the granted scopes and whether the application store is ready. Returns no records or credentials.",
   inputSchema: { type: "object", additionalProperties: false, properties: {} },
   outputSchema: { type: "object" },
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+};
+const collectTool = {
+  name: "praxis_collect_openings",
+  description: "Run the openings collection now, using the résumé and profession saved in Praxis. It only saves openings for review; it never applies or sends anything. Once a complete collection exists for the day it reports already_collected.",
+  inputSchema: { type: "object", additionalProperties: false, properties: {} },
+  outputSchema: { type: "object" },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true }
 };
 const deny = (status) => new Response(null, { status, headers: { "Cache-Control": "no-store" } });
 const escape = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({
@@ -71,7 +78,7 @@ async function activeRole(env, account) {
   const row = await env.PRAXIS_APPLICATIONS_DB.prepare("SELECT role FROM praxis_accounts WHERE id=? AND status='active'").bind(account).first();
   return row?.role ?? null;
 }
-const curatorTools = new Set(toolDefinitions.map((tool) => tool.name));
+const curatorTools = /* @__PURE__ */ new Set([...toolDefinitions.map((tool) => tool.name), collectTool.name]);
 export function createWorker({ identify = accessIdentity, tools = createPraxisTools, cimd = true, accessTokenTTL = 600 } = {}) {
   const authorization = {
     async fetch(request, env) {
@@ -194,6 +201,7 @@ export function createWorker({ identify = accessIdentity, tools = createPraxisTo
         tools: [
           statusTool,
           ...role === "owner" ? toolDefinitions : [],
+          ...role === "owner" && env.PRAXIS_APPLICATIONS_DB ? [collectTool] : [],
           ...env.PRAXIS_APPLICATIONS_DB ? applicationDefinitions : [],
           ...env.PRAXIS_MCP_WATCHDOG === "true" && env.PRAXIS_APPLICATIONS_DB ? watchdogDefinitions : []
         ].map((tool) => {
@@ -226,6 +234,11 @@ export function createWorker({ identify = accessIdentity, tools = createPraxisTo
             }
             const status = { authenticated: true, version, role, application_storage, scopes: auth.scope.filter((value) => scopes.includes(value)) };
             return { content: [{ type: "text", text: JSON.stringify(status) }], structuredContent: status };
+          }
+          if (params.name === collectTool.name) {
+            if (Object.keys(params.arguments ?? {}).length) throw new TypeError("Unexpected arguments");
+            const result = await collectOpenings(env.PRAXIS_APPLICATIONS_DB, account);
+            return { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: { ...result } };
           }
           if (watchdogToolScopes.has(params.name)) {
             const result = await runWatchdogTool(env, { account, role }, params.name, params.arguments ?? {});

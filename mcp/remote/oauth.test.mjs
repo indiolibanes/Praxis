@@ -77,7 +77,7 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
   const status = async (result, expected) => assert.equal(result.status, expected, result.status === expected ? undefined : await result.text());
   try {
     const db = await mf.getD1Database('PRAXIS_APPLICATIONS_DB');
-    for (const filename of ['0001_initial.sql','0002_rate_limits.sql','0003_opportunities.sql','0004_application_lifecycle.sql','0005_accounts.sql','0010_webmail.sql','0011_watchdog.sql','0012_watchdog_mail.sql','0013_watchdog_notifications.sql']) {
+    for (const filename of ['0001_initial.sql','0002_rate_limits.sql','0003_opportunities.sql','0004_application_lifecycle.sql','0005_accounts.sql','0007_personal_profiles.sql','0008_resumes.sql','0010_webmail.sql','0011_watchdog.sql','0012_watchdog_mail.sql','0013_watchdog_notifications.sql']) {
       const sql = readFileSync(new URL('../../migrations/' + filename, import.meta.url),'utf8');
       await db.batch(unstable_splitSqlQuery(sql).map(statement => db.prepare(statement)));
     }
@@ -207,7 +207,7 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
     const handshake=await rpc('initialize',{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'local-test',version:'1'}});
     assert.equal(handshake.serverInfo.name,'praxis-mcp');
     const {tools}=await rpc('tools/list',{});
-    assert.equal(tools.length,33);
+    assert.equal(tools.length,34);
     const listApplications = {name:'praxis_list_applications',arguments:{}};
     const listSubscriptions = {name:'praxis_list_subscriptions',arguments:{}};
     const createSubscription = {name:'praxis_create_subscription',arguments:{
@@ -258,6 +258,8 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
     const denied=await rpc('tools/call',dryRun,scopedTokens.access_token);
     assert.equal(denied.isError,true);
     assert.match(denied._meta['mcp/www_authenticate'][0],/insufficient_scope/);
+    const collect={name:'praxis_collect_openings',arguments:{}};
+    assert.match((await rpc('tools/call',collect,scopedTokens.access_token))._meta['mcp/www_authenticate'][0],/insufficient_scope/);
     const writeCode=await start(read+' '+write,true);
     tokens=await (await fetch('/token',form(writeCode))).json();
     for (const name of ['praxis_list_applications','praxis_get_application','praxis_confirm_application','praxis_merge_duplicates','praxis_decide_opportunity']) {
@@ -265,6 +267,9 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
     }
     const dry=await rpc('tools/call',dryRun,tokens.access_token);
     assert.equal(dry.structuredContent?.dry_run,true,JSON.stringify(dry));
+    // Without a saved résumé the collection stops before any request leaves the Worker.
+    assert.deepEqual((await rpc('tools/call',collect,tokens.access_token)).structuredContent,{state:'no_profile'});
+    assert.equal((await rpc('tools/call',{...collect,arguments:{account:'other'}},tokens.access_token)).isError,true);
     const revoked=await fetch('/token',form({...client,token:tokens.refresh_token}));await status(revoked,200);
     await status(await fetch('/token',form({...client,grant_type:'refresh_token',refresh_token:tokens.refresh_token,resource})),400);
     const consented = await start([read, applicationRead, applicationWrite, applicationMerge].join(' '),{application_read:'on'});
@@ -299,7 +304,7 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
       return sdk;
     };
     let sdk = await connect();
-    assert.equal(sdk.getServerVersion().version,'2.1.0');
+    assert.equal(sdk.getServerVersion().version,'2.2.0');
     const catalog = await sdk.listTools();
     assert.ok(!catalog.nextCursor && catalog.tools.some(tool => tool.name === 'praxis_preview_merge'));
     assert.equal((await sdk.callTool({name:'praxis_connection_status'})).structuredContent.application_storage,'empty');
