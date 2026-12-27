@@ -1,3 +1,4 @@
+import { driveDocumentsBucket } from './documents-drive.mjs';
 import { readResume } from './radar-api.mjs';
 import { feedJson } from '../../src/feed-http.mjs';
 
@@ -16,12 +17,14 @@ function record(object, prefix) {
 export async function documentsApi(request, env, identity, path) {
   if (!identity || !['owner', 'member'].includes(identity.role) ||
       !/^acct_[a-zA-Z0-9_-]{1,120}$/.test(identity.account || '')) return feedJson({ error: 'account_required' }, 403);
-  const bucket = env.PRAXIS_RADAR_RESUMES;
-  if (!bucket || typeof bucket.list !== 'function') return feedJson({ error: 'service_unavailable' }, 503);
   const prefix = 'documents/' + identity.account + '/';
   const id = path === 'documents' ? null : path.startsWith('documents/') ? path.slice(10) : '';
   if (id !== null && !validId.test(id)) return feedJson({ error: 'not_found' }, 404);
   try {
+    const bucket = identity.role === 'owner' && env.PRAXIS_DOCUMENTS_BACKEND === 'drive'
+      ? await driveDocumentsBucket(env, identity.account)
+      : env.PRAXIS_RADAR_RESUMES;
+    if (!bucket || typeof bucket.list !== 'function') return feedJson({ error: 'service_unavailable' }, 503);
     if (id === null && request.method === 'GET') {
       const cursor = new URL(request.url).searchParams.get('cursor');
       if (cursor && cursor.length > 4096) return feedJson({ error: 'invalid_document' }, 400);
@@ -65,3 +68,4 @@ export async function documentsApi(request, env, identity, path) {
     return feedJson({ error: 'service_unavailable' }, 503);
   }
 }
+

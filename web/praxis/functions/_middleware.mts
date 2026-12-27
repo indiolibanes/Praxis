@@ -18,7 +18,7 @@ import type { AccessContext, AccessPlugin } from '../../../src/access-types';
 import type { Inbox } from '../sync.mjs';
 
 type Environment = AccessContext['env'] & Parameters<typeof radarApi>[1] &
-  Parameters<typeof watchdogApi>[1] & Parameters<typeof updatesApi>[1] & Parameters<typeof workspaceMailApi>[1] & {
+  Parameters<typeof documentsApi>[1] & Parameters<typeof watchdogApi>[1] & Parameters<typeof updatesApi>[1] & Parameters<typeof workspaceMailApi>[1] & {
     PRAXIS_CURATOR_INBOX?: Inbox;
   };
 type PagesContext = AccessContext & { env: Environment };
@@ -133,3 +133,4 @@ export async function onRequest(context: PagesContext) {
   }
   return new Response(response.body, { status: response.status, headers });
 }
+
