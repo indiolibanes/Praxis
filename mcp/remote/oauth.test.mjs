@@ -59,7 +59,8 @@ const ownerHarness = publicKey => `
   let offset = 0;
   Date.now = () => realNow() + offset;
   const worker = createWorker({
-    identify: request => request.headers.get('X-Test-Owner') === 'true' ? {subject:'local-owner', account:'acct_owner', role:'owner'} : null,
+    identify: request => request.headers.get('X-Test-Owner') === 'true' ? {subject:'local-owner', account:'acct_owner', role:'owner'}
+      : request.headers.get('X-Test-Owner') === 'member' ? {subject:'local-member', account:'acct_member', role:'member'} : null,
     tools: env => createPraxisTools(env, async (url, init) => {
       if (init.headers['CF-Access-Client-Id'] !== 'local-id' || init.headers['CF-Access-Client-Secret'] !== 'local-secret') throw Error();
       const path = new URL(url);
@@ -124,25 +125,25 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
     const registered=await register(chatgptRedirect); await status(registered,201);
     const {client_id,client_secret}=await registered.json();
     const client={client_id,client_secret};
-    const start = async (scope, checked, decision='allow', extras={}, credentials=client, callbackUrl=chatgptRedirect) => {
+    const start = async (scope, checked, decision='allow', extras={}, credentials=client, callbackUrl=chatgptRedirect, actor='true') => {
       const code_verifier=randomBytes(32).toString('base64url');
       const params=new URLSearchParams({client_id:credentials.client_id,scope,response_type:'code',redirect_uri:callbackUrl,resource,
         code_challenge_method:'S256',code_challenge:createHash('sha256').update(code_verifier).digest('base64url'),
         state:'local-test-state',...extras});
-      const page=await fetch('/authorize?'+params,{headers:{'X-Test-Owner':'true'},redirect:'manual'});
+      const page=await fetch('/authorize?'+params,{headers:{'X-Test-Owner':actor},redirect:'manual'});
       if (extras.redirect_uri) { await status(page,400); return; }
       if (extras.resource) { assert.notEqual(page.status,200); return; }
       await status(page,200);
       assert.equal(page.headers.get('Referrer-Policy'),'strict-origin');
       assert.ok(page.headers.get('Content-Security-Policy').includes("form-action 'self' " + new URL(callbackUrl).origin + ';'));
       const html=await page.text(), handle=html.match(/name="handle" value="([^"]+)"/)[1];
-      assert.equal(html.includes('name="write"'),scope.includes(write));
+      assert.equal(html.includes('name="write"'),scope.includes(write) && actor === 'true');
       const cookie=page.headers.get('Set-Cookie').split(';')[0];
-      const rejected=await fetch('/authorize',form({handle,decision}, {Origin:'null',Cookie:cookie,'X-Test-Owner':'true'}));
+      const rejected=await fetch('/authorize',form({handle,decision}, {Origin:'null',Cookie:cookie,'X-Test-Owner':actor}));
       await status(rejected,403);
       assert.match(await rejected.text(),/PRAXIS-ORIGIN/);
       const response=await fetch('/authorize',form({handle,decision,...(checked === true ? {write:'on'} : checked || {})},
-        {Origin:origin,Cookie:cookie,'X-Test-Owner':'true'}));
+        {Origin:origin,Cookie:cookie,'X-Test-Owner':actor}));
       await status(response,303);
       const callback=new URL(response.headers.get('Location'));
       assert.equal(callback.href.split('?')[0],callbackUrl);
@@ -234,15 +235,25 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
     const docsRegistered = await docsClientResponse.json();
     const docsClient = {client_id:docsRegistered.client_id,client_secret:docsRegistered.client_secret};
     const docsScopes = [read,documentWrite].join(' ');
+    await db.prepare("INSERT INTO praxis_accounts(id,email,role,status,created_at,updated_at) VALUES('acct_member','synthetic-member@example.test','member','active','2026-12-01','2026-12-01')").run();
+    const memberRegistration = await register(chatgptRedirect); await status(memberRegistration,201);
+    const {client_id:memberId,client_secret:memberSecret} = await memberRegistration.json();
+    const memberGrant = await (await fetch('/token',form(await start(docsScopes,{document_write:'on'},'allow',{},
+      {client_id:memberId,client_secret:memberSecret},chatgptRedirect,'member')))).json();
+    assert.equal(memberGrant.scope,read);
+    assert.ok(!(await rpc('tools/list',{},memberGrant.access_token)).tools.some(tool=>tool.name===archiveToolName));
+    assert.equal((await rpc('tools/call',{name:archiveToolName,arguments:{}},memberGrant.access_token)).isError,true);
     const noDocsGrant = await (await fetch('/token',form(await start(docsScopes,{},'allow',{},docsClient)))).json();
     assert.equal(noDocsGrant.scope,read);
-    const pdfBytes = Buffer.from('%PDF-1.7\n'+'a'.repeat(180 * 1024));
+    const pdfBytes = Buffer.alloc(5*1024*1024,97);
+    pdfBytes.write('%PDF-1.7\n');
     const documentArgs = {name:'synthetic.pdf',category:'resume',status:'draft',content_base64:pdfBytes.toString('base64'),
-      sha256:createHash('sha256').update(pdfBytes).digest('hex')};
-    await status(await mcp('tools/call',{name:archiveToolName,arguments:documentArgs},noDocsGrant.access_token),413);
+      sha256:createHash('sha256').update(pdfBytes).digest('hex'),confirmed:true};
+    const oversizedUnscoped = {...documentArgs,content_base64:Buffer.alloc(180*1024,97).toString('base64')};
+    await status(await mcp('tools/call',{name:archiveToolName,arguments:oversizedUnscoped},noDocsGrant.access_token),413);
     const docsGrant = await (await fetch('/token',form(await start(docsScopes,{document_write:'on'},'allow',{},docsClient)))).json();
     assert.equal(docsGrant.scope,docsScopes);
-    await status(await mcp('tools/call',{name:'praxis_list_applications',arguments:documentArgs},docsGrant.access_token),413);
+    await status(await mcp('tools/call',{name:'praxis_list_applications',arguments:oversizedUnscoped},docsGrant.access_token),413);
     const saved = await rpc('tools/call',{name:archiveToolName,arguments:documentArgs},docsGrant.access_token);
     assert.equal(saved.isError,false);
     assert.equal(saved.structuredContent.item.name,documentArgs.name);

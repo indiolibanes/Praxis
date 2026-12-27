@@ -254,3 +254,5 @@ The existing Cloudflare connector can enqueue JSON v1 batches in the dedicated p
 ### Private document archive (version 2.3)
 
 `praxis_archive_document` requires separate owner consent (`praxis:documents:write`) and is hidden and denied until `PRAXIS_MCP_DOCUMENTS=true`, `PRAXIS_DOCUMENTS_BACKEND=drive` and the dedicated Praxis Google Drive configuration are present on this Worker. Google and Praxis consent are independent. The tool passes exact checksum-verified file bytes through the same private Documents API used by Pages, with a maximum of 5 MiB. It neither submits applications nor fetches remote URLs or Library references. See [private document archive](../../docs/documents.md) for setup and verification. Do not enable this flag before the synthetic production test and private folder verification. Reconnect clients to grant the new scope; preserve all previously deployed bindings and secrets.
+
+The upload additionally requires explicit owner confirmation (`confirmed: true`) and enforces ten valid attempts per account per minute. See the [dedicated Google authorization setup](../../docs/documents.md#dedicated-google-authorization-setup).

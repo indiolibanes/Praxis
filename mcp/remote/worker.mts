@@ -206,9 +206,9 @@ export function createWorker({ identify = accessIdentity, tools = createPraxisTo
           'Cache-Control':'no-store', 'WWW-Authenticate':bearerChallenge(read, 'invalid_token'),
         }});
       }
+      const largeUpload = archiveEnabled(env, role) && auth.scope.includes(documentWrite);
       if (request.method === 'POST') {
         if (!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type') ?? '')) return deny(415);
-        const largeUpload = archiveEnabled(env, role) && auth.scope.includes(documentWrite);
         const body = await boundedText(request, largeUpload ? documentRequestLimit : 160 * 1024);
         if (body === null || (new TextEncoder().encode(body).byteLength > 160 * 1024 && !isLargeArchiveRequest(body))) return deny(413);
         request = new Request(request, {body});
@@ -272,6 +272,7 @@ export function createWorker({ identify = accessIdentity, tools = createPraxisTo
       });
       const transport = new WebStandardStreamableHTTPServerTransport({
         enableJsonResponse: true,
+        maxRequestBodySize: largeUpload ? documentRequestLimit : 160 * 1024,
       });
       await server.connect(transport);
       return transport.handleRequest(request);
