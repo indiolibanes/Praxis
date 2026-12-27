@@ -16,3 +16,9 @@ Set `PRAXIS_DRIVE_FOLDER_ID` and `PRAXIS_DRIVE_CLIENT_ID` as production configur
 
 Verify with a synthetic PDF first: upload, list, download and compare the bytes, then move it to Trash; verify the file lives in the dedicated private folder. Verify an invited member cannot see the owner's Drive archive. Existing origin and Access account checks apply. The owner may revoke the dedicated OAuth grant at Google without affecting other Praxis features.
 
+
+## Remote MCP archive
+
+After validating the production Drive configuration, deploy the tested Praxis MCP version with the **same dedicated Praxis** Drive client, refresh token and private folder configuration on that Worker. Set `PRAXIS_DOCUMENTS_BACKEND=drive` and `PRAXIS_MCP_DOCUMENTS=true` only when configuration is confirmed. This does not change Pages configuration. Do not share credentials with another application or log originals.
+
+The owner may grant the distinct `praxis:documents:write` scope with an unchecked-by-default consent checkbox. Existing grants do not automatically gain this capability. Reconnect or request incremental consent if needed. The `praxis_archive_document` tool takes the actual base64-encoded PDF/DOCX bytes, original filename, category, status and SHA-256 of the bytes; it returns document metadata and checksum only. It does not fetch URLs, access ChatGPT Library autonomously, delete documents, or change application status. The caller must supply original bytes. Verify the receipt by listing and downloading the same file in the Documents view. A 5 MiB raw file limit applies. Calls larger than the usual 160 KiB limit are permitted only for a configured owner with the document-specific grant and a single archive call. Do not retry an ambiguous failure without checking the archive first; creation is not idempotent.

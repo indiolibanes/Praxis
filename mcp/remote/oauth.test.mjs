@@ -8,6 +8,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { chatgptClient, chatgptRedirect, claudeConfidentialClient, claudeMetadataClient, claudeRedirect, localClientRedirect, origin, resource, read, write } from './oauth-policy.mjs';
+import { archiveToolName, documentWrite } from '../document-tools.mjs';
 import { financialRead, financialWrite } from '../watchdog-tools.mjs';
 import { applicationRead, applicationWrite, applicationMerge, opportunityManage } from '../application-tools.mjs';
 import { onRequest as shareApplications } from '../../web/share/functions/api/praxis/v1/[[path]].js';
@@ -22,8 +23,23 @@ const ownerHarness = publicKey => `
   export { PraxisOAuthReplay } from './replay.mjs';
   const jwksUri = 'https://claude.ai/v1/mcp/jwks';
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = (input, init) => {
+  globalThis.fetch = async (input, init) => {
     const url = (input instanceof Request ? input.url : String(input));
+    if (url === 'https://oauth2.googleapis.com/token') {
+      return Response.json({access_token:'synthetic-drive-access',scope:'https://www.googleapis.com/auth/drive.file'});
+    }
+    if (url.startsWith('https://www.googleapis.com/drive/v3/files/synthetic-folder?')) {
+      return Response.json({id:'synthetic-folder',mimeType:'application/vnd.google-apps.folder',ownedByMe:true,shared:false,trashed:false,appProperties:{praxisArchive:'v1'}});
+    }
+    if (url.startsWith('https://www.googleapis.com/upload/drive/v3/files?')) {
+      const chunks = (await init.body.text()).split('\\r\\n\\r\\n');
+      const metadata = JSON.parse(chunks[1].split('\\r\\n')[0]);
+      const bytes = chunks[2].slice(0,chunks[2].lastIndexOf('\\r\\n--'));
+      if (metadata.appProperties.praxisArchiveAccount !== 'acct_owner' || bytes.slice(0,5) !== '%PDF-' ||
+          init.headers.get('Authorization') !== 'Bearer synthetic-drive-access') throw Error('Unexpected archive data');
+      return Response.json({...metadata,id:'synthetic-file',size:String(bytes.length),createdTime:'2026-12-01T00:00:00Z',
+        ownedByMe:true,shared:false,trashed:false});
+    }
     if (url === jwksUri) return Promise.resolve(Response.json({ keys: [${JSON.stringify(publicKey)}] }));
     if (url !== claudeMetadataClient && url !== claudeConfidentialClient) return originalFetch(input, init);
     return Promise.resolve(Response.json({
@@ -70,7 +86,9 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
     compatibilityDate:'2026-12-02', compatibilityFlags:['global_fetch_strictly_public'],
     d1Databases:['PRAXIS_APPLICATIONS_DB'],
     kvNamespaces:['OAUTH_KV'],durableObjects:{OAUTH_REPLAY:{className:'PraxisOAuthReplay',useSQLite:true}},
-    bindings:{ PRAXIS_MCP_OWNER_EMAIL:owner,PRAXIS_MCP_ENVIRONMENT:'production',PRAXIS_CF_ACCESS_CLIENT_ID:'local-id',PRAXIS_CF_ACCESS_CLIENT_SECRET:'local-secret',PRAXIS_MCP_LOOPBACK_CLIENT:'true',PRAXIS_MCP_WATCHDOG:'true' },
+    bindings:{ PRAXIS_MCP_OWNER_EMAIL:owner,PRAXIS_MCP_ENVIRONMENT:'production',PRAXIS_CF_ACCESS_CLIENT_ID:'local-id',PRAXIS_CF_ACCESS_CLIENT_SECRET:'local-secret',PRAXIS_MCP_LOOPBACK_CLIENT:'true',PRAXIS_MCP_WATCHDOG:'true',
+      PRAXIS_MCP_DOCUMENTS:'true',PRAXIS_DOCUMENTS_BACKEND:'drive',PRAXIS_DRIVE_FOLDER_ID:'synthetic-folder',
+      PRAXIS_DRIVE_CLIENT_ID:'synthetic-id',PRAXIS_DRIVE_CLIENT_SECRET:'synthetic-secret',PRAXIS_DRIVE_REFRESH_TOKEN:'synthetic-refresh' },
   }));
   const fetch = (path, options) => mf.dispatchFetch(url(path), options);
   const form = (obj, opts = {}) => ({method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',...opts},body:new URLSearchParams(obj).toString(),redirect:'manual'});
@@ -92,7 +110,7 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
     const challenge=await fetch('/mcp'); await status(challenge,401);
     assert.match(challenge.headers.get('WWW-Authenticate'), /oauth-protected-resource\/mcp/);
     const connectionScopes = challenge.headers.get('WWW-Authenticate').match(/scope="([^"]+)"/)[1];
-    assert.equal(connectionScopes, [read,write,applicationRead,applicationWrite,financialRead,financialWrite].join(' '));
+    assert.equal(connectionScopes, [read,write,applicationRead,applicationWrite,financialRead,financialWrite,documentWrite].join(' '));
     await status(await fetch('/authorize'),403);
     const register = (redirect, method = 'client_secret_post') => fetch('/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
       redirect_uris:[redirect],grant_types:['authorization_code','refresh_token'],response_types:['code'],token_endpoint_auth_method:method,
@@ -207,7 +225,34 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
     const handshake=await rpc('initialize',{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'local-test',version:'1'}});
     assert.equal(handshake.serverInfo.name,'praxis-mcp');
     const {tools}=await rpc('tools/list',{});
-    assert.equal(tools.length,34);
+    assert.equal(tools.length,35);
+    const archive = tools.find(tool => tool.name === archiveToolName);
+    assert.deepEqual(archive._meta.securitySchemes,[{type:'oauth2',scopes:[documentWrite]}]);
+    assert.deepEqual((await rpc('tools/call',{name:archiveToolName,arguments:{} })).structuredContent,
+      {error:'insufficient_scope',required_scope:documentWrite});
+    const docsClientResponse = await register(chatgptRedirect); await status(docsClientResponse,201);
+    const docsRegistered = await docsClientResponse.json();
+    const docsClient = {client_id:docsRegistered.client_id,client_secret:docsRegistered.client_secret};
+    const docsScopes = [read,documentWrite].join(' ');
+    const noDocsGrant = await (await fetch('/token',form(await start(docsScopes,{},'allow',{},docsClient)))).json();
+    assert.equal(noDocsGrant.scope,read);
+    const docsGrant = await (await fetch('/token',form(await start(docsScopes,{document_write:'on'},'allow',{},docsClient)))).json();
+    assert.equal(docsGrant.scope,docsScopes);
+    const pdfBytes = Buffer.from('%PDF-1.7\n'+'a'.repeat(180 * 1024));
+    const documentArgs = {name:'synthetic.pdf',category:'resume',status:'draft',content_base64:pdfBytes.toString('base64'),
+      sha256:createHash('sha256').update(pdfBytes).digest('hex')};
+    await status(await mcp('tools/call',{name:archiveToolName,arguments:documentArgs},noDocsGrant.access_token),413);
+    await status(await mcp('tools/call',{name:'praxis_list_applications',arguments:documentArgs},docsGrant.access_token),413);
+    const saved = await rpc('tools/call',{name:archiveToolName,arguments:documentArgs},docsGrant.access_token);
+    assert.equal(saved.isError,false);
+    assert.equal(saved.structuredContent.item.name,documentArgs.name);
+    assert.equal(saved.structuredContent.item.size,pdfBytes.length);
+    assert.equal(saved.structuredContent.sha256,documentArgs.sha256);
+    assert.ok(!JSON.stringify(saved).includes(documentArgs.content_base64));
+    await db.prepare("UPDATE praxis_accounts SET role='member' WHERE id='acct_owner'").run();
+    assert.ok(!(await rpc('tools/list',{},docsGrant.access_token)).tools.some(tool=>tool.name===archiveToolName));
+    assert.equal((await rpc('tools/call',{name:archiveToolName,arguments:{}},docsGrant.access_token)).isError,true);
+    await db.prepare("UPDATE praxis_accounts SET role='owner' WHERE id='acct_owner'").run();
     const listApplications = {name:'praxis_list_applications',arguments:{}};
     const listSubscriptions = {name:'praxis_list_subscriptions',arguments:{}};
     const createSubscription = {name:'praxis_create_subscription',arguments:{
@@ -304,7 +349,7 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
       return sdk;
     };
     let sdk = await connect();
-    assert.equal(sdk.getServerVersion().version,'2.2.0');
+    assert.equal(sdk.getServerVersion().version,'2.3.0');
     const catalog = await sdk.listTools();
     assert.ok(!catalog.nextCursor && catalog.tools.some(tool => tool.name === 'praxis_preview_merge'));
     assert.equal((await sdk.callTool({name:'praxis_connection_status'})).structuredContent.application_storage,'empty');
@@ -388,3 +433,4 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
     await status(await mcp('tools/list',{},appTokens.access_token),401);
   } finally { await mf.dispose(); }
 });
+

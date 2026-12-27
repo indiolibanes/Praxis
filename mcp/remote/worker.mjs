@@ -7,6 +7,7 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 import { createPraxisTools, toolDefinitions } from "../tools.mjs";
 import { applicationDefinitions, applicationToolScopes, applicationRead, applicationWrite, applicationMerge, opportunityManage, runApplicationTool } from "../application-tools.mjs";
 import { financialRead, financialWrite, watchdogDefinitions, watchdogToolScopes, runWatchdogTool } from "../watchdog-tools.mjs";
+import { archiveDefinition, archiveDocument, archiveEnabled, archiveToolName, documentWrite, documentRequestLimit, isLargeArchiveRequest } from "../document-tools.mjs";
 import { consumeInbox } from "./curator-inbox.mjs";
 import { collectOpenings, runDailyFeed } from "./daily-feed.mjs";
 import { consentError, consentPageHeaders } from "./consent-page.mjs";
@@ -31,7 +32,7 @@ import {
   oauthJSON
 } from "./oauth-policy.mjs";
 export { PraxisOAuthReplay } from "./replay.mjs";
-const version = "2.2.0";
+const version = "2.3.0";
 const statusTool = {
   name: "praxis_connection_status",
   description: "Check the authenticated Praxis connection: the account role, the granted scopes and whether the application store is ready. Returns no records or credentials.",
@@ -111,6 +112,7 @@ export function createWorker({ identify = accessIdentity, tools = createPraxisTo
             [applicationWrite, "application_write", "Permitir criar, editar e confirmar registros de candidaturas"],
             [applicationMerge, "application_merge", "Permitir mesclar duplicatas com confirmação"],
             [opportunityManage, "opportunity_manage", "Permitir selecionar, descartar e restaurar oportunidades"],
+            ...archiveEnabled(env, identity.role) ? [[documentWrite, "document_write", "Permitir arquivar PDFs e DOCX originais na pasta privada da Praxis"]] : [],
             ...env.PRAXIS_MCP_WATCHDOG === "true" ? [
               [financialRead, "financial_read", "Permitir consultar assinaturas, alertas e valores do Watchdog"],
               [financialWrite, "financial_write", "Permitir registrar dados financeiros confirmados no Watchdog"]
@@ -150,9 +152,10 @@ export function createWorker({ identify = accessIdentity, tools = createPraxisTo
           [applicationWrite, "application_write"],
           [applicationMerge, "application_merge"],
           [opportunityManage, "opportunity_manage"],
+          ...archiveEnabled(env, identity.role) ? [[documentWrite, "document_write"]] : [],
           ...env.PRAXIS_MCP_WATCHDOG === "true" ? [[financialRead, "financial_read"], [financialWrite, "financial_write"]] : []
         ]);
-        const scope = auth.scope.filter((value) => value === read || consentFields.has(value) && form.get(consentFields.get(value)) === "on").filter((value) => value !== write || identity.role === "owner");
+        const scope = auth.scope.filter((value) => value === read || consentFields.has(value) && form.get(consentFields.get(value)) === "on").filter((value) => value !== write || identity.role === "owner").filter((value) => value !== documentWrite || archiveEnabled(env, identity.role));
         if (!scope.length) {
           approved.headers.set("Location", authorizationErrorRedirect(auth, "access_denied"));
         } else {
@@ -192,8 +195,9 @@ export function createWorker({ identify = accessIdentity, tools = createPraxisTo
       }
       if (request.method === "POST") {
         if (!/^application\/json(?:\s*;|$)/i.test(request.headers.get("Content-Type") ?? "")) return deny(415);
-        const body = await boundedText(request, 160 * 1024);
-        if (body === null) return deny(413);
+        const largeUpload = archiveEnabled(env, role) && auth.scope.includes(documentWrite);
+        const body = await boundedText(request, largeUpload ? documentRequestLimit : 160 * 1024);
+        if (body === null || new TextEncoder().encode(body).byteLength > 160 * 1024 && !isLargeArchiveRequest(body)) return deny(413);
         request = new Request(request, { body });
       }
       const server = new Server({ name: "praxis-mcp", version }, { capabilities: { tools: {} } });
@@ -203,7 +207,8 @@ export function createWorker({ identify = accessIdentity, tools = createPraxisTo
           ...role === "owner" ? toolDefinitions : [],
           ...role === "owner" && env.PRAXIS_APPLICATIONS_DB ? [collectTool] : [],
           ...env.PRAXIS_APPLICATIONS_DB ? applicationDefinitions : [],
-          ...env.PRAXIS_MCP_WATCHDOG === "true" && env.PRAXIS_APPLICATIONS_DB ? watchdogDefinitions : []
+          ...env.PRAXIS_MCP_WATCHDOG === "true" && env.PRAXIS_APPLICATIONS_DB ? watchdogDefinitions : [],
+          ...archiveEnabled(env, role) ? [archiveDefinition] : []
         ].map((tool) => {
           const securitySchemes = [{ type: "oauth2", scopes: [toolScopes.get(tool.name) ?? read] }];
           return { ...tool, securitySchemes, _meta: { securitySchemes } };
@@ -212,7 +217,7 @@ export function createWorker({ identify = accessIdentity, tools = createPraxisTo
       server.setRequestHandler(CallToolRequestSchema, async ({ params }) => {
         const inspection = params.name === statusTool.name;
         const scope = inspection ? auth.scope.includes(applicationRead) ? applicationRead : read : toolScopes.get(params.name);
-        if (watchdogToolScopes.has(params.name) && env.PRAXIS_MCP_WATCHDOG !== "true" || !scope || curatorTools.has(params.name) && role !== "owner") return { isError: true, content: [{ type: "text", text: "Unknown Praxis tool." }] };
+        if (params.name === archiveToolName && !archiveEnabled(env, role) || watchdogToolScopes.has(params.name) && env.PRAXIS_MCP_WATCHDOG !== "true" || !scope || curatorTools.has(params.name) && role !== "owner") return { isError: true, content: [{ type: "text", text: "Unknown Praxis tool." }] };
         if (!auth.scope.includes(scope)) {
           const requested = [.../* @__PURE__ */ new Set([...auth.scope.filter((value) => scopes.includes(value)), scope])].join(" ");
           return {
@@ -239,6 +244,10 @@ export function createWorker({ identify = accessIdentity, tools = createPraxisTo
             if (Object.keys(params.arguments ?? {}).length) throw new TypeError("Unexpected arguments");
             const result = await collectOpenings(env.PRAXIS_APPLICATIONS_DB, account);
             return { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: { ...result } };
+          }
+          if (params.name === archiveToolName) {
+            const result = await archiveDocument(env, { account: account ?? null, role }, params.arguments ?? {});
+            return { isError: Boolean(result.error), content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result };
           }
           if (watchdogToolScopes.has(params.name)) {
             const result = await runWatchdogTool(env, { account, role }, params.name, params.arguments ?? {});
@@ -317,7 +326,11 @@ export function createWorker({ identify = accessIdentity, tools = createPraxisTo
       const response = await provider.fetch(request, env, ctx);
       if (url.pathname === "/mcp" && response.status === 401 && !request.headers.has("Authorization")) {
         const headers = new Headers(response.headers);
-        const advertised = env.PRAXIS_MCP_WATCHDOG === "true" ? [connectionScopes, financialRead, financialWrite].join(" ") : connectionScopes;
+        const advertised = [
+          connectionScopes,
+          ...env.PRAXIS_MCP_WATCHDOG === "true" ? [financialRead, financialWrite] : [],
+          ...archiveEnabled(env, "owner") ? [documentWrite] : []
+        ].join(" ");
         headers.set("WWW-Authenticate", bearerChallenge(advertised));
         return new Response(response.body, { status: 401, headers });
       }
