@@ -16,3 +16,49 @@ Set `PRAXIS_DRIVE_FOLDER_ID` and `PRAXIS_DRIVE_CLIENT_ID` as production configur
 
 Verify with a synthetic PDF first: upload, list, download and compare the bytes, then move it to Trash; verify the file lives in the dedicated private folder. Verify an invited member cannot see the owner's Drive archive. Existing origin and Access account checks apply. The owner may revoke the dedicated OAuth grant at Google without affecting other Praxis features.
 
+
+## Remote MCP archive
+
+After validating the production Drive configuration, deploy the tested Praxis MCP version with the **same dedicated Praxis** Drive client, refresh token and private folder configuration on that Worker. Set `PRAXIS_DOCUMENTS_BACKEND=drive` and `PRAXIS_MCP_DOCUMENTS=true` only when configuration is confirmed. This does not change Pages configuration. Do not share credentials with another application or log originals.
+
+The owner may grant the distinct `praxis:documents:write` scope with an unchecked-by-default consent checkbox. Existing grants do not automatically gain this capability. Reconnect or request incremental consent if needed. The `praxis_archive_document` tool takes the actual base64-encoded PDF/DOCX bytes, original filename, category, status and SHA-256 of the bytes; it returns document metadata and checksum only. It does not fetch URLs, access ChatGPT Library autonomously, delete documents, or change application status. The caller must supply original bytes. Verify the receipt by listing and downloading the same file in the Documents view. A 5 MiB raw file limit applies. Calls larger than the usual 160 KiB limit are permitted only for a configured owner with the document-specific grant and a single archive call. Do not retry an ambiguous failure without checking the archive first; creation is not idempotent.
+
+## Dedicated Google authorization setup
+
+In a new Google Cloud project for Praxis, enable the Google Drive API and
+configure Google Auth Platform (Branding, Audience and Data Access). Request
+only `https://www.googleapis.com/auth/drive.file`. A personal Google account
+uses an External audience; a test user must be explicitly allowed while the
+app is in Testing. For ongoing use, publish the consent configuration as
+appropriate for the account and Google's requirements: External apps in Testing
+receive seven-day refresh tokens for Drive access.
+
+Create a dedicated Web application OAuth client. A supported manual setup uses
+the [Google OAuth 2.0 Playground](https://developers.google.com/oauthplayground)
+with the exact redirect URI `https://developers.google.com/oauthplayground`.
+In its settings, select server-side, offline access, consent prompt, and
+**Use your own OAuth credentials**. Use this new project's client ID and
+secret, authorize only the scope above in the intended Google account,
+and exchange the authorization code for tokens. Do not use the Playground's
+default client. Keep the refresh token and secret out of messages, command-line
+arguments, source control and logs.
+
+Using the same authorization, make a POST request with JSON content to
+`https://www.googleapis.com/drive/v3/files?fields=id,mimeType,ownedByMe,shared,trashed,appProperties`:
+
+```json
+{
+  "name": "Praxis - Documents",
+  "mimeType": "application/vnd.google-apps.folder",
+  "appProperties": {"praxisArchive": "v1"}
+}
+```
+
+The response must contain the new ID, the folder MIME type, `ownedByMe: true`,
+`shared: false`, `trashed: false`, and the exact marker. Do not use a folder
+created manually in Drive or in another OAuth project. Check a fresh access
+token obtained with the dedicated refresh token and confirm that it can read
+the same private folder metadata before switching the Pages backend.
+
+
+The dedicated MCP feature is disabled unless the production environment, explicit opt-in, Drive configuration, and Praxis database are present. Keep the four identical Praxis-only Drive bindings on Pages and Worker; configuration matching is an operator responsibility, not automatic discovery. The tool requires `confirmed: true` for each original, validates PDF/DOCX signatures before making a Drive request, and uses the existing rate-limit table to cap valid upload attempts to ten per account per minute. Do not enable the MCP flag until the Pages archive has been verified. If the client cannot transfer the actual binary bytes or the encoded file exceeds the client's transport limit, use the authenticated Documents view instead. Turning the flag off blocks existing document grants immediately.

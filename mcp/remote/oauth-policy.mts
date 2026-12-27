@@ -1,3 +1,4 @@
+import { archiveToolName, documentWrite } from '../document-tools.mjs';
 import { financialRead, financialWrite, watchdogToolScopes } from '../watchdog-tools.mjs';
 import { applicationRead, applicationWrite, applicationMerge, opportunityManage, applicationToolScopes } from '../application-tools.mjs';
 import type { ClientRegistrationCallbackOptions, ClientRegistrationCallbackResult } from '@cloudflare/workers-oauth-provider';
@@ -22,7 +23,7 @@ const chatgptAppRedirect = /^https:\/\/chatgpt\.com\/connector\/oauth\/[A-Za-z0-
 export const localClientRedirect = 'http://127.0.0.1:8765/callback';
 export const read = 'praxis:opportunities:read';
 export const write = 'praxis:opportunities:write';
-export const scopes: string[] = [read, write, applicationRead, applicationWrite, applicationMerge, opportunityManage, financialRead, financialWrite];
+export const scopes: string[] = [read, write, applicationRead, applicationWrite, applicationMerge, opportunityManage, financialRead, financialWrite, documentWrite];
 export const connectionScopes = [read, write, applicationRead, applicationWrite].join(' ');
 const registeredRedirects: readonly unknown[] = [chatgptRedirect, claudeRedirect, antigravityRedirect, antigravityRemoteRedirect, localClientRedirect];
 export const knownRedirect = (value: unknown) => registeredRedirects.includes(value) ||
@@ -41,6 +42,7 @@ export const toolScopes = new Map<string, string>([
   ['praxis_collect_openings', write],
   ...applicationToolScopes,
   ...watchdogToolScopes,
+  [archiveToolName, documentWrite],
 ]);
 export const epoch = (env: PolicyEnvironment) => env.PRAXIS_OAUTH_GRANT_EPOCH || 'praxis-registration-v1';
 export const oauthJSON = (error: string, status = 400) => Response.json({ error }, {
@@ -109,3 +111,4 @@ export function bearerChallenge(scope: string, error?: string) {
   }
   return challenge;
 }
+
