@@ -35,7 +35,7 @@ export async function onRequest(context) {
   const api = url.pathname.startsWith("/api/");
   const read = request.method === "GET" || request.method === "HEAD";
   const welcome = url.pathname === "/" && !url.search;
-  const publicFile = ["/privacy", "/home/home.css", "/home/home.js", "/home/fonts.css", "/home/mark.svg"].includes(url.pathname) || publicFonts.has(url.pathname);
+  const publicFile = ["/privacy", "/terms", "/home/home.css", "/home/home.js", "/home/fonts.css", "/home/mark.svg"].includes(url.pathname) || publicFonts.has(url.pathname);
   const moved = url.pathname === "/" && !welcome;
   if (read && praxisProduction(env, url.origin) && (welcome || publicFile || moved)) {
     if (moved) {
@@ -43,7 +43,7 @@ export async function onRequest(context) {
       if (mail) url.searchParams.delete("view");
       return new Response(null, { status: 302, headers: { Location: (mail ? "/webmail" : "/app") + url.search, ...feedHeaders } });
     }
-    const source = welcome ? "/home/" : url.pathname === "/privacy" ? "/home/privacy" : null;
+    const source = welcome ? "/home/" : url.pathname === "/privacy" ? "/home/privacy" : url.pathname === "/terms" ? "/home/terms" : null;
     const page = await context.next(source ? new Request(new URL(source, url), request) : void 0);
     const publicHeaders = new Headers(page.headers);
     for (const [name, value] of Object.entries({ ...feedHeaders, ...policies })) publicHeaders.set(name, value);
