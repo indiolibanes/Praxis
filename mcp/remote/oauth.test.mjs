@@ -236,12 +236,12 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
     const docsScopes = [read,documentWrite].join(' ');
     const noDocsGrant = await (await fetch('/token',form(await start(docsScopes,{},'allow',{},docsClient)))).json();
     assert.equal(noDocsGrant.scope,read);
-    const docsGrant = await (await fetch('/token',form(await start(docsScopes,{document_write:'on'},'allow',{},docsClient)))).json();
-    assert.equal(docsGrant.scope,docsScopes);
     const pdfBytes = Buffer.from('%PDF-1.7\n'+'a'.repeat(180 * 1024));
     const documentArgs = {name:'synthetic.pdf',category:'resume',status:'draft',content_base64:pdfBytes.toString('base64'),
       sha256:createHash('sha256').update(pdfBytes).digest('hex')};
     await status(await mcp('tools/call',{name:archiveToolName,arguments:documentArgs},noDocsGrant.access_token),413);
+    const docsGrant = await (await fetch('/token',form(await start(docsScopes,{document_write:'on'},'allow',{},docsClient)))).json();
+    assert.equal(docsGrant.scope,docsScopes);
     await status(await mcp('tools/call',{name:'praxis_list_applications',arguments:documentArgs},docsGrant.access_token),413);
     const saved = await rpc('tools/call',{name:archiveToolName,arguments:documentArgs},docsGrant.access_token);
     assert.equal(saved.isError,false);
