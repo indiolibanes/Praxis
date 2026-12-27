@@ -46,7 +46,7 @@ export async function onRequest(context: PagesContext) {
   // The only public addresses: the welcome page at the bare root and its own files.
   const read = request.method === 'GET' || request.method === 'HEAD';
   const welcome = url.pathname === '/' && !url.search;
-  const publicFile = ["/home/home.css", "/home/home.js", "/home/fonts.css", "/home/mark.svg"].includes(url.pathname) || publicFonts.has(url.pathname);
+  const publicFile = ["/privacy", "/terms", "/home/home.css", "/home/home.js", "/home/fonts.css", "/home/mark.svg"].includes(url.pathname) || publicFonts.has(url.pathname);
   // Views used to live at the root: saved links move to /app, which asks for sign-in.
   const moved = url.pathname === '/' && !welcome;
   if (read && praxisProduction(env, url.origin) && (welcome || publicFile || moved)) {
@@ -55,7 +55,8 @@ export async function onRequest(context: PagesContext) {
       if (mail) url.searchParams.delete('view');
       return new Response(null, { status: 302, headers: { Location: (mail ? '/webmail' : '/app') + url.search, ...feedHeaders } });
     }
-    const page = await context.next(welcome ? new Request(new URL('/home/', url), request) : undefined);
+    const source = welcome ? '/home/' : url.pathname === '/privacy' ? '/home/privacy' : url.pathname === '/terms' ? '/home/terms' : null;
+    const page = await context.next(source ? new Request(new URL(source, url), request) : undefined);
     const publicHeaders = new Headers(page.headers);
     for (const [name, value] of Object.entries({ ...feedHeaders, ...policies })) publicHeaders.set(name, value);
     return new Response(page.body, { status: page.status, headers: publicHeaders });
