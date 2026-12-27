@@ -120,8 +120,8 @@ export function Applications({ items, section, fail, renderSubmission }: ListPro
       <label>Buscar<input type="search" placeholder="Cargo ou empresa"
         onInput={event => setQuery(fold(event.currentTarget.value.trim()))} /></label>
       <label>Plataforma<select value={platform} onChange={event => setPlatform(event.currentTarget.value)}>
-        <option value={grouped}>Todas (por plataforma)</option>
-        <option value={ungrouped}>Todas (lista única)</option>
+        <option value={grouped}>Agrupadas</option>
+        <option value={ungrouped}>Lista única</option>
         {platforms?.map(name => <option key={name} value={platformValue(name)}>{name}</option>)}
         {rows?.some(item => item.platform === null) && <option value={unknown}>{noPlatform}</option>}
       </select></label>

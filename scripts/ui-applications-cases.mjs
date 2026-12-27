@@ -70,8 +70,8 @@ export const cases = {
     await test.waitText('14 candidaturas encontradas.');
     const platform = test.page.getByLabel('Plataforma');
     assert.deepEqual(await platform.locator('option').allTextContents(),
-      ['Todas (por plataforma)', 'Todas (lista única)', 'Ápice', 'Épsilon', 'Zeta']);
-    await platform.selectOption({ label: 'Todas (lista única)' });
+      ['Agrupadas', 'Lista única', 'Ápice', 'Épsilon', 'Zeta']);
+    await platform.selectOption({ label: 'Lista única' });
     assert.deepEqual(await test.page.locator('.praxis-list .praxis-chip').allTextContents(), Object.values(statusLabels));
     assert.equal(await test.page.locator('.praxis-list b').count(), 0);
     assert.equal(await test.page.locator('.praxis-list a').first().getAttribute('href'), '?view=applications&app=fixture%2B0');
@@ -117,11 +117,11 @@ export const cases = {
     await platform.selectOption({ label: 'Plataforma não informada' });
     await test.waitText('1 candidatura encontrada.');
     assert.deepEqual(await links.locator('.praxis-row__title').allTextContents(), ['Operadora']);
-    await platform.selectOption({ label: 'Todas (lista única)' });
+    await platform.selectOption({ label: 'Lista única' });
     await test.waitText('4 candidaturas encontradas.');
     assert.deepEqual(await links.locator('.praxis-row__title').allTextContents(), items.map(item => item.role));
     assert.equal(await groups.count(), 0);
-    await platform.selectOption({ label: 'Todas (por plataforma)' });
+    await platform.selectOption({ label: 'Agrupadas' });
     assert.deepEqual(await headings.allTextContents(), ['Ápice 1', 'Zeta 2', 'Plataforma não informada 1']);
     assert.ok(test.requests.every(request => request.method === 'GET'));
   },
@@ -508,7 +508,7 @@ cases['list-missing-fields'] = async test => {
     ['Empresa não informada', 'Empresa não informada']);
   assert.match(await test.page.locator('.praxis-list .praxis-row__meta').first().innerText(), /Plataforma não informada · sem data de envio · #008/);
   assert.deepEqual(await test.page.getByLabel('Plataforma').locator('option').allTextContents(),
-    ['Todas (por plataforma)', 'Todas (lista única)', 'Plataforma não informada']);
+    ['Agrupadas', 'Lista única', 'Plataforma não informada']);
 };
 
 cases['list-lifecycle-unavailable'] = async test => {
