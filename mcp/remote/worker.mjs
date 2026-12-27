@@ -7,7 +7,7 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 import { createPraxisTools, toolDefinitions } from "../tools.mjs";
 import { applicationDefinitions, applicationToolScopes, applicationRead, applicationWrite, applicationMerge, opportunityManage, runApplicationTool } from "../application-tools.mjs";
 import { financialRead, financialWrite, watchdogDefinitions, watchdogToolScopes, runWatchdogTool } from "../watchdog-tools.mjs";
-import { archiveDefinition, archiveDocument, archiveEnabled, archiveToolName, documentWrite, documentRequestLimit, isLargeArchiveRequest } from "../document-tools.mjs";
+import { archiveDefinition, archiveDocument, archiveEnabled, archiveToolName, documentWrite, documentRequestLimit, isLargeArchiveRequest, saveResumeText, textDefinition, textToolName } from "../document-tools.mjs";
 import { consumeInbox } from "./curator-inbox.mjs";
 import { collectOpenings, runDailyFeed } from "./daily-feed.mjs";
 import { consentError, consentPageHeaders } from "./consent-page.mjs";
@@ -208,7 +208,7 @@ export function createWorker({ identify = accessIdentity, tools = createPraxisTo
           ...role === "owner" && env.PRAXIS_APPLICATIONS_DB ? [collectTool] : [],
           ...env.PRAXIS_APPLICATIONS_DB ? applicationDefinitions : [],
           ...env.PRAXIS_MCP_WATCHDOG === "true" && env.PRAXIS_APPLICATIONS_DB ? watchdogDefinitions : [],
-          ...archiveEnabled(env, role) ? [archiveDefinition] : []
+          ...archiveEnabled(env, role) ? [archiveDefinition, textDefinition] : []
         ].map((tool) => {
           const securitySchemes = [{ type: "oauth2", scopes: [toolScopes.get(tool.name) ?? read] }];
           return { ...tool, securitySchemes, _meta: { securitySchemes } };
@@ -217,7 +217,7 @@ export function createWorker({ identify = accessIdentity, tools = createPraxisTo
       server.setRequestHandler(CallToolRequestSchema, async ({ params }) => {
         const inspection = params.name === statusTool.name;
         const scope = inspection ? auth.scope.includes(applicationRead) ? applicationRead : read : toolScopes.get(params.name);
-        if (params.name === archiveToolName && !archiveEnabled(env, role) || watchdogToolScopes.has(params.name) && env.PRAXIS_MCP_WATCHDOG !== "true" || !scope || curatorTools.has(params.name) && role !== "owner") return { isError: true, content: [{ type: "text", text: "Unknown Praxis tool." }] };
+        if ((params.name === archiveToolName || params.name === textToolName) && !archiveEnabled(env, role) || watchdogToolScopes.has(params.name) && env.PRAXIS_MCP_WATCHDOG !== "true" || !scope || curatorTools.has(params.name) && role !== "owner") return { isError: true, content: [{ type: "text", text: "Unknown Praxis tool." }] };
         if (!auth.scope.includes(scope)) {
           const requested = [.../* @__PURE__ */ new Set([...auth.scope.filter((value) => scopes.includes(value)), scope])].join(" ");
           return {
@@ -247,6 +247,10 @@ export function createWorker({ identify = accessIdentity, tools = createPraxisTo
           }
           if (params.name === archiveToolName) {
             const result = await archiveDocument(env, { account: account ?? null, role }, params.arguments ?? {});
+            return { isError: Boolean(result.error), content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result };
+          }
+          if (params.name === textToolName) {
+            const result = await saveResumeText(env, { account: account ?? null, role }, params.arguments ?? {});
             return { isError: Boolean(result.error), content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result };
           }
           if (watchdogToolScopes.has(params.name)) {

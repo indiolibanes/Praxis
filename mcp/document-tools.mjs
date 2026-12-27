@@ -1,4 +1,5 @@
 // Generated from mcp/document-tools.mts by scripts/mail-runtime.mjs.
+import { strToU8, zipSync } from "fflate";
 import { readResume } from "../web/praxis/radar-api.mjs";
 export const documentWrite = "praxis:documents:write";
 export const archiveToolName = "praxis_archive_document";
@@ -79,4 +80,50 @@ export async function archiveDocument(env, identity, input, api) {
   } catch {
     return fail("document_archive_unavailable");
   }
+}
+export const textToolName = "praxis_save_resume";
+export const textDefinition = {
+  name: textToolName,
+  description: 'Save a tailored resume or cover letter to the private Praxis Google Drive archive from its text, after explicit owner confirmation. Praxis builds the DOCX. Use "# " for the name, "## " for section headings, "- " for bullets and blank lines between blocks. Send only facts the owner supplied. This does not submit an application. Do not automatically retry after an ambiguous failure; inspect the Documents view first.',
+  inputSchema: { type: "object", additionalProperties: false, required: ["title", "category", "text", "confirmed"], properties: {
+    title: { type: "string", minLength: 1, maxLength: 130 },
+    category: { type: "string", enum: ["resume", "cover-letter"] },
+    text: { type: "string", minLength: 1, maxLength: 4e4 },
+    confirmed: { type: "boolean", const: true }
+  } },
+  outputSchema: { type: "object" },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }
+};
+const xml = (value) => value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ud800-\udfff\ufffe\uffff]/gu, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+export function resumeDocx(text) {
+  const body = text.split(/\r?\n/).filter((line) => line.trim()).map((line) => {
+    const [, mark = "", content = ""] = /^(#{1,3} |[-*] )?(.*)$/.exec(line.trim());
+    const size = mark === "# " ? 36 : mark.startsWith("##") ? 26 : 21;
+    const bullet = mark === "- " || mark === "* ";
+    const run = `<w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/>${mark.startsWith("#") ? "<w:b/>" : ""}<w:sz w:val="${size}"/></w:rPr><w:t xml:space="preserve">${xml((bullet ? "• " : "") + content.replace(/\*\*/g, ""))}</w:t></w:r>`;
+    return `<w:p><w:pPr>${mark.startsWith("#") ? "<w:keepNext/>" : ""}<w:spacing w:before="${mark.startsWith("##") ? 220 : 0}" w:after="80"/>${bullet ? '<w:ind w:left="360" w:hanging="220"/>' : ""}</w:pPr>${run}</w:p>`;
+  }).join("");
+  const type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml";
+  return zipSync({
+    "[Content_Types].xml": strToU8(`<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="${type}"/></Types>`),
+    "_rels/.rels": strToU8('<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'),
+    "word/document.xml": strToU8(`<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"/></w:sectPr></w:body></w:document>`)
+  });
+}
+export async function saveResumeText(env, identity, input, api) {
+  if (!input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).length !== 4) return fail("invalid_document");
+  const { title, category, text, confirmed } = input;
+  if (confirmed !== true || typeof title !== "string" || !title.trim() || title.length > 130 || category !== "resume" && category !== "cover-letter" || typeof text !== "string" || !text.trim() || text.length > 4e4) return fail("invalid_document");
+  const bytes = resumeDocx(text);
+  const digest = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes))), (n) => n.toString(16).padStart(2, "0")).join("");
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return archiveDocument(env, identity, {
+    name: title.trim() + ".docx",
+    category,
+    status: "draft",
+    content_base64: btoa(binary),
+    sha256: digest,
+    confirmed
+  }, api);
 }
