@@ -56,3 +56,13 @@ test('archive fails closed and rejects invalid files and identifiers', async () 
   assert.equal((await documentsApi(request('documents', 'POST', '%PDF-' + 'x'.repeat(5 * 1024 * 1024)), env, owner, 'documents')).status, 413);
   assert.equal((await documentsApi(request('documents'), env, owner, 'documents/../acct_example')).status, 404);
 });
+
+
+test('Drive opt-in is owner-only and never falls back to R2', async () => {
+  const env = { PRAXIS_DOCUMENTS_BACKEND: 'drive', PRAXIS_RADAR_RESUMES: bucket() };
+  assert.equal((await documentsApi(request('documents'), env, owner, 'documents')).status, 503);
+  assert.equal((await documentsApi(request('documents', 'POST', '%PDF-1.7 synthetic'), env, member, 'documents')).status, 201);
+  assert.equal((await (await documentsApi(request('documents'), env, member, 'documents')).json()).items.length, 1);
+  assert.equal((await documentsApi(request('documents'), env, null, 'documents')).status, 403);
+});
+
