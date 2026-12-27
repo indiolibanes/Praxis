@@ -32,10 +32,10 @@ const ownerHarness = publicKey => `
       return Response.json({id:'synthetic-folder',mimeType:'application/vnd.google-apps.folder',ownedByMe:true,shared:false,trashed:false,appProperties:{praxisArchive:'v1'}});
     }
     if (url.startsWith('https://www.googleapis.com/upload/drive/v3/files?')) {
-      const chunks = (await init.body.text()).split('\\r\\n\\r\\n');
+      const chunks = Buffer.from(await init.body.arrayBuffer()).toString('latin1').split('\\r\\n\\r\\n');
       const metadata = JSON.parse(chunks[1].split('\\r\\n')[0]);
       const bytes = chunks[2].slice(0,chunks[2].lastIndexOf('\\r\\n--'));
-      if (metadata.appProperties.praxisArchiveAccount !== 'acct_owner' || bytes.slice(0,5) !== '%PDF-' ||
+      if (metadata.appProperties.praxisArchiveAccount !== 'acct_owner' || !['%PDF-','PK\\x03\\x04'].some(magic => bytes.startsWith(magic)) ||
           init.headers.get('Authorization') !== 'Bearer synthetic-drive-access') throw Error('Unexpected archive data');
       return Response.json({...metadata,id:'synthetic-file',size:String(bytes.length),createdTime:'2026-12-01T00:00:00Z',
         ownedByMe:true,shared:false,trashed:false});
@@ -226,7 +226,7 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
     const handshake=await rpc('initialize',{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'local-test',version:'1'}});
     assert.equal(handshake.serverInfo.name,'praxis-mcp');
     const {tools}=await rpc('tools/list',{});
-    assert.equal(tools.length,35);
+    assert.equal(tools.length,36);
     const archive = tools.find(tool => tool.name === archiveToolName);
     assert.deepEqual(archive._meta.securitySchemes,[{type:'oauth2',scopes:[documentWrite]}]);
     assert.deepEqual((await rpc('tools/call',{name:archiveToolName,arguments:{} })).structuredContent,
@@ -259,6 +259,9 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
     assert.equal(saved.structuredContent.item.name,documentArgs.name);
     assert.equal(saved.structuredContent.item.size,pdfBytes.length);
     assert.equal(saved.structuredContent.sha256,documentArgs.sha256);
+    const fromText = await rpc('tools/call',{name:'praxis_save_resume',arguments:{title:'Synthetic Role',category:'resume',
+      text:'# Synthetic Person\n\n## Skills\n- Writing',confirmed:true}},docsGrant.access_token);
+    assert.equal(fromText.structuredContent.item?.name,'Synthetic Role.docx',JSON.stringify(fromText.structuredContent));
     assert.ok(!JSON.stringify(saved).includes(documentArgs.content_base64));
     await db.prepare("UPDATE praxis_accounts SET role='member' WHERE id='acct_owner'").run();
     assert.ok(!(await rpc('tools/list',{},docsGrant.access_token)).tools.some(tool=>tool.name===archiveToolName));

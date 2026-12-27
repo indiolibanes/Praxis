@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { zipSync, strToU8 } from 'fflate';
 import { createHash } from 'node:crypto';
-import { archiveDocument, archiveEnabled, documentRequestLimit, isLargeArchiveRequest } from '../document-tools.mjs';
+import { archiveDocument, archiveEnabled, documentRequestLimit, isLargeArchiveRequest, saveResumeText } from '../document-tools.mjs';
 
 const env = { PRAXIS_MCP_ENVIRONMENT:'production', PRAXIS_APPLICATIONS_DB:{prepare:()=>({bind:()=>({first:async()=>({requests:1})})})}, PRAXIS_MCP_DOCUMENTS:'true', PRAXIS_DOCUMENTS_BACKEND:'drive', PRAXIS_DRIVE_FOLDER_ID:'synthetic-folder',
   PRAXIS_DRIVE_CLIENT_ID:'synthetic-id', PRAXIS_DRIVE_CLIENT_SECRET:'synthetic-secret', PRAXIS_DRIVE_REFRESH_TOKEN:'synthetic-refresh' };
@@ -98,4 +98,23 @@ test('DOCX original is sent byte-for-byte using the shared private Drive adapter
   shared = true;
   assert.deepEqual(await archiveDocument(env,owner,args),{error:'document_archive_unavailable'});
   assert.equal(uploads,1);
+});
+
+test('resume text becomes a valid DOCX archived as a draft', async () => {
+  const { unzipSync, strFromU8 } = await import('fflate');
+  let sent;
+  const api = async request => {
+    sent = new Uint8Array(await request.arrayBuffer());
+    return Response.json({item:{id:'00000000-0000-4000-8000-000000000000',name:'Synthetic Role.docx',category:'resume',status:'draft',size:sent.length,created:new Date(0).toISOString()}},{status:201});
+  };
+  const args = {title:'Synthetic Role',category:'resume',text:'# Person <A&B>\n\n## Skills\n- Writing',confirmed:true};
+  const result = await saveResumeText(env,owner,args,api);
+  assert.equal(result.item.name,'Synthetic Role.docx');
+  const document = strFromU8(unzipSync(sent)['word/document.xml']);
+  assert.match(document,/Person &lt;A&amp;B&gt;/);
+  assert.match(document,/• Writing/);
+  for (const bad of [{...args,confirmed:false},{...args,title:'a/b'},{...args,text:' '},{...args,category:'other'}]) {
+    assert.deepEqual(await saveResumeText(env,owner,bad,api),{error:'invalid_document'});
+  }
+  assert.deepEqual(await saveResumeText(env,{...owner,role:'member'},args,api),{error:'document_archive_unavailable'});
 });

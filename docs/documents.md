@@ -23,6 +23,8 @@ After validating the production Drive configuration, deploy the tested Praxis MC
 
 The owner may grant the distinct `praxis:documents:write` scope with an unchecked-by-default consent checkbox. Existing grants do not automatically gain this capability. Reconnect or request incremental consent if needed. The `praxis_archive_document` tool takes the actual base64-encoded PDF/DOCX bytes, original filename, category, status and SHA-256 of the bytes; it returns document metadata and checksum only. It does not fetch URLs, access ChatGPT Library autonomously, delete documents, or change application status. The caller must supply original bytes. Verify the receipt by listing and downloading the same file in the Documents view. A 5 MiB raw file limit applies. Calls larger than the usual 160 KiB limit are permitted only for a configured owner with the document-specific grant and a single archive call. Do not retry an ambiguous failure without checking the archive first; creation is not idempotent.
 
+`praxis_save_resume` is the everyday path: it takes the resume or cover letter as text (headings and bullets), builds the DOCX on the Worker and archives it as a draft under the same grant, confirmation and rate limit. The caller does not need to transfer file bytes.
+
 ## Dedicated Google authorization setup
 
 In a new Google Cloud project for Praxis, enable the Google Drive API and

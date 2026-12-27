@@ -1,5 +1,5 @@
 // Generated from mcp/remote/oauth-policy.mts by scripts/mail-runtime.mjs.
-import { archiveToolName, documentWrite } from "../document-tools.mjs";
+import { archiveToolName, documentWrite, textToolName } from "../document-tools.mjs";
 import { financialRead, financialWrite, watchdogToolScopes } from "../watchdog-tools.mjs";
 import { applicationRead, applicationWrite, applicationMerge, opportunityManage, applicationToolScopes } from "../application-tools.mjs";
 export const origin = "https://praxis-mcp.horologiarius.com";
@@ -35,7 +35,8 @@ export const toolScopes = new Map([
   ["praxis_collect_openings", write],
   ...applicationToolScopes,
   ...watchdogToolScopes,
-  [archiveToolName, documentWrite]
+  [archiveToolName, documentWrite],
+  [textToolName, documentWrite]
 ]);
 export const epoch = (env) => env.PRAXIS_OAUTH_GRANT_EPOCH || "praxis-registration-v1";
 export const oauthJSON = (error, status = 400) => Response.json({ error }, {
