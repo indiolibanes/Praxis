@@ -1,7 +1,9 @@
 name = "praxis-mcp"
 main = "worker.mjs"
 compatibility_date = "2026-12-02"
-compatibility_flags = ["global_fetch_strictly_public"]
+# fetch_redirect_error: without it, dates before 2026-12-22 reject redirect: "error"
+# before sending, which breaks the Drive archive and other fail-closed requests.
+compatibility_flags = ["global_fetch_strictly_public", "fetch_redirect_error"]
 workers_dev = false
 preview_urls = false
 # Keeps variables set in the dashboard when [vars] below is deployed.
