@@ -1,3 +1,4 @@
+import { documentFolder, maxDocumentBytes, validDocumentName } from './document-files.mjs';
 import { exclusiveReaderAcl, mirrorReaderEmail, openDriveMirror, resourceOwnerId } from './documents-drive-mirror.mjs';
 const api = 'https://www.googleapis.com/drive/v3/files';
 const upload = 'https://www.googleapis.com/upload/drive/v3/files';
@@ -7,7 +8,6 @@ const scope = 'https://www.googleapis.com/auth/drive.file';
 const fileFields = 'id,name,mimeType,size,createdTime,parents,ownedByMe,shared,trashed,appProperties';
 const safeId = /^[A-Za-z0-9_-]{1,200}$/;
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
-const types = new Set(['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']);
 const categories = new Set(['resume', 'cover-letter', 'other']);
 const statuses = new Set(['draft', 'sent', 'archive']);
 
@@ -70,18 +70,49 @@ export async function driveDocumentsBucket(env, account, request = fetch) {
     const size = Number(file.size);
     const date = new Date(file.createdTime);
     if (!safeId.test(file.id || '') || file.ownedByMe !== true || (!mirror && file.shared !== false) ||
-        file.trashed !== false || file.parents?.length !== 1 || file.parents[0] !== folder ||
+        file.trashed !== false || file.parents?.length !== 1 || !parents.has(file.parents[0]) ||
         meta?.praxisArchiveAccount !== account || !uuid.test(meta.praxisDocumentId || '') ||
-        !categories.has(meta.category) || !statuses.has(meta.status) || !types.has(file.mimeType) ||
-        typeof file.name !== 'string' || !file.name || file.name.length > 140 ||
-        /[\u0000-\u001f\u007f/\\]/.test(file.name) || !Number.isSafeInteger(size) || size < 0 ||
-        size > 5 * 1024 * 1024 || !Number.isFinite(date.getTime())) return null;
+        !categories.has(meta.category) || !statuses.has(meta.status) ||
+        typeof file.mimeType !== 'string' || file.mimeType.startsWith('application/vnd.google-apps.') ||
+        !validDocumentName(file.name) || !Number.isSafeInteger(size) || size < 0 ||
+        size > maxDocumentBytes || !Number.isFinite(date.getTime())) return null;
     if (mirror && !exclusiveReaderAcl(file, ownerId, reader, false)) return null;
     return { driveId: file.id, key: prefix + meta.praxisDocumentId, size, uploaded: date,
       customMetadata: { name: file.name, category: meta.category, status: meta.status } };
   }
-  const query = `'${folder}' in parents and trashed = false and appProperties has { key='praxisArchiveAccount' and value='${account}' }`;
-  async function listFiles(params) {
+  // Subfolders Praxis created for this account, directly inside the archive.
+  const parents = new Set([folder]);
+  const subfolders = new Map();
+  let subfoldersLoaded;
+  function loadSubfolders() {
+    return subfoldersLoaded ??= (async () => {
+      const page = await (await call(urlAt(api, '', { fields: `nextPageToken,files(${fileFieldsForRequest})`, spaces: 'drive', pageSize: 100,
+        q: `'${folder}' in parents and trashed = false and mimeType = '${folderMime}' and appProperties has { key='praxisFolderAccount' and value='${account}' }` }))).json();
+      if (!page || !Array.isArray(page.files) || page.nextPageToken) throw unavailable();
+      for (const item of page.files) {
+        if (!safeId.test(item?.id || '') || item.mimeType !== folderMime || item.ownedByMe !== true || item.trashed !== false ||
+            item.parents?.length !== 1 || item.parents[0] !== folder || item.appProperties?.praxisFolderAccount !== account ||
+            (mirror ? !exclusiveReaderAcl(item, ownerId, reader, false) : item.shared !== false)) continue;
+        parents.add(item.id);
+        subfolders.set(item.name, item.id);
+      }
+    })();
+  }
+  async function subfolder(name) {
+    await loadSubfolders();
+    if (subfolders.has(name)) return subfolders.get(name);
+    const created = await (await call(urlAt(api, '', { fields: 'id' }), { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, mimeType: folderMime, parents: [folder],
+        appProperties: { praxisFolderAccount: account } }) })).json();
+    if (!safeId.test(created?.id || '')) throw unavailable();
+    parents.add(created.id);
+    subfolders.set(name, created.id);
+    return created.id;
+  }
+  const marker = `trashed = false and appProperties has { key='praxisArchiveAccount' and value='${account}' }`;
+  async function listFiles({ filter = '', ...params } = {}) {
+    await loadSubfolders();
+    const query = `(${[...parents].map(id => `'${id}' in parents`).join(' or ')}) and ${marker}${filter}`;
     const page = await (await call(urlAt(api, '', { fields: `nextPageToken,files(${fileFieldsForRequest})`,
       spaces: 'drive', pageSize: 100, q: query, ...params }))).json();
     if (!page || !Array.isArray(page.files)) throw unavailable();
@@ -89,7 +120,7 @@ export async function driveDocumentsBucket(env, account, request = fetch) {
   }
   async function find(key) {
     const id = validKey(key);
-    const page = await listFiles({ q: query + ` and appProperties has { key='praxisDocumentId' and value='${id}' }` });
+    const page = await listFiles({ filter: ` and appProperties has { key='praxisDocumentId' and value='${id}' }` });
     if (page.truncated || page.objects.length > 1) throw unavailable();
     return page.objects[0]?.key === key ? page.objects[0] : null;
   }
@@ -129,7 +160,8 @@ export async function driveDocumentsBucket(env, account, request = fetch) {
     },
     async put(key, bytes, { customMetadata, httpMetadata }) {
       const id = validKey(key);
-      const metadata = { name: customMetadata.name, mimeType: httpMetadata.contentType, parents: [folder],
+      const parent = await subfolder(documentFolder(customMetadata.category, customMetadata.name));
+      const metadata = { name: customMetadata.name, mimeType: httpMetadata.contentType, parents: [parent],
         appProperties: { praxisArchiveAccount: account, praxisDocumentId: id,
           category: customMetadata.category, status: customMetadata.status } };
       const boundary = 'praxis-' + crypto.randomUUID();

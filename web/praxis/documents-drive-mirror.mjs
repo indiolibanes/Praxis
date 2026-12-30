@@ -1,13 +1,12 @@
+import { maxDocumentBytes, validDocumentName } from './document-files.mjs';
 // Read-only Google Drive mirror. The service account has access solely to the
 // configured folder through a direct Viewer permission. No domain delegation.
 const tokenUrl = 'https://oauth2.googleapis.com/token';
 const api = 'https://www.googleapis.com/drive/v3/files';
 const scope = 'https://www.googleapis.com/auth/drive.readonly';
 const folderMime = 'application/vnd.google-apps.folder';
-const allowedTypes = new Set(['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']);
 const safeId = /^[A-Za-z0-9_-]{1,200}$/;
 const emailPattern = /^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+\.iam\.gserviceaccount\.com$/i;
-const maxBytes = 5 * 1024 * 1024;
 const fields = 'id,name,mimeType,size,createdTime,parents,owners(permissionId),trashed,capabilities(canDownload,canEdit)';
 const unavailable = () => new Error('Drive mirror unavailable');
 
@@ -91,22 +90,32 @@ export async function openDriveMirror(env, ownerId, prefix, request = fetch) {
       resourceOwnerId(root) !== ownerId || root.capabilities?.canListChildren !== true ||
       root.capabilities?.canEdit !== false) throw unavailable();
 
+  // One level of subfolders inside the archive is mirrored as well.
+  const parents = new Set([folder]);
+  const folders = await (await get('', { q: "'"+folder+"' in parents and trashed = false and mimeType = '"+folderMime+"'",
+    fields: 'nextPageToken,files(id,mimeType,parents,owners(permissionId),trashed,capabilities(canEdit))', spaces: 'drive', pageSize: 100 })).json();
+  if (!folders || !Array.isArray(folders.files) || folders.nextPageToken) throw unavailable();
+  for (const item of folders.files) {
+    if (safeId.test(item?.id || '') && item.mimeType === folderMime && item.trashed === false &&
+        item.parents?.length === 1 && item.parents[0] === folder && item.owners?.length === 1 &&
+        item.owners[0]?.permissionId === ownerId && item.capabilities?.canEdit === false) parents.add(item.id);
+  }
   function object(file) {
     if (!file || !safeId.test(file.id || '') || file.trashed !== false ||
-        file.parents?.length !== 1 || file.parents[0] !== folder ||
+        file.parents?.length !== 1 || !parents.has(file.parents[0]) ||
         file.owners?.length !== 1 || file.owners[0]?.permissionId !== ownerId ||
         file.capabilities?.canDownload !== true || file.capabilities?.canEdit !== false ||
-        !allowedTypes.has(file.mimeType) || typeof file.name !== 'string' ||
-        !file.name || file.name.length > 140 || /[\u0000-\u001f\u007f/\\]/.test(file.name)) return null;
+        typeof file.mimeType !== 'string' || file.mimeType.startsWith('application/vnd.google-apps.') ||
+        !validDocumentName(file.name)) return null;
     const size = Number(file.size);
     const uploaded = new Date(file.createdTime);
-    if (!Number.isSafeInteger(size) || size < 1 || size > maxBytes || !Number.isFinite(uploaded.getTime())) return null;
+    if (!Number.isSafeInteger(size) || size < 1 || size > maxDocumentBytes || !Number.isFinite(uploaded.getTime())) return null;
     return { driveId: file.id, key: prefix + 'drive-' + file.id, size, uploaded, readOnly: true,
       customMetadata: { name: file.name, category: 'other', status: 'archive' } };
   }
   return {
     async list(cursor) {
-      const page = await (await get('', { q: "'"+folder+"' in parents and trashed = false",
+      const page = await (await get('', { q: '(' + [...parents].map(id => "'"+id+"' in parents").join(' or ') + ") and trashed = false and mimeType != '"+folderMime+"'",
         fields: 'nextPageToken,files('+fields+')', spaces: 'drive', pageSize: 100, orderBy: 'createdTime desc',
         ...(cursor ? { pageToken: cursor } : {}) })).json();
       if (!page || !Array.isArray(page.files) || (page.nextPageToken !== undefined && typeof page.nextPageToken !== 'string')) throw unavailable();

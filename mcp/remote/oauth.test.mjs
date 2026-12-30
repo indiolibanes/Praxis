@@ -31,7 +31,7 @@ const ownerHarness = publicKey => `
     if (url.startsWith('https://www.googleapis.com/drive/v3/files/synthetic-folder?')) {
       return Response.json({id:'synthetic-folder',mimeType:'application/vnd.google-apps.folder',ownedByMe:true,shared:false,trashed:false,appProperties:{praxisArchive:'v1'}});
     }
-    if (url.startsWith('https://www.googleapis.com/drive/v3/files?')) return Response.json({files:[]});
+    if (url.startsWith('https://www.googleapis.com/drive/v3/files?')) return Response.json(init?.method === 'POST' ? {id:'synthetic-subfolder'} : {files:[]});
     if (url.startsWith('https://www.googleapis.com/upload/drive/v3/files?')) {
       const chunks = Buffer.from(await init.body.arrayBuffer()).toString('latin1').split('\\r\\n\\r\\n');
       const metadata = JSON.parse(chunks[1].split('\\r\\n')[0]);

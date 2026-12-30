@@ -9,12 +9,12 @@ type Category = keyof typeof categories;
 type Status = keyof typeof statuses;
 type Item = { id: string; name: string; category: Category; status: Status; size: number; created: string; readOnly?: boolean };
 type Page = { items: Item[]; cursor: string | null; mirror?: boolean };
-const contentTypes = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
+const maxBytes = 30_000_000;
 
 function explanation(error: unknown) {
   const code = (error as { code?: string })?.code;
-  if (code === 'document_too_large') return 'O arquivo ultrapassa 5 MB.';
-  if (code === 'invalid_document') return 'Arquivo inválido. Escolha um PDF ou DOCX válido.';
+  if (code === 'document_too_large') return 'O arquivo ultrapassa 30 MB.';
+  if (code === 'invalid_document') return 'Arquivo inválido. Verifique o nome e se o arquivo não está vazio ou corrompido.';
   if (code === 'service_unavailable') return 'O armazenamento privado está indisponível. Tente novamente mais tarde.';
   return 'Não foi possível concluir a operação. Tente novamente.';
 }
@@ -75,11 +75,9 @@ export function Documents({ section, writer }: { section: HTMLElement; writer: b
     let count = 0;
     try {
       for (const file of selected) {
-        const extension = file.name.split('.').pop()?.toLowerCase() as keyof typeof contentTypes;
-        if (!contentTypes[extension]) throw { code: 'invalid_document' };
-        if (file.size > 5 * 1024 * 1024) throw { code: 'document_too_large' };
+        if (file.size > maxBytes) throw { code: 'document_too_large' };
         const result = await requestPraxis<{ item: Item }>(base, { method: 'POST', body: file,
-          headers: { 'Content-Type': contentTypes[extension], 'X-Praxis-Filename': encodeURIComponent(file.name),
+          headers: { 'Content-Type': 'application/octet-stream', 'X-Praxis-Filename': encodeURIComponent(file.name),
             'X-Praxis-Category': category, 'X-Praxis-Status': status } });
         setItems(previous => [result.item, ...previous]); pending.shift(); count++;
       }
@@ -116,7 +114,7 @@ export function Documents({ section, writer }: { section: HTMLElement; writer: b
             {Object.entries(statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select></label>
         </div>
-        <label>Arquivos PDF ou DOCX (até 5 MB cada)<input ref={input} type="file" multiple accept=".pdf,.docx" disabled={busy} onChange={event => setSelected(Array.from(event.target.files ?? []))} /></label>
+        <label>Arquivos de qualquer tipo (até 30 MB cada)<input ref={input} type="file" multiple disabled={busy} onChange={event => setSelected(Array.from(event.target.files ?? []))} /></label>
         {selected.length > 0 && <p>{selected.length} arquivo(s) selecionado(s)</p>}
         <div className="praxis-actions"><button className="praxis-button" disabled={busy || !selected.length} type="submit">Armazenar documentos</button></div>
       </form>

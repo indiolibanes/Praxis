@@ -1,10 +1,14 @@
 # Private document archive
 
-The standalone Praxis Documents view stores PDF and DOCX originals (up to 5 MiB each), with filename, category, status and upload date. It uses the existing private Praxis R2 resume binding (`PRAXIS_RADAR_RESUMES`) under the separate `documents/<account-id>/` prefix. A configured private bucket is required; missing binding fails closed. Do not enable public access on that bucket. There is no change to the Share interface or existing personal radar resume key.
+The standalone Praxis Documents view stores original files of any type (up to 30 MB each, 30,000,000 bytes), with filename, category, status and upload date. It uses the existing private Praxis R2 resume binding (`PRAXIS_RADAR_RESUMES`) under the separate `documents/<account-id>/` prefix. A configured private bucket is required; missing binding fails closed. Do not enable public access on that bucket. There is no change to the Share interface or existing personal radar resume key.
 
 The verified Access account selects the prefix, never a client input. Only active owner/member accounts may use the endpoints. Upload and deletion remain subject to the existing origin checks and quotas. Downloads are attachments with no caching. A user chooses whether a document was prepared, sent or archived; upload does not imply a submitted application.
 
 After verified deployment, sign in to the standalone site and upload original document files via Documents. Keep personal documents outside the repository and test fixtures. The list can be searched and paginated. No content extraction or full-text indexing is performed.
+
+## Folders
+
+Each document gets a folder from its category and extension: `Currículos` and `Cartas` for text documents in those categories, otherwise `Imagens`, `Áudio e vídeo`, `Compactados`, `Planilhas`, `Apresentações`, `Textos` or `Outros`. On the Drive backend Praxis creates these subfolders inside the archive as needed; documents already at the root stay there. The mirror also lists files in the archive's direct subfolders. Downloads are always served as attachments with `nosniff`, whatever the type.
 
 ## Optional owner Google Drive archive
 
@@ -21,7 +25,7 @@ Verify with a synthetic PDF first: upload, list, download and compare the bytes,
 
 After validating the production Drive configuration, deploy the tested Praxis MCP version with the **same dedicated Praxis** Drive client, refresh token and private folder configuration on that Worker. Set `PRAXIS_DOCUMENTS_BACKEND=drive` and `PRAXIS_MCP_DOCUMENTS=true` only when configuration is confirmed. This does not change Pages configuration. Do not share credentials with another application or log originals.
 
-The owner may grant the distinct `praxis:documents:write` scope with an unchecked-by-default consent checkbox. Existing grants do not automatically gain this capability. Reconnect or request incremental consent if needed. The `praxis_archive_document` tool takes the actual base64-encoded PDF/DOCX bytes, original filename, category, status and SHA-256 of the bytes; it returns document metadata and checksum only. It does not fetch URLs, access ChatGPT Library autonomously, delete documents, or change application status. The caller must supply original bytes. Verify the receipt by listing and downloading the same file in the Documents view. A 5 MiB raw file limit applies. Calls larger than the usual 160 KiB limit are permitted only for a configured owner with the document-specific grant and a single archive call. Do not retry an ambiguous failure without checking the archive first; creation is not idempotent.
+The owner may grant the distinct `praxis:documents:write` scope with an unchecked-by-default consent checkbox. Existing grants do not automatically gain this capability. Reconnect or request incremental consent if needed. The `praxis_archive_document` tool takes the actual base64-encoded file bytes, original filename, category, status and SHA-256 of the bytes; it returns document metadata and checksum only. It does not fetch URLs, access ChatGPT Library autonomously, delete documents, or change application status. The caller must supply original bytes. Verify the receipt by listing and downloading the same file in the Documents view. A 5 MiB raw file limit applies. Calls larger than the usual 160 KiB limit are permitted only for a configured owner with the document-specific grant and a single archive call. Do not retry an ambiguous failure without checking the archive first; creation is not idempotent.
 
 `praxis_save_resume` is the everyday path: it takes the resume or cover letter as text (headings and bullets), builds the DOCX on the Worker and archives it as a draft under the same grant, confirmation and rate limit. The caller does not need to transfer file bytes.
 
@@ -65,13 +69,13 @@ token obtained with the dedicated refresh token and confirm that it can read
 the same private folder metadata before switching the Pages backend.
 
 
-The dedicated MCP feature is disabled unless the production environment, explicit opt-in, Drive configuration, and Praxis database are present. Keep the four identical Praxis-only Drive bindings on Pages and Worker; configuration matching is an operator responsibility, not automatic discovery. The tool requires `confirmed: true` for each original, validates PDF/DOCX signatures before making a Drive request, and uses the existing rate-limit table to cap valid upload attempts to ten per account per minute. Do not enable the MCP flag until the Pages archive has been verified. If the client cannot transfer the actual binary bytes or the encoded file exceeds the client's transport limit, use the authenticated Documents view instead. Turning the flag off blocks existing document grants immediately.
+The dedicated MCP feature is disabled unless the production environment, explicit opt-in, Drive configuration, and Praxis database are present. Keep the four identical Praxis-only Drive bindings on Pages and Worker; configuration matching is an operator responsibility, not automatic discovery. The tool requires `confirmed: true` for each original, validates PDF/DOCX signatures (other types are stored as they are) before making a Drive request, and uses the existing rate-limit table to cap valid upload attempts to ten per account per minute. Do not enable the MCP flag until the Pages archive has been verified. If the client cannot transfer the actual binary bytes or the encoded file exceeds the client's transport limit, use the authenticated Documents view instead. Turning the flag off blocks existing document grants immediately.
 
 
 ## Optional read-only Drive folder mirror
 
 The Drive backend remains the sole source of document bytes. The mirror lists
-PDF/DOCX files (up to 5 MiB) directly in the configured, marked Praxis folder,
+files (up to 30 MB, excluding Google-native documents) in the configured, marked Praxis folder or its direct subfolders,
 including originals uploaded directly in Google Drive without Praxis metadata.
 It does not copy files into R2, create records, add metadata to manually added
 files, or mark applications as submitted. Direct Drive files appear as
@@ -128,7 +132,7 @@ The reader signs short-lived service-account assertions requesting
 has no access to the owner's other Drive data. Every read uses the fixed
 folder ID, requires the same single owner and an eligible non-trashed
 direct child, and denies downloads outside the folder, editable resources,
-unsupported types and files over 5 MiB. External IDs cannot be used with
+Google-native documents and files over 30 MB. External IDs cannot be used with
 DELETE and never resolve under member credentials. Managed metadata is
 queried through the original `drive.file` account; enumeration is bounded
 at 2,000 managed records and fails closed if this budget is exceeded.

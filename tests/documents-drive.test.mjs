@@ -33,10 +33,10 @@ function fake(options = {}) {
       const body = await init.body.text();
       assert.match(init.headers.get('Content-Type'), /^multipart\/related; boundary=/);
       assert.match(body, /%PDF-1\.7 synthetic/);
-      assert.match(body, /"parents":\["synthetic-folder"\]/);
+      assert.match(body, /"parents":\["synthetic-subfolder"\]/);
       assert.match(body, /"praxisArchiveAccount":"acct_example"/);
       assert.match(body, /"praxisDocumentId":"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"/);
-      stored = file;
+      stored = { ...file, parents: ['synthetic-subfolder'] };
       return Response.json(stored);
     }
     if (url.searchParams.get('alt') === 'media') return new Response(bytes);
@@ -45,6 +45,8 @@ function fake(options = {}) {
       stored = null;
       return Response.json({ id: file.id, trashed: true });
     }
+    if (init.method === 'POST') return Response.json({ id: 'synthetic-subfolder' });
+    if (url.searchParams.get('q').includes('praxisFolderAccount')) return Response.json({ files: [] });
     assert.match(url.searchParams.get('q'), /'synthetic-folder' in parents/);
     assert.match(url.searchParams.get('q'), /value='acct_example'/);
     return Response.json({ files: stored ? [stored] : [], ...(options.nextPageToken && { nextPageToken: options.nextPageToken }) });
@@ -150,7 +152,9 @@ function mirrorFake(opts = {}) {
       if (url.pathname.startsWith('/upload/')) {
         return Response.json(managedFile);
       }
+      if (init.method === 'POST') return Response.json({ id: 'synthetic-subfolder' });
       assert.match(url.searchParams.get('q'), /value='acct_example'/);
+      if (url.searchParams.get('q').includes('praxisFolderAccount')) return Response.json({ files: [] });
       return Response.json({ files: [managedFile] });
     }
     assert.equal(init.headers.get('Authorization'), 'Bearer reader-token');
@@ -159,7 +163,9 @@ function mirrorFake(opts = {}) {
       owners, trashed: false, capabilities: { canListChildren: true, canEdit: false }, ...(opts.readerFolder ?? {}) });
     if (url.searchParams.get('alt') === 'media') return new Response(bytes);
     if (url.pathname === '/drive/v3/files') {
-      assert.equal(url.searchParams.get('q'), "'synthetic-folder' in parents and trashed = false");
+      const q = url.searchParams.get('q');
+      if (q.includes("mimeType = '")) return Response.json({ files: opts.folders ?? [] });
+      assert.match(q, /^\('synthetic-folder' in parents.*\) and trashed = false and mimeType != 'application\/vnd\.google-apps\.folder'$/);
       return Response.json({ files, ...(opts.nextPageToken && { nextPageToken: opts.nextPageToken }) });
     }
     const target = files.find(file => url.pathname.endsWith('/' + file.id));
@@ -212,7 +218,7 @@ test('mirror never downloads moved, foreign, shared-outside, or unsupported file
     { ...incoming, id: 'restricted', capabilities: { canEdit: false, canDownload: false } },
     { ...incoming, id: 'shortcut', mimeType: 'application/vnd.google-apps.shortcut' },
     { ...incoming, id: 'trashed', trashed: true },
-    { ...incoming, id: 'oversize', size: String(6 * 1024 * 1024) }
+    { ...incoming, id: 'oversize', size: String(30_000_001) }
   ];
   const f = mirrorFake({ files: disallowed });
   const bucket = await driveDocumentsBucket({ ...mirrorEnv, PRAXIS_DRIVE_MIRROR_PRIVATE_KEY: pem }, account, f.request);
@@ -255,4 +261,14 @@ test('reader accepts a service-account JSON secret but refuses a mismatched prin
     PRAXIS_DRIVE_MIRROR_PRIVATE_KEY: JSON.stringify({ ...credentials, client_email: 'other@example.test' }) }, account, wrong.request);
   await assert.rejects(wrongBucket.list({ prefix }));
   assert.equal(wrong.calls.filter(c => c.url.hostname === 'oauth2.googleapis.com').length, 1);
+});
+
+test('mirror includes subfolders of the archive that the owner holds and the reader cannot edit', async () => {
+  const sub = { id: 'sub-ok', mimeType: folderInfo.mimeType, parents: [folder], owners, trashed: false, capabilities: { canEdit: false } };
+  const inside = { ...incoming, id: 'inside', name: 'backup.zip', mimeType: 'application/zip', parents: ['sub-ok'] };
+  const foreign = { ...incoming, id: 'elsewhere', parents: ['sub-bad'] };
+  const f = mirrorFake({ files: [inside, foreign], folders: [sub, { ...sub, id: 'sub-bad', owners: [{ permissionId: 'other-owner' }] }] });
+  const bucket = await driveDocumentsBucket({ ...mirrorEnv, PRAXIS_DRIVE_MIRROR_PRIVATE_KEY: pem }, account, f.request);
+  assert.deepEqual((await bucket.list({ prefix })).objects.map(o => o.customMetadata.name), ['backup.zip']);
+  assert.equal(await bucket.get(prefix + 'drive-elsewhere'), null);
 });
