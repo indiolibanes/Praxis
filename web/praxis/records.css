@@ -1,0 +1,56 @@
+/* Applications and opportunities share the Documents language: filters in a card, records in inset lists.
+   Scoped through the existing markup, so behaviour and the observed contracts stay as they are. */
+.praxis-workspace .praxis-actions:has(+ div + .praxis-filters) > .praxis-button:first-child { background: var(--nx-purple); color: #fff; border-color: transparent; }
+.praxis-workspace .praxis-actions:has(+ div + .praxis-filters) > .praxis-button:first-child:hover { background: var(--nx-purple-strong); }
+
+.praxis-workspace .praxis-filters:has(+ .praxis-count) {
+  margin-block: .75rem 0; padding: .85rem; border: 1px solid var(--nx-rule); border-radius: var(--radius-panel); background: var(--nx-card);
+}
+
+/* Application records: one inset group per platform. */
+.praxis-workspace .praxis-list:has(a.praxis-row[href^='?view=applications&app=']) .praxis-item {
+  border: solid var(--nx-rule); border-width: 0 1px 1px; background: var(--nx-card); padding-inline: .9rem;
+}
+.praxis-workspace .praxis-list:has(a.praxis-row[href^='?view=applications&app=']) .praxis-item:first-of-type {
+  border-top-width: 1px; border-start-start-radius: var(--radius-panel); border-start-end-radius: var(--radius-panel);
+}
+.praxis-workspace .praxis-list:has(a.praxis-row[href^='?view=applications&app=']) .praxis-item:last-of-type {
+  border-end-start-radius: var(--radius-panel); border-end-end-radius: var(--radius-panel);
+}
+.praxis-workspace .praxis-list .praxis-platform-group__heading {
+  padding: .5rem .9rem .45rem; background: transparent; color: var(--nx-muted); font-size: .85rem;
+}
+.praxis-workspace a.praxis-row[href^='?view=applications&app='] { padding-block: .8rem; }
+.praxis-workspace :is(a.praxis-row[href^='?view=applications&app='], .opportunity-card a.praxis-row) .praxis-avatar {
+  align-self: center; width: 2.75rem; height: 2.75rem; border-radius: .75rem;
+}
+@media (min-width: 40rem) {
+  .praxis-workspace a.praxis-row[href^='?view=applications&app='] .praxis-row__main { grid-template-columns: minmax(0, 1fr) auto; column-gap: 1rem; }
+  .praxis-workspace a.praxis-row[href^='?view=applications&app='] .praxis-row__main > * { grid-column: 1; }
+  .praxis-workspace a.praxis-row[href^='?view=applications&app='] .praxis-row__main > .praxis-chip { grid-column: 2; grid-row: 1 / span 3; align-self: center; margin: 0; }
+}
+
+/* Openings: platform pills on one scrolling row, filters and each opening on a card. */
+.praxis-workspace .opportunity-platforms { flex-wrap: nowrap; overflow-x: auto; margin-block: .25rem; padding: .3rem; scrollbar-width: thin; }
+.praxis-workspace .opportunity-platform { flex: none; }
+.praxis-workspace .opportunity-filter-panel {
+  margin-block: .5rem; padding: .15rem .9rem; border: 1px solid var(--nx-rule); border-radius: var(--radius-panel); background: var(--nx-card);
+}
+.praxis-workspace .opportunity-filter-panel[open] { padding-block-end: .9rem; }
+.praxis-workspace .opportunity-card { border-radius: var(--radius-panel); }
+.praxis-workspace .opportunity-card a.praxis-row { padding-block: .9rem .6rem; }
+.praxis-workspace .opportunity-card .praxis-offer__extra { padding-inline-start: 3.65rem; }
+.praxis-workspace .opportunity-card .opportunity-actions { padding-block-start: .75rem; border-block-start: 1px solid var(--nx-rule); }
+.praxis-workspace .opportunity-card .opportunity-actions > :is(button, a) {
+  flex: 0 1 auto; min-height: var(--control-min-size); padding: .45rem 1rem; border-radius: var(--radius-control); font-size: .85rem;
+}
+@media (max-width: 40rem) {
+  .praxis-workspace .praxis-actions:has(~ .praxis-metrics) > *,
+  .praxis-workspace .praxis-actions:has(+ div + .praxis-filters) > * { flex: 1 1 100%; }
+  .praxis-workspace .opportunity-card .praxis-offer__extra { padding-inline-start: 0; }
+  .praxis-workspace .opportunity-card .opportunity-actions > :is(button, a) { flex: 1 1 100%; }
+}
+@media (forced-colors: active) {
+  .praxis-workspace .praxis-filters:has(+ .praxis-count), .praxis-workspace .opportunity-filter-panel,
+  .praxis-workspace .praxis-list:has(a.praxis-row[href^='?view=applications&app=']) .praxis-item { border-color: CanvasText; }
+}
