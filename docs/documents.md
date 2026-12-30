@@ -64,3 +64,76 @@ the same private folder metadata before switching the Pages backend.
 
 
 The dedicated MCP feature is disabled unless the production environment, explicit opt-in, Drive configuration, and Praxis database are present. Keep the four identical Praxis-only Drive bindings on Pages and Worker; configuration matching is an operator responsibility, not automatic discovery. The tool requires `confirmed: true` for each original, validates PDF/DOCX signatures before making a Drive request, and uses the existing rate-limit table to cap valid upload attempts to ten per account per minute. Do not enable the MCP flag until the Pages archive has been verified. If the client cannot transfer the actual binary bytes or the encoded file exceeds the client's transport limit, use the authenticated Documents view instead. Turning the flag off blocks existing document grants immediately.
+
+
+## Optional read-only Drive folder mirror
+
+The Drive backend remains the sole source of document bytes. The mirror lists
+PDF/DOCX files (up to 5 MiB) directly in the configured, marked Praxis folder,
+including originals uploaded directly in Google Drive without Praxis metadata.
+It does not copy files into R2, create records, add metadata to manually added
+files, or mark applications as submitted. Direct Drive files appear as
+"Google Drive · Somente leitura"; deletion of these originals is performed
+only in Drive. Managed documents retain their existing UUID, category, status,
+and recovery behavior, and appear once by Drive file ID. The UI reloads from
+Drive on entry, offers a refresh action, and checks every minute when the
+single-page view is visible and idle. Larger paginated lists can be refreshed
+with the action. Renames, moves and trashing are reflected on the next read.
+
+The existing owner OAuth credential remains limited to `drive.file`. Google
+does not expose arbitrary user uploads to that scope. Do **not** broaden the
+owner credential to `drive.readonly` or reuse another application's OAuth.
+Instead:
+
+1. Create a dedicated Google Cloud service account for the Praxis reader, with
+   Drive API enabled, no IAM project roles and no domain-wide delegation.
+   Generate a key only if needed for this server-side integration. Do not
+   share its JSON or PEM in chat, Git, logs, or command-line arguments.
+2. Confirm the configured archive folder ID is the actual marked folder, not
+   a similarly named folder. Grant **Viewer** access to the service account
+   on that folder only. Leave general access restricted. Do not grant the
+   reader access to other folders. The writer validates the precise ACL
+   (owner plus dedicated reader), rejecting extra principals/roles. Folder
+   and file ownership are verified; shared drives and shortcuts are not
+   supported.
+3. Deploy the tested code to both Pages and the remote MCP Worker before
+   changing the folder ACL. Coordinate the change in a short maintenance
+   window: set `PRAXIS_DRIVE_MIRROR=true` and
+   `PRAXIS_DRIVE_MIRROR_CLIENT_EMAIL` (the service account address) on both
+   runtimes, corresponding to the same existing folder ID. Set
+   `PRAXIS_DRIVE_MIRROR_PRIVATE_KEY` as a **secret** on Pages only, using the
+   downloaded service-account JSON directly, or its PKCS#8 PEM (`private_key` field). The JSON must identify the configured reader. The MCP
+   upload path needs the reader address to validate the shared ACL but not
+   the reader key. Preserve existing writer OAuth secrets and flags.
+   Activate the Viewer ACL and mirror flags together; an inconsistent ACL
+   or absent reader binding fails closed rather than falling back to R2.
+4. Check the original managed documents using the owner session. Add a
+   synthetic PDF directly through Drive (not through Praxis), verify it
+   appears once in Documents as read-only and downloads with identical
+   bytes, then rename and move to Trash in Drive and verify each change is
+   reflected. Verify a member cannot retrieve its mirror ID, and verify
+   the MCP still archives an original directly in the same folder. Confirm
+   no other folders are shared with the reader. Do not use real CVs for
+   the first synthetic write test.
+5. Reconnect the ChatGPT plugin and select the separate explicit
+   `praxis:documents:write` consent checkbox; do not grant additional
+   unrelated permissions. Check authenticated connection status reports it.
+   The existing `praxis_archive_document` preserves original PDFs; avoid
+   archiving the same PDF again just to test connectivity.
+
+The reader signs short-lived service-account assertions requesting
+`drive.readonly` **as the service account**, not as the owner; that account
+has no access to the owner's other Drive data. Every read uses the fixed
+folder ID, requires the same single owner and an eligible non-trashed
+direct child, and denies downloads outside the folder, editable resources,
+unsupported types and files over 5 MiB. External IDs cannot be used with
+DELETE and never resolve under member credentials. Managed metadata is
+queried through the original `drive.file` account; enumeration is bounded
+at 2,000 managed records and fails closed if this budget is exceeded.
+No periodic backend copying or Cron job is introduced.
+
+Rollback: remove the dedicated reader permission and disable the mirror
+flags in the same maintenance window; original documents remain in Drive
+and the previous owner-only archive becomes available again. Remove/revoke
+the reader secret and key after verifying rollback. Never delete the Drive
+folder or original documents.

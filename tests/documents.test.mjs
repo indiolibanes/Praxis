@@ -66,3 +66,13 @@ test('Drive opt-in is owner-only and never falls back to R2', async () => {
   assert.equal((await documentsApi(request('documents'), env, null, 'documents')).status, 403);
 });
 
+
+test('mirror IDs are owner GET only, and members never access the Drive reader', async () => {
+  const env = { PRAXIS_DOCUMENTS_BACKEND: 'drive', PRAXIS_DRIVE_MIRROR: 'true', PRAXIS_RADAR_RESUMES: bucket() };
+  const path = 'documents/drive-synthetic-file';
+  assert.equal((await documentsApi(request(path, 'DELETE'), env, owner, path)).status, 404);
+  assert.equal((await documentsApi(request(path), env, member, path)).status, 404);
+  assert.equal((await documentsApi(request(path), { ...env, PRAXIS_DRIVE_MIRROR: 'false' }, owner, path)).status, 404);
+  // Authorized shape reaches the unavailable Drive adapter instead of R2.
+  assert.equal((await documentsApi(request(path), env, owner, path)).status, 503);
+});
