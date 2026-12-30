@@ -112,7 +112,7 @@ export function createWorker({ identify = accessIdentity, tools = createPraxisTo
             [applicationWrite, "application_write", "Permitir criar, editar e confirmar registros de candidaturas"],
             [applicationMerge, "application_merge", "Permitir mesclar duplicatas com confirmação"],
             [opportunityManage, "opportunity_manage", "Permitir selecionar, descartar e restaurar oportunidades"],
-            ...archiveEnabled(env, identity.role) ? [[documentWrite, "document_write", "Permitir arquivar PDFs e DOCX originais na pasta privada da Praxis e listar os documentos guardados"]] : [],
+            ...archiveEnabled(env, identity.role) ? [[documentWrite, "document_write", "Permitir arquivar arquivos originais na pasta privada da Praxis e listar os documentos guardados"]] : [],
             ...env.PRAXIS_MCP_WATCHDOG === "true" ? [
               [financialRead, "financial_read", "Permitir consultar assinaturas, alertas e valores do Watchdog"],
               [financialWrite, "financial_write", "Permitir registrar dados financeiros confirmados no Watchdog"]

@@ -7,11 +7,11 @@ const categories = { resume: 'Currículo', 'cover-letter': 'Carta de apresentaç
 const statuses = { draft: 'Preparado', sent: 'Enviado', archive: 'Arquivo histórico' };
 type Category = keyof typeof categories;
 type Status = keyof typeof statuses;
-type Item = { id: string; name: string; category: Category; status: Status; size: number; created: string; readOnly?: boolean };
+type Item = { id: string; name: string; category: Category; status: Status; size: number; created: string; folder?: string; readOnly?: boolean };
 type Page = { items: Item[]; cursor: string | null; mirror?: boolean };
 const filters = { all: 'Todos', resume: 'Currículos', 'cover-letter': 'Cartas', other: 'Outros' };
 type Filter = keyof typeof filters;
-const contentTypes = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
+const maxBytes = 30_000_000;
 
 const Icon = ({ path }: { path: string }) =>
   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path} /></svg>;
@@ -24,8 +24,8 @@ const icons = {
 
 function explanation(error: unknown) {
   const code = (error as { code?: string })?.code;
-  if (code === 'document_too_large') return 'O arquivo ultrapassa 5 MB.';
-  if (code === 'invalid_document') return 'Arquivo inválido. Escolha um PDF ou DOCX válido.';
+  if (code === 'document_too_large') return 'O arquivo ultrapassa 30 MB.';
+  if (code === 'invalid_document') return 'Arquivo inválido. Verifique o nome e se o arquivo não está vazio ou corrompido.';
   if (code === 'service_unavailable') return 'O armazenamento privado está indisponível. Tente novamente mais tarde.';
   return 'Não foi possível concluir a operação. Tente novamente.';
 }
@@ -88,11 +88,9 @@ export function Documents({ section, writer }: { section: HTMLElement; writer: b
     let count = 0;
     try {
       for (const file of selected) {
-        const extension = file.name.split('.').pop()?.toLowerCase() as keyof typeof contentTypes;
-        if (!contentTypes[extension]) throw { code: 'invalid_document' };
-        if (file.size > 5 * 1024 * 1024) throw { code: 'document_too_large' };
+        if (file.size > maxBytes) throw { code: 'document_too_large' };
         const result = await requestPraxis<{ item: Item }>(base, { method: 'POST', body: file,
-          headers: { 'Content-Type': contentTypes[extension], 'X-Praxis-Filename': encodeURIComponent(file.name),
+          headers: { 'Content-Type': 'application/octet-stream', 'X-Praxis-Filename': encodeURIComponent(file.name),
             'X-Praxis-Category': category, 'X-Praxis-Status': status } });
         setItems(previous => [result.item, ...previous]); pending.shift(); count++;
       }
@@ -123,7 +121,7 @@ export function Documents({ section, writer }: { section: HTMLElement; writer: b
   }
   return <div className="praxis-docs">
     <h2 className="praxis-heading">Documentos</h2>
-    <p className="praxis-docs-lead">{mirror ? 'Seus currículos e cartas, guardados no seu Google Drive.' : 'Seus currículos e cartas, em um acervo privado separado por conta.'}</p>
+    <p className="praxis-docs-lead">{mirror ? 'Seus arquivos, guardados no seu Google Drive.' : 'Seus arquivos, em um acervo privado separado por conta.'}</p>
     {mirror && <div className="praxis-docs-sync">
       <span><i aria-hidden="true" />Espelho da pasta no Google Drive</span>
       <button className="praxis-button" type="button" disabled={busy || Boolean(removing)} onClick={() => void refreshFromDrive()}><Icon path={icons.sync} />Atualizar do Drive</button>
@@ -135,8 +133,8 @@ export function Documents({ section, writer }: { section: HTMLElement; writer: b
       onDrop={event => { event.preventDefault(); setDragging(false); if (!busy && event.dataTransfer.files.length) setSelected(Array.from(event.dataTransfer.files)); }}>
       <label className="praxis-docs-drop">
         <span className="praxis-docs-drop-icon"><Icon path={icons.add} /></span>
-        <span><strong>Adicionar documentos</strong><small>Toque para escolher ou arraste aqui · PDF ou DOCX, até 5 MB</small></span>
-        <input ref={input} type="file" multiple accept=".pdf,.docx" disabled={busy} onChange={event => setSelected(Array.from(event.target.files ?? []))} />
+        <span><strong>Adicionar documentos</strong><small>Toque para escolher ou arraste aqui · qualquer arquivo, até 30 MB</small></span>
+        <input ref={input} type="file" multiple disabled={busy} onChange={event => setSelected(Array.from(event.target.files ?? []))} />
       </label>
       {selected.length > 0 && <div className="praxis-docs-pending">
         <ul>{selected.map((file, index) => <li key={index + file.name}>{file.name}</li>)}</ul>
@@ -167,14 +165,14 @@ export function Documents({ section, writer }: { section: HTMLElement; writer: b
     {!busy && !error && !filtered.length && <p className="praxis-docs-empty">Nenhum documento encontrado.</p>}
     {filtered.length > 0 && <ul className="praxis-docs-list">
       {filtered.map(item => {
-        const extension = /\.(pdf|docx)$/i.exec(item.name)?.[1]?.toLowerCase();
+        const extension = /\.([a-z0-9]{1,4})$/i.exec(item.name)?.[1]?.toLowerCase();
         return <li key={item.id}>
-          <span className={'praxis-docs-type' + (extension ? ' praxis-docs-type--' + extension : '')} aria-hidden="true">{extension ?? 'doc'}</span>
+          <span className={'praxis-docs-type' + (extension ? ' praxis-docs-type--' + extension : '')} aria-hidden="true">{extension ?? 'arq'}</span>
           <div className="praxis-docs-text">
             <strong>{item.name}</strong>
             <p>
               <span className={'praxis-docs-tag' + (!item.readOnly && item.status !== 'archive' ? ' praxis-docs-tag--' + item.status : '')}>{item.readOnly ? 'Google Drive · Somente leitura' : statuses[item.status]}</span>
-              <span>{item.readOnly ? '' : categories[item.category] + ' · '}{new Date(item.created).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })} · {Math.ceil(item.size / 1024)} KB</span>
+              <span>{item.folder ? item.folder + ' · ' : item.readOnly ? '' : categories[item.category] + ' · '}{new Date(item.created).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })} · {Math.ceil(item.size / 1024)} KB</span>
             </p>
           </div>
           <div className="praxis-docs-tools">

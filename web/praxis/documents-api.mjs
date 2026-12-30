@@ -1,5 +1,5 @@
 import { driveDocumentsBucket } from './documents-drive.mjs';
-import { readResume } from './radar-api.mjs';
+import { documentFolder, readDocument } from './document-files.mjs';
 import { feedJson } from '../../src/feed-http.mjs';
 
 const categories = new Set(['resume', 'cover-letter', 'other']);
@@ -14,6 +14,7 @@ function record(object, prefix) {
   const readOnly = object.readOnly === true;
   if (!(readOnly ? mirrorId.test(id) : validId.test(id)) || !meta || !categories.has(meta.category) || !statuses.has(meta.status)) return null;
   return { id, name: meta.name, category: meta.category, status: meta.status,
+    folder: documentFolder(meta.category, meta.name),
     size: object.size, created: object.uploaded.toISOString(), ...(readOnly ? { readOnly: true } : {}) };
 }
 
@@ -40,7 +41,7 @@ export async function documentsApi(request, env, identity, path) {
       const category = request.headers.get('X-Praxis-Category');
       const status = request.headers.get('X-Praxis-Status');
       if (!categories.has(category) || !statuses.has(status)) return feedJson({ error: 'invalid_document' }, 400);
-      const { bytes, name, type } = await readResume(request);
+      const { bytes, name, type } = await readDocument(request);
       const id = crypto.randomUUID();
       const object = await bucket.put(prefix + id, bytes, {
         customMetadata: { name, category, status }, httpMetadata: { contentType: type }
