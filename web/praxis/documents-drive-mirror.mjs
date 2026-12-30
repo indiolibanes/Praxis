@@ -47,12 +47,22 @@ async function readerToken(env, request, email) {
   let pem = env.PRAXIS_DRIVE_MIRROR_PRIVATE_KEY;
   // Accept the downloaded service-account JSON directly in the secret store,
   // or the PKCS#8 PEM. Never take token endpoints or identity from the JSON.
-  if (typeof pem === 'string' && pem.trimStart().startsWith('{')) {
+  if (typeof pem !== 'string') throw unavailable();
+  pem = pem.trim();
+  // Secret managers and copy/paste workflows may preserve JSON string quoting
+  // and literal escaped newlines. Normalize those representations only.
+  if (pem.startsWith('"')) {
+    pem = JSON.parse(pem);
+    if (typeof pem !== 'string') throw unavailable();
+    pem = pem.trim();
+  }
+  if (pem.startsWith('{')) {
     const credentials = JSON.parse(pem);
     if (credentials?.type !== 'service_account' ||
         credentials.client_email?.toLowerCase() !== email) throw unavailable();
     pem = credentials.private_key;
   }
+  if (typeof pem === 'string') pem = pem.trim().replace(/\\r\\n|\\n|\\r/g, '\n').trim();
   if (typeof pem !== 'string' || !/^-----BEGIN PRIVATE KEY-----[\s\S]+-----END PRIVATE KEY-----\s*$/.test(pem)) throw unavailable();
   const der = Uint8Array.from(atob(pem.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, '')), c => c.charCodeAt(0));
   const key = await crypto.subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);

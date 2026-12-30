@@ -256,3 +256,12 @@ test('reader accepts a service-account JSON secret but refuses a mismatched prin
   await assert.rejects(wrongBucket.list({ prefix }));
   assert.equal(wrong.calls.filter(c => c.url.hostname === 'oauth2.googleapis.com').length, 1);
 });
+
+
+test('reader accepts PEM secrets with whitespace, escaped line breaks, and JSON string quoting', async () => {
+  for (const secret of ['  '+pem+'\n  ', pem.replace(/\n/g, '\\n')+'\\n', JSON.stringify(pem+'\n'), JSON.stringify(JSON.stringify({type:'service_account',client_email:mirrorEmail,private_key:pem}))]) {
+    const f = mirrorFake();
+    const bucket = await driveDocumentsBucket({...mirrorEnv, PRAXIS_DRIVE_MIRROR_PRIVATE_KEY:secret}, account, f.request);
+    assert.equal((await bucket.list({prefix})).objects.length, 2);
+  }
+});
