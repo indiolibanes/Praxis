@@ -102,7 +102,7 @@ Instead:
    `PRAXIS_DRIVE_MIRROR_CLIENT_EMAIL` (the service account address) on both
    runtimes, corresponding to the same existing folder ID. Set
    `PRAXIS_DRIVE_MIRROR_PRIVATE_KEY` as a **secret** on Pages only, using the
-   key's PKCS#8 PEM (`private_key` in the service account JSON). The MCP
+   downloaded service-account JSON directly, or its PKCS#8 PEM (`private_key` field). The JSON must identify the configured reader. The MCP
    upload path needs the reader address to validate the shared ACL but not
    the reader key. Preserve existing writer OAuth secrets and flags.
    Activate the Viewer ACL and mirror flags together; an inconsistent ACL

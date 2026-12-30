@@ -242,3 +242,17 @@ test('mirror forwards the reader cursor and does not change accounts or folders'
   assert.equal(f.calls.at(-1).init.headers.get('Authorization'), 'Bearer reader-token');
   await assert.rejects(bucket.list({ prefix: 'documents/acct_other/' }));
 });
+
+test('reader accepts a service-account JSON secret but refuses a mismatched principal', async () => {
+  const credentials = { type: 'service_account', client_email: mirrorEmail, private_key: pem,
+    token_uri: 'https://untrusted.example/token' };
+  const f = mirrorFake();
+  const bucket = await driveDocumentsBucket({ ...mirrorEnv, PRAXIS_DRIVE_MIRROR_PRIVATE_KEY: JSON.stringify(credentials) }, account, f.request);
+  assert.equal((await bucket.list({ prefix })).objects.length, 2);
+  assert.equal(f.calls.some(c => c.url.hostname === 'untrusted.example'), false);
+  const wrong = mirrorFake();
+  const wrongBucket = await driveDocumentsBucket({ ...mirrorEnv,
+    PRAXIS_DRIVE_MIRROR_PRIVATE_KEY: JSON.stringify({ ...credentials, client_email: 'other@example.test' }) }, account, wrong.request);
+  await assert.rejects(wrongBucket.list({ prefix }));
+  assert.equal(wrong.calls.filter(c => c.url.hostname === 'oauth2.googleapis.com').length, 1);
+});
