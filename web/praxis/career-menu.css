@@ -20,15 +20,18 @@
 .praxis-career-menu:has([aria-current]) > summary > span { background: var(--nx-purple); color: #fff; }
 
 .praxis-career-links {
-  position: absolute; inset-block-start: calc(100% + .55rem); inset-inline-start: 0;
-  width: min(22rem, calc(100vw - 2rem)); display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .28rem;
-  padding: .45rem; border: 1px solid var(--nx-rule); border-radius: .9rem;
+  position: absolute; inset-block-start: calc(100% + .7rem); inset-inline-start: 0;
+  width: min(17rem, calc(100vw - 2rem)); display: grid; grid-template-columns: minmax(0,1fr); gap: .1rem;
+  padding: .35rem; border: 1px solid var(--nx-rule); border-radius: .9rem;
   background: var(--mail-base,var(--nx-bg)); box-shadow: 0 12px 34px -10px rgb(12 6 25 / .45);
 }
-.praxis-workspace [data-praxis-nav] .praxis-career-links a {
-  display: flex; justify-content: flex-start; align-items: center; padding: .5rem .65rem;
-  min-height: 2.75rem; border-radius: .55rem; color: var(--nx-ink); text-align: start; white-space: normal;
+/* The shortcut row styles its links as stacked icons; menu entries are plain left-aligned rows. */
+.praxis-workspace [data-praxis-nav] .praxis-career-links a:any-link {
+  display: flex; flex-direction: row; justify-content: flex-start; align-items: center; gap: 0;
+  padding: .5rem .85rem; min-height: 2.75rem; border-radius: .55rem; font-size: .9rem; line-height: 1.3;
+  color: var(--nx-ink); text-align: start; white-space: normal;
 }
+html:not([data-mail-view]) .praxis-career-links { inset-inline-start: 50%; translate: -50% 0; }
 .praxis-workspace [data-praxis-nav] .praxis-career-links a:hover { background: var(--nx-soft); }
 .praxis-workspace [data-praxis-nav] .praxis-career-links a[aria-current] { background: var(--nx-soft-hover); color: var(--nx-link); }
 .praxis-workspace [data-praxis-nav] .praxis-career-links:has([aria-current=page]) a[aria-current=location] {
@@ -41,7 +44,7 @@
 [data-mail-view] .praxis-career-menu summary > span { width: 1.7rem; height: 1.7rem; background: transparent; font-size: .95rem; }
 @media (max-width: 40rem) {
   .praxis-career-menu { position: static; }
-  .praxis-career-links { inset-inline: 0; inset-block-start: calc(100% + .2rem); width: auto; }
+  .praxis-career-links, html:not([data-mail-view]) .praxis-career-links { inset-inline: 0; inset-block-start: calc(100% + .2rem); width: auto; translate: none; }
   [data-mail-view] .praxis-workspace [data-praxis-nav]:has(.praxis-career-menu[open]) { overflow: visible; flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: no-preference) {
