@@ -25,6 +25,8 @@ The owner may grant the distinct `praxis:documents:write` scope with an unchecke
 
 `praxis_save_resume` is the everyday path: it takes the resume or cover letter as text (headings and bullets), builds the DOCX on the Worker and archives it as a draft under the same grant, confirmation and rate limit. The caller does not need to transfer file bytes.
 
+`praxis_list_documents` returns the archive's metadata (never file contents) under the same owner-only grant, so a client can confirm an upload or check before retrying. Category and status filters apply to each page of up to 100 documents.
+
 ## Dedicated Google authorization setup
 
 In a new Google Cloud project for Praxis, enable the Google Drive API and

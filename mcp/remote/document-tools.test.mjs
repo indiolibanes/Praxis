@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { zipSync, strToU8 } from 'fflate';
 import { createHash } from 'node:crypto';
-import { archiveDocument, archiveEnabled, documentRequestLimit, isLargeArchiveRequest, saveResumeText } from '../document-tools.mjs';
+import { archiveDocument, archiveEnabled, listDocuments, documentRequestLimit, isLargeArchiveRequest, saveResumeText } from '../document-tools.mjs';
 
 const env = { PRAXIS_MCP_ENVIRONMENT:'production', PRAXIS_APPLICATIONS_DB:{prepare:()=>({bind:()=>({first:async()=>({requests:1})})})}, PRAXIS_MCP_DOCUMENTS:'true', PRAXIS_DOCUMENTS_BACKEND:'drive', PRAXIS_DRIVE_FOLDER_ID:'synthetic-folder',
   PRAXIS_DRIVE_CLIENT_ID:'synthetic-id', PRAXIS_DRIVE_CLIENT_SECRET:'synthetic-secret', PRAXIS_DRIVE_REFRESH_TOKEN:'synthetic-refresh' };
@@ -117,4 +117,19 @@ test('resume text becomes a valid DOCX archived as a draft', async () => {
     assert.deepEqual(await saveResumeText(env,owner,bad,api),{error:'invalid_document'});
   }
   assert.deepEqual(await saveResumeText(env,{...owner,role:'member'},args,api),{error:'document_archive_unavailable'});
+});
+
+test('listing returns filtered metadata only and stays owner-only', async () => {
+  const item={id:'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',name:'synthetic.pdf',category:'resume',status:'draft',size:18,created:'2026-12-01T00:00:00Z',extra:'never return'};
+  const api=async (request,configuration,identity,path)=>{
+    assert.equal(request.method,'GET'); assert.equal(path,'documents');
+    assert.equal(new URL(request.url).searchParams.get('cursor'),'next');
+    return Response.json({items:[item,{...item,category:'other'}],cursor:null});
+  };
+  const {extra,...expected}=item;
+  assert.deepEqual(await listDocuments(env,owner,{category:'resume',cursor:'next'},api),{items:[expected],cursor:null});
+  const noCall=()=>assert.fail('unexpected storage request');
+  assert.deepEqual(await listDocuments(env,{...owner,role:'member'},{},noCall),{error:'document_archive_unavailable'});
+  assert.deepEqual(await listDocuments(env,owner,{url:'https://example.test'},noCall),{error:'invalid_request'});
+  assert.deepEqual(await listDocuments(env,owner,{},async()=>Response.json({error:'x'},{status:503})),{error:'document_archive_unavailable'});
 });
