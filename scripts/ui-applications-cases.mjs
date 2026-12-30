@@ -68,19 +68,62 @@ export const cases = {
     listAnswer(test, { items, next: 0 });
     await test.open();
     await test.waitText('14 candidaturas encontradas.');
-    assert.deepEqual(await test.page.locator('.praxis-list .praxis-chip').allTextContents(), Object.values(statusLabels));
     const platform = test.page.getByLabel('Plataforma');
-    assert.deepEqual(await platform.locator('option').allTextContents(), ['Todas', 'Ápice', 'Épsilon', 'Zeta']);
+    assert.deepEqual(await platform.locator('option').allTextContents(),
+      ['Agrupadas', 'Lista única', 'Ápice', 'Épsilon', 'Zeta']);
+    await platform.selectOption({ label: 'Lista única' });
+    assert.deepEqual(await test.page.locator('.praxis-list .praxis-chip').allTextContents(), Object.values(statusLabels));
     assert.equal(await test.page.locator('.praxis-list b').count(), 0);
     assert.equal(await test.page.locator('.praxis-list a').first().getAttribute('href'), '?view=applications&app=fixture%2B0');
     await test.snapshot('all-statuses');
     await test.field('Buscar').fill('  ARVORE   ');
-    await platform.selectOption('Épsilon');
+    await platform.selectOption({ label: 'Épsilon' });
     await test.page.getByLabel('Situação').selectOption('discovered');
     await test.waitText('1 candidatura encontrada.');
     await test.snapshot('one');
     await test.page.getByLabel('Situação').selectOption('submitted');
     await test.waitText('Nenhuma candidatura encontrada.');
+  },
+  async 'list-platform-groups'(test) {
+    const items = [
+      { ...record, id: 'group-b-first', role: 'Editor', platform_name: 'Zeta', status: 'submitted' },
+      { ...record, id: 'group-a-first', role: 'Analista', platform_name: 'Ápice', status: 'submitted' },
+      { ...record, id: 'group-b-second', role: 'Técnica', platform_name: 'Zeta', status: 'interview' },
+      { ...record, id: 'group-unknown', role: 'Operadora', platform_name: null, status: 'submitted' },
+    ];
+    listAnswer(test, { items, next: 0 });
+    await test.open();
+    await test.waitText('4 candidaturas encontradas.');
+    const platform = test.page.getByLabel('Plataforma');
+    const groups = test.page.locator('.praxis-platform-group');
+    const headings = test.page.locator('.praxis-platform-group__heading');
+    const links = test.page.locator('.praxis-list .praxis-row');
+    assert.equal(await platform.inputValue(), 'grouped');
+    assert.deepEqual(await headings.allTextContents(), ['Ápice 1', 'Zeta 2', 'Plataforma não informada 1']);
+    assert.deepEqual(await groups.nth(1).locator('.praxis-row__title').allTextContents(), ['Editor', 'Técnica']);
+    assert.equal(await links.count(), 4);
+    await test.page.getByLabel('Situação').selectOption('submitted');
+    await test.waitText('3 candidaturas encontradas.');
+    assert.deepEqual(await headings.allTextContents(), ['Ápice 1', 'Zeta 1', 'Plataforma não informada 1']);
+    await test.field('Buscar').fill('editor');
+    await test.waitText('1 candidatura encontrada.');
+    assert.deepEqual(await headings.allTextContents(), ['Zeta 1']);
+    await test.field('Buscar').fill('');
+    await test.page.getByLabel('Situação').selectOption('');
+    await platform.selectOption({ label: 'Zeta' });
+    await test.waitText('2 candidaturas encontradas.');
+    assert.equal(await groups.count(), 0);
+    assert.deepEqual(await links.locator('.praxis-row__title').allTextContents(), ['Editor', 'Técnica']);
+    await platform.selectOption({ label: 'Plataforma não informada' });
+    await test.waitText('1 candidatura encontrada.');
+    assert.deepEqual(await links.locator('.praxis-row__title').allTextContents(), ['Operadora']);
+    await platform.selectOption({ label: 'Lista única' });
+    await test.waitText('4 candidaturas encontradas.');
+    assert.deepEqual(await links.locator('.praxis-row__title').allTextContents(), items.map(item => item.role));
+    assert.equal(await groups.count(), 0);
+    await platform.selectOption({ label: 'Agrupadas' });
+    assert.deepEqual(await headings.allTextContents(), ['Ápice 1', 'Zeta 2', 'Plataforma não informada 1']);
+    assert.ok(test.requests.every(request => request.method === 'GET'));
   },
   async 'list-pagination'(test) {
     listAnswer(test);
@@ -464,7 +507,8 @@ cases['list-missing-fields'] = async test => {
   assert.deepEqual(await test.page.locator('.praxis-list .praxis-row__text').allTextContents(),
     ['Empresa não informada', 'Empresa não informada']);
   assert.match(await test.page.locator('.praxis-list .praxis-row__meta').first().innerText(), /Plataforma não informada · sem data de envio · #008/);
-  assert.deepEqual(await test.page.getByLabel('Plataforma').locator('option').allTextContents(), ['Todas']);
+  assert.deepEqual(await test.page.getByLabel('Plataforma').locator('option').allTextContents(),
+    ['Agrupadas', 'Lista única', 'Plataforma não informada']);
 };
 
 cases['list-lifecycle-unavailable'] = async test => {

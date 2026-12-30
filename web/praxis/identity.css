@@ -36,6 +36,27 @@ html[data-mode="autoral"][data-theme="light"]:has(.praxis-workspace) {
 .praxis-workspace .praxis-heading { font-size: 1.75rem; }
 .praxis-workspace .praxis-subheading { font-size: 1.3rem; border-top-color: var(--nx-card); }
 
+/* Application groups reuse the existing platform filter and keep each record row intact. */
+.praxis-platform-group + .praxis-platform-group { margin-block-start: 1.25rem; }
+.praxis-platform-group__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  margin: 0;
+  padding: .65rem .85rem;
+  border-radius: var(--radius-control);
+  background: var(--nx-soft);
+  color: var(--nx-ink);
+  font: 650 1rem/1.4 var(--font-reading);
+  overflow-wrap: anywhere;
+}
+.praxis-platform-group__heading > span {
+  flex: none;
+  color: var(--nx-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 /* Shortcuts: one centred row whatever their number, so none is left alone on a second line. */
 html:not([data-mail-view]) .praxis-workspace [data-praxis-nav]:not([hidden]) {
   display: flex;
