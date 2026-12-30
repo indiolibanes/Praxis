@@ -9,7 +9,18 @@ type Category = keyof typeof categories;
 type Status = keyof typeof statuses;
 type Item = { id: string; name: string; category: Category; status: Status; size: number; created: string; readOnly?: boolean };
 type Page = { items: Item[]; cursor: string | null; mirror?: boolean };
+const filters = { all: 'Todos', resume: 'Currículos', 'cover-letter': 'Cartas', other: 'Outros' };
+type Filter = keyof typeof filters;
 const contentTypes = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
+
+const Icon = ({ path }: { path: string }) =>
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path} /></svg>;
+const icons = {
+  add: 'M12 16V5m0 0-4 4m4-4 4 4M5 16v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2',
+  download: 'M12 4v11m0 0-4-4m4 4 4-4M5 20h14',
+  remove: 'M5 7h14M10 7V5h4v2m-7 0 1 12h8l1-12',
+  sync: 'M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3M18 3v4h-4M6 21v-4h4'
+};
 
 function explanation(error: unknown) {
   const code = (error as { code?: string })?.code;
@@ -31,6 +42,8 @@ export function Documents({ section, writer }: { section: HTMLElement; writer: b
   const [status, setStatus] = useState<Status>('draft');
   const [selected, setSelected] = useState<File[]>([]);
   const [removing, setRemoving] = useState<string | null>(null);
+  const [filter, setFilter] = useState<Filter>('all');
+  const [dragging, setDragging] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => { settle(section); }, [section]);
   useEffect(() => {
@@ -100,15 +113,34 @@ export function Documents({ section, writer }: { section: HTMLElement; writer: b
     } catch (reason) { setError(explanation(reason)); }
     finally { setRemoving(null); setBusy(false); }
   }
-  const filtered = items.filter(item => [item.name, ...(item.readOnly ? ['Google Drive', 'Somente leitura'] : [categories[item.category], statuses[item.status]])]
+  const kind = (item: Item): Category => item.readOnly ? 'other' : item.category;
+  const filtered = items.filter(item => filter === 'all' || kind(item) === filter).filter(item => [item.name, ...(item.readOnly ? ['Google Drive', 'Somente leitura'] : [categories[item.category], statuses[item.status]])]
     .join(' ').toLocaleLowerCase().includes(query.toLocaleLowerCase())).sort((a,b) => b.created.localeCompare(a.created));
-  return <>
+  const count = (value: Filter) => value === 'all' ? items.length : items.filter(item => kind(item) === value).length;
+  function clearSelection() {
+    setSelected([]);
+    if (input.current) input.current.value = '';
+  }
+  return <div className="praxis-docs">
     <h2 className="praxis-heading">Documentos</h2>
-    <p>{mirror ? "Acervo privado sincronizado com a pasta do Google Drive. Arquivos adicionados diretamente aparecem em somente leitura." : "Acervo privado de currículos e documentos profissionais, separado por conta."}</p>
-    {writer && <section className="praxis-resume-card">
-      <h3 className="praxis-subheading">Adicionar documentos</h3>
-      <form onSubmit={event => { event.preventDefault(); void upload(); }}>
-        <div className="praxis-resume-grid">
+    <p className="praxis-docs-lead">{mirror ? 'Seus currículos e cartas, guardados no seu Google Drive.' : 'Seus currículos e cartas, em um acervo privado separado por conta.'}</p>
+    {mirror && <div className="praxis-docs-sync">
+      <span><i aria-hidden="true" />Espelho da pasta no Google Drive</span>
+      <button className="praxis-button" type="button" disabled={busy || Boolean(removing)} onClick={() => void refreshFromDrive()}><Icon path={icons.sync} />Atualizar do Drive</button>
+    </div>}
+    {writer && <form className={'praxis-docs-add' + (dragging ? ' is-dragging' : '')}
+      onSubmit={event => { event.preventDefault(); void upload(); }}
+      onDragOver={event => { event.preventDefault(); if (!busy) setDragging(true); }}
+      onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
+      onDrop={event => { event.preventDefault(); setDragging(false); if (!busy && event.dataTransfer.files.length) setSelected(Array.from(event.dataTransfer.files)); }}>
+      <label className="praxis-docs-drop">
+        <span className="praxis-docs-drop-icon"><Icon path={icons.add} /></span>
+        <span><strong>Adicionar documentos</strong><small>Toque para escolher ou arraste aqui · PDF ou DOCX, até 5 MB</small></span>
+        <input ref={input} type="file" multiple accept=".pdf,.docx" disabled={busy} onChange={event => setSelected(Array.from(event.target.files ?? []))} />
+      </label>
+      {selected.length > 0 && <div className="praxis-docs-pending">
+        <ul>{selected.map((file, index) => <li key={index + file.name}>{file.name}</li>)}</ul>
+        <div className="praxis-docs-fields">
           <label>Categoria<select value={category} disabled={busy} onChange={event => setCategory(event.target.value as Category)}>
             {Object.entries(categories).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select></label>
@@ -116,31 +148,48 @@ export function Documents({ section, writer }: { section: HTMLElement; writer: b
             {Object.entries(statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select></label>
         </div>
-        <label>Arquivos PDF ou DOCX (até 5 MB cada)<input ref={input} type="file" multiple accept=".pdf,.docx" disabled={busy} onChange={event => setSelected(Array.from(event.target.files ?? []))} /></label>
-        {selected.length > 0 && <p>{selected.length} arquivo(s) selecionado(s)</p>}
-        <div className="praxis-actions"><button className="praxis-button" disabled={busy || !selected.length} type="submit">Armazenar documentos</button></div>
-      </form>
-    </section>}
+        <div className="praxis-actions">
+          <button className="praxis-button praxis-button--primary" disabled={busy} type="submit">Salvar {selected.length === 1 ? 'documento' : selected.length + ' documentos'}</button>
+          <button className="praxis-button" disabled={busy} type="button" onClick={clearSelection}>Cancelar</button>
+        </div>
+      </div>}
+    </form>}
     <h3 className="praxis-subheading">Acervo de documentos</h3>
-    {mirror && <button className="praxis-button" type="button" disabled={busy || Boolean(removing)} onClick={() => void refreshFromDrive()}>Atualizar do Drive</button>}
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
-    <label>Pesquisar documentos<input type="search" value={query} onChange={event => setQuery(event.target.value)} /></label>
+    <input className="praxis-docs-search" type="search" aria-label="Pesquisar documentos" placeholder="Pesquisar documentos" value={query} onChange={event => setQuery(event.target.value)} />
+    <div className="praxis-docs-filters" role="group" aria-label="Filtrar por categoria">
+      {(Object.keys(filters) as Filter[]).map(value => <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}>
+        {filters[value]}{!cursor && !busy && <small>{count(value)}</small>}
+      </button>)}
+    </div>
     {busy && <p role="status">Aguarde…</p>}
-    {!busy && !error && !filtered.length && <p>Nenhum documento encontrado.</p>}
-    <ul className="praxis-list">
-      {filtered.map(item => <li key={item.id} className="praxis-resume-card">
-        <strong>{item.name}</strong>
-        <p>{item.readOnly ? 'Google Drive · Somente leitura' : <>{categories[item.category]} · {statuses[item.status]}</>} · {Math.ceil(item.size / 1024)} KB · {new Date(item.created).toLocaleDateString('pt-BR')}</p>
-        <div className="praxis-actions">
-          <a className="praxis-button" href={base + '/' + item.id} download={item.name}>Baixar</a>
-          {writer && !item.readOnly && removing !== item.id && <button type="button" disabled={busy} onClick={() => setRemoving(item.id)}>Remover</button>}
-          {writer && !item.readOnly && removing === item.id && <><button type="button" disabled={busy} onClick={() => void remove(item.id)}>Confirmar remoção</button>
-            <button type="button" disabled={busy} onClick={() => setRemoving(null)}>Cancelar</button></>}
-        </div>
-      </li>)}
-    </ul>
-    {cursor && <button type="button" disabled={busy} onClick={() => void loadMore()}>Carregar mais</button>}
+    {!busy && !error && !filtered.length && <p className="praxis-docs-empty">Nenhum documento encontrado.</p>}
+    {filtered.length > 0 && <ul className="praxis-docs-list">
+      {filtered.map(item => {
+        const extension = /\.(pdf|docx)$/i.exec(item.name)?.[1]?.toLowerCase();
+        return <li key={item.id}>
+          <span className={'praxis-docs-type' + (extension ? ' praxis-docs-type--' + extension : '')} aria-hidden="true">{extension ?? 'doc'}</span>
+          <div className="praxis-docs-text">
+            <strong>{item.name}</strong>
+            <p>
+              <span className={'praxis-docs-tag' + (!item.readOnly && item.status !== 'archive' ? ' praxis-docs-tag--' + item.status : '')}>{item.readOnly ? 'Google Drive · Somente leitura' : statuses[item.status]}</span>
+              <span>{item.readOnly ? '' : categories[item.category] + ' · '}{new Date(item.created).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })} · {Math.ceil(item.size / 1024)} KB</span>
+            </p>
+          </div>
+          <div className="praxis-docs-tools">
+            <a href={base + '/' + item.id} download={item.name} aria-label={'Baixar ' + item.name} title="Baixar"><Icon path={icons.download} /></a>
+            {writer && !item.readOnly && <button type="button" disabled={busy} aria-label={'Remover ' + item.name} title="Remover" aria-expanded={removing === item.id} onClick={() => setRemoving(removing === item.id ? null : item.id)}><Icon path={icons.remove} /></button>}
+          </div>
+          {writer && !item.readOnly && removing === item.id && <div className="praxis-docs-confirm">
+            <span>Remover este documento?</span>
+            <button className="praxis-button praxis-docs-danger" type="button" disabled={busy} onClick={() => void remove(item.id)}>Confirmar remoção</button>
+            <button className="praxis-button" type="button" disabled={busy} onClick={() => setRemoving(null)}>Cancelar</button>
+          </div>}
+        </li>;
+      })}
+    </ul>}
+    {cursor && <button className="praxis-button" type="button" disabled={busy} onClick={() => void loadMore()}>Carregar mais</button>}
     <div className="praxis-actions"><a href="?view=applications" className="praxis-button">Abrir candidaturas</a></div>
-  </>;
+  </div>;
 }
