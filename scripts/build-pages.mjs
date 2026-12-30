@@ -105,7 +105,7 @@ await Promise.all([
       .replace(/viewBox="0 0 24 24"([^>]*)>/, 'viewBox="-5 -5 34 34"$1><circle cx="12" cy="12" r="16.5" fill="#7a12c4" stroke="#e9c75b" stroke-width="1"/>'))),
   ]),
   build({
-    stdin: { contents: "@import './fonts.css';\n@import './shell.css';\n@import '../share/src/styles/praxis-workspace.css';\n@import './resume.css';\n@import './mail.css';\n@import './watchdog.css';\n@import './career-menu.css';\n@import './documents.css';\n@import './identity.css';" + matchWidths + '\n' + areaWeights, loader: 'css', resolveDir: site },
+    stdin: { contents: "@import './fonts.css';\n@import './shell.css';\n@import '../share/src/styles/praxis-workspace.css';\n@import './resume.css';\n@import './mail.css';\n@import './watchdog.css';\n@import './career-menu.css';\n@import './documents.css';\n@import './records.css';\n@import './identity.css';" + matchWidths + '\n' + areaWeights, loader: 'css', resolveDir: site },
     bundle: true,
     external: ['/assets/*'],
     outfile: resolve(output, 'assets/praxis.css'),
