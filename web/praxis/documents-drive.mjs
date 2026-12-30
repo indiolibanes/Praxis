@@ -1,3 +1,4 @@
+import { exclusiveReaderAcl, mirrorReaderEmail, openDriveMirror, resourceOwnerId } from './documents-drive-mirror.mjs';
 const api = 'https://www.googleapis.com/drive/v3/files';
 const upload = 'https://www.googleapis.com/upload/drive/v3/files';
 const tokenUrl = 'https://oauth2.googleapis.com/token';
@@ -21,6 +22,10 @@ export async function driveDocumentsBucket(env, account, request = fetch) {
   const refresh = env.PRAXIS_DRIVE_REFRESH_TOKEN;
   if (!/^acct_[a-zA-Z0-9_-]{1,120}$/.test(account) || !safeId.test(folder || '') ||
       !clientId || !secret || !refresh) throw unavailable();
+  const mirror = env.PRAXIS_DRIVE_MIRROR === 'true';
+  const reader = mirror ? mirrorReaderEmail(env) : null;
+  const permissionFields = ',owners(permissionId),permissions(id,type,role,emailAddress,deleted)';
+  const fileFieldsForRequest = fileFields + (mirror ? permissionFields : '');
   const prefix = 'documents/' + account + '/';
   async function send(url, init) {
     try { return await request(url, init); }
@@ -47,11 +52,13 @@ export async function driveDocumentsBucket(env, account, request = fetch) {
     return url.toString();
   }
   const folderInfo = await (await call(urlAt(api, '/' + folder, {
-    fields: 'id,mimeType,ownedByMe,shared,trashed,appProperties'
+    fields: 'id,mimeType,ownedByMe,shared,trashed,appProperties' + (mirror ? permissionFields : '')
   }))).json();
   if (!folderInfo || folderInfo.id !== folder || folderInfo.mimeType !== folderMime || folderInfo.ownedByMe !== true ||
-      folderInfo.shared !== false || folderInfo.trashed !== false ||
+      (!mirror && folderInfo.shared !== false) || folderInfo.trashed !== false ||
       folderInfo.appProperties?.praxisArchive !== 'v1') throw unavailable();
+  const ownerId = mirror ? resourceOwnerId(folderInfo) : null;
+  if (mirror && !exclusiveReaderAcl(folderInfo, ownerId, reader)) throw unavailable();
 
   function validKey(key) {
     if (!key.startsWith(prefix) || !uuid.test(key.slice(prefix.length))) throw unavailable();
@@ -62,19 +69,20 @@ export async function driveDocumentsBucket(env, account, request = fetch) {
     const meta = file.appProperties;
     const size = Number(file.size);
     const date = new Date(file.createdTime);
-    if (!safeId.test(file.id || '') || file.ownedByMe !== true || file.shared !== false ||
+    if (!safeId.test(file.id || '') || file.ownedByMe !== true || (!mirror && file.shared !== false) ||
         file.trashed !== false || file.parents?.length !== 1 || file.parents[0] !== folder ||
         meta?.praxisArchiveAccount !== account || !uuid.test(meta.praxisDocumentId || '') ||
         !categories.has(meta.category) || !statuses.has(meta.status) || !types.has(file.mimeType) ||
         typeof file.name !== 'string' || !file.name || file.name.length > 140 ||
         /[\u0000-\u001f\u007f/\\]/.test(file.name) || !Number.isSafeInteger(size) || size < 0 ||
         size > 5 * 1024 * 1024 || !Number.isFinite(date.getTime())) return null;
+    if (mirror && !exclusiveReaderAcl(file, ownerId, reader, false)) return null;
     return { driveId: file.id, key: prefix + meta.praxisDocumentId, size, uploaded: date,
       customMetadata: { name: file.name, category: meta.category, status: meta.status } };
   }
   const query = `'${folder}' in parents and trashed = false and appProperties has { key='praxisArchiveAccount' and value='${account}' }`;
   async function listFiles(params) {
-    const page = await (await call(urlAt(api, '', { fields: `nextPageToken,files(${fileFields})`,
+    const page = await (await call(urlAt(api, '', { fields: `nextPageToken,files(${fileFieldsForRequest})`,
       spaces: 'drive', pageSize: 100, q: query, ...params }))).json();
     if (!page || !Array.isArray(page.files)) throw unavailable();
     return { objects: page.files.map(object).filter(Boolean), truncated: Boolean(page.nextPageToken), cursor: page.nextPageToken };
@@ -85,10 +93,39 @@ export async function driveDocumentsBucket(env, account, request = fetch) {
     if (page.truncated || page.objects.length > 1) throw unavailable();
     return page.objects[0]?.key === key ? page.objects[0] : null;
   }
+  // Read both views using distinct credentials. The writer's appProperties
+  // are private to its OAuth client, so identify its managed files by Drive ID.
+  // Limit enumeration and fail closed rather than silently duplicate records.
+  async function managedIndex() {
+    const records = new Map();
+    const keys = new Set();
+    const seen = new Set();
+    let cursor;
+    for (let pageNumber = 0; pageNumber < 20; pageNumber++) {
+      const page = await listFiles(cursor ? { pageToken: cursor } : {});
+      for (const item of page.objects) {
+        if (records.has(item.driveId) || keys.has(item.key)) throw unavailable();
+        records.set(item.driveId, item);
+        keys.add(item.key);
+      }
+      if (!page.truncated) return records;
+      if (!page.cursor || seen.has(page.cursor)) throw unavailable();
+      seen.add(page.cursor);
+      cursor = page.cursor;
+    }
+    throw unavailable();
+  }
+  let readerConnection;
+  function getReader() {
+    return readerConnection ??= openDriveMirror(env, ownerId, prefix, request).catch(() => { throw unavailable(); });
+  }
   return {
     async list(options) {
       if (options.prefix !== prefix) throw unavailable();
-      return listFiles(options.cursor ? { pageToken: options.cursor } : {});
+      if (!mirror) return listFiles(options.cursor ? { pageToken: options.cursor } : {});
+      const [managed, client] = await Promise.all([managedIndex(), getReader()]);
+      const page = await client.list(options.cursor).catch(() => { throw unavailable(); });
+      return { ...page, mirror: true, objects: page.objects.map(item => managed.get(item.driveId) ?? item) };
     },
     async put(key, bytes, { customMetadata, httpMetadata }) {
       const id = validKey(key);
@@ -99,7 +136,7 @@ export async function driveDocumentsBucket(env, account, request = fetch) {
       const body = new Blob([`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n`,
         JSON.stringify(metadata), `\r\n--${boundary}\r\nContent-Type: ${metadata.mimeType}\r\n\r\n`, bytes,
         `\r\n--${boundary}--\r\n`]);
-      const file = await (await call(urlAt(upload, '', { uploadType: 'multipart', fields: fileFields }), {
+      const file = await (await call(urlAt(upload, '', { uploadType: 'multipart', fields: fileFieldsForRequest }), {
         method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + boundary }, body
       })).json();
       const saved = object(file);
@@ -108,6 +145,9 @@ export async function driveDocumentsBucket(env, account, request = fetch) {
     },
     async head(key) { return find(key); },
     async get(key) {
+      if (mirror && key.startsWith(prefix + 'drive-')) {
+        return (await getReader()).get(key.slice((prefix + 'drive-').length)).catch(() => { throw unavailable(); });
+      }
       const stored = await find(key);
       if (!stored) return null;
       const response = await call(urlAt(api, '/' + stored.driveId, { alt: 'media' }));

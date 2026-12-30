@@ -7,8 +7,8 @@ const categories = { resume: 'Currículo', 'cover-letter': 'Carta de apresentaç
 const statuses = { draft: 'Preparado', sent: 'Enviado', archive: 'Arquivo histórico' };
 type Category = keyof typeof categories;
 type Status = keyof typeof statuses;
-type Item = { id: string; name: string; category: Category; status: Status; size: number; created: string };
-type Page = { items: Item[]; cursor: string | null };
+type Item = { id: string; name: string; category: Category; status: Status; size: number; created: string; readOnly?: boolean };
+type Page = { items: Item[]; cursor: string | null; mirror?: boolean };
 const contentTypes = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
 
 function explanation(error: unknown) {
@@ -23,6 +23,7 @@ export function Documents({ section, writer }: { section: HTMLElement; writer: b
   const [items, setItems] = useState<Item[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [busy, setBusy] = useState(true);
+  const [mirror, setMirror] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [query, setQuery] = useState('');
@@ -35,7 +36,7 @@ export function Documents({ section, writer }: { section: HTMLElement; writer: b
   useEffect(() => {
     let active = true;
     requestPraxis<Page>(base).then(page => {
-      if (active) { setItems(page.items); setCursor(page.cursor); }
+      if (active) { setItems(page.items); setCursor(page.cursor); setMirror(page.mirror === true); }
     }).catch(reason => { if (active) setError(explanation(reason)); })
       .finally(() => { if (active) setBusy(false); });
     return () => { active = false; };
@@ -44,7 +45,23 @@ export function Documents({ section, writer }: { section: HTMLElement; writer: b
     const page = await requestPraxis<Page>(base + (next ? '?cursor=' + encodeURIComponent(next) : ''));
     setItems(previous => next ? [...previous, ...page.items] : page.items);
     setCursor(page.cursor);
+    setMirror(page.mirror === true);
   }
+  async function refreshFromDrive() {
+    if (busy) return;
+    setBusy(true); setError('');
+    try { await refresh(); } catch (reason) { setError(explanation(reason)); }
+    finally { setBusy(false); }
+  }
+  // A fresh page reads Drive itself. Recheck automatically while this first
+  // page is visible, without interfering with an upload or a pending removal.
+  useEffect(() => {
+    if (!mirror || busy || removing || cursor) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void refreshFromDrive();
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [mirror, busy, removing, cursor]);
   async function loadMore() {
     if (!cursor || busy) return;
     setBusy(true); setError('');
@@ -83,11 +100,11 @@ export function Documents({ section, writer }: { section: HTMLElement; writer: b
     } catch (reason) { setError(explanation(reason)); }
     finally { setRemoving(null); setBusy(false); }
   }
-  const filtered = items.filter(item => [item.name, categories[item.category], statuses[item.status]]
+  const filtered = items.filter(item => [item.name, ...(item.readOnly ? ['Google Drive', 'Somente leitura'] : [categories[item.category], statuses[item.status]])]
     .join(' ').toLocaleLowerCase().includes(query.toLocaleLowerCase())).sort((a,b) => b.created.localeCompare(a.created));
   return <>
     <h2 className="praxis-heading">Documentos</h2>
-    <p>Acervo privado de currículos e documentos profissionais, separado por conta.</p>
+    <p>{mirror ? "Acervo privado sincronizado com a pasta do Google Drive. Arquivos adicionados diretamente aparecem em somente leitura." : "Acervo privado de currículos e documentos profissionais, separado por conta."}</p>
     {writer && <section className="praxis-resume-card">
       <h3 className="praxis-subheading">Adicionar documentos</h3>
       <form onSubmit={event => { event.preventDefault(); void upload(); }}>
@@ -105,6 +122,7 @@ export function Documents({ section, writer }: { section: HTMLElement; writer: b
       </form>
     </section>}
     <h3 className="praxis-subheading">Acervo de documentos</h3>
+    {mirror && <button className="praxis-button" type="button" disabled={busy || Boolean(removing)} onClick={() => void refreshFromDrive()}>Atualizar do Drive</button>}
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     <label>Pesquisar documentos<input type="search" value={query} onChange={event => setQuery(event.target.value)} /></label>
@@ -113,11 +131,11 @@ export function Documents({ section, writer }: { section: HTMLElement; writer: b
     <ul className="praxis-list">
       {filtered.map(item => <li key={item.id} className="praxis-resume-card">
         <strong>{item.name}</strong>
-        <p>{categories[item.category]} · {statuses[item.status]} · {Math.ceil(item.size / 1024)} KB · {new Date(item.created).toLocaleDateString('pt-BR')}</p>
+        <p>{item.readOnly ? 'Google Drive · Somente leitura' : <>{categories[item.category]} · {statuses[item.status]}</>} · {Math.ceil(item.size / 1024)} KB · {new Date(item.created).toLocaleDateString('pt-BR')}</p>
         <div className="praxis-actions">
           <a className="praxis-button" href={base + '/' + item.id} download={item.name}>Baixar</a>
-          {writer && removing !== item.id && <button type="button" disabled={busy} onClick={() => setRemoving(item.id)}>Remover</button>}
-          {writer && removing === item.id && <><button type="button" disabled={busy} onClick={() => void remove(item.id)}>Confirmar remoção</button>
+          {writer && !item.readOnly && removing !== item.id && <button type="button" disabled={busy} onClick={() => setRemoving(item.id)}>Remover</button>}
+          {writer && !item.readOnly && removing === item.id && <><button type="button" disabled={busy} onClick={() => void remove(item.id)}>Confirmar remoção</button>
             <button type="button" disabled={busy} onClick={() => setRemoving(null)}>Cancelar</button></>}
         </div>
       </li>)}
