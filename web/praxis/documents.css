@@ -1,0 +1,57 @@
+/* Documents view: one upload surface, a segmented filter and an inset grouped list. */
+.praxis-docs { display: grid; grid-template-columns: minmax(0, 1fr); gap: .9rem; margin-top: 1.25rem; }
+.praxis-workspace .praxis-docs > .praxis-subheading { margin: .75rem 0 0; padding: 0; border-top: 0; }
+.praxis-docs > :is(h2, h3, p, .praxis-actions) { margin-block: 0; }
+.praxis-docs-lead, .praxis-docs-empty { color: var(--nx-muted); }
+.praxis-docs-sync { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; color: var(--nx-muted); font-size: .9rem; }
+.praxis-docs-sync > span { display: inline-flex; align-items: center; gap: .5rem; }
+.praxis-docs-sync i { width: .6rem; height: .6rem; border-radius: 50%; background: #34c759; }
+.praxis-docs-sync .praxis-button { gap: .45rem; min-height: var(--control-min-size); }
+
+.praxis-docs-add { border: 1.5px dashed var(--nx-rule); border-radius: var(--radius-panel); background: var(--nx-card); }
+.praxis-docs-add:is(.is-dragging, :focus-within, :hover) { border-color: var(--nx-link); }
+.praxis-docs-drop { position: relative; display: flex; align-items: center; gap: .9rem; padding: 1rem 1.1rem; cursor: pointer; }
+.praxis-docs-drop strong, .praxis-docs-drop small { display: block; }
+.praxis-docs-drop small { color: var(--nx-muted); font-size: .85rem; }
+.praxis-docs-drop input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.praxis-docs-drop-icon { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: var(--nx-purple); color: #fff; }
+.praxis-docs-pending { padding: 0 1.1rem; border-top: 1px solid var(--nx-rule); }
+.praxis-docs-pending ul { padding-inline-start: 1.2rem; overflow-wrap: anywhere; }
+.praxis-docs-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .75rem; }
+.praxis-docs-fields label { display: grid; gap: .3rem; font-size: .85rem; font-weight: 700; }
+
+.praxis-docs :is(select, .praxis-docs-search) { width: 100%; min-height: var(--control-min-size); padding: .5rem .9rem; border: 1px solid var(--nx-rule); border-radius: var(--radius-control); background: var(--nx-soft); color: var(--nx-ink); font-size: 1rem; }
+
+.praxis-docs-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .2rem; padding: .25rem; border-radius: var(--radius-control); background: var(--nx-soft); }
+.praxis-docs-filters button { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .1rem .35rem; min-width: 0; min-height: var(--control-min-size); padding: .3rem; border: 0; border-radius: .55rem; background: transparent; color: var(--nx-ink); font-weight: 700; font-size: .85rem; cursor: pointer; }
+.praxis-docs-filters small { color: var(--nx-muted); font-weight: 400; }
+.praxis-docs-filters button[aria-pressed='true'] { background: var(--nx-bg); box-shadow: 0 1px 4px rgb(0 0 0 / .3); }
+
+.praxis-docs-list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--nx-rule); border-radius: var(--radius-panel); background: var(--nx-card); overflow: hidden; }
+.praxis-docs-list > li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .4rem .85rem; padding: .75rem .9rem; }
+.praxis-docs-list > li + li { border-top: 1px solid var(--nx-rule); }
+.praxis-docs-type { display: grid; place-items: center; width: 2.5rem; height: 3rem; border-radius: .5rem; background: #5e5270; color: #fff; font-size: .62rem; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; }
+.praxis-docs-type--pdf { background: #c4302b; }
+.praxis-docs-type--docx { background: #1d5fbf; }
+.praxis-docs-text strong { display: block; line-height: 1.35; overflow-wrap: anywhere; }
+.praxis-docs-text p { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .5rem; margin: .25rem 0 0; color: var(--nx-muted); font-size: .8rem; }
+.praxis-docs-tag { padding: .05rem .5rem; border-radius: var(--radius-full); background: var(--nx-soft); }
+.praxis-docs-tag--draft { background: color-mix(in srgb, var(--nx-gold, #e9c75b) 28%, transparent); color: var(--nx-ink); }
+.praxis-docs-tag--sent { background: color-mix(in srgb, #34c759 28%, transparent); color: var(--nx-ink); }
+.praxis-docs-tools { display: flex; gap: .15rem; }
+.praxis-docs-tools > * { display: grid; place-items: center; width: var(--control-min-size); height: var(--control-min-size); border: 0; border-radius: 50%; background: transparent; color: var(--nx-link); cursor: pointer; }
+.praxis-docs-tools > :is(:hover, [aria-expanded='true']):not(:disabled) { background: var(--nx-soft-hover); }
+.praxis-docs-confirm { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .5rem; font-size: .9rem; }
+.praxis-docs-confirm .praxis-button { min-height: var(--control-min-size); }
+.praxis-workspace .praxis-docs-danger { background: #b3261e; color: #fff; }
+.praxis-workspace .praxis-docs-danger:not(:disabled):hover { background: #8c1d18; }
+
+@media (max-width: 30rem) {
+  .praxis-docs-list > li { gap: .4rem .65rem; padding-inline: .7rem .35rem; }
+  .praxis-docs-type { width: 2.1rem; height: 2.6rem; }
+  .praxis-docs-tools { flex-direction: column; gap: 0; }
+  .praxis-docs-filters small { display: none; }
+}
+@media (forced-colors: active) {
+  .praxis-docs-filters button[aria-pressed='true'], .praxis-docs-tag, .praxis-docs-type { border: 1px solid CanvasText; }
+}
