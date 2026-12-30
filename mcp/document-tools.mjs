@@ -127,3 +127,34 @@ export async function saveResumeText(env, identity, input, api) {
     confirmed
   }, api);
 }
+export const listToolName = "praxis_list_documents";
+export const listDefinition = {
+  name: listToolName,
+  description: "List the documents stored in the private Praxis Google Drive archive: id, name, category, status, size and upload date. Returns metadata only, never file contents. Use it to confirm an upload or to check before retrying one. Filters apply to the returned page; when cursor is not null there are more documents.",
+  inputSchema: { type: "object", additionalProperties: false, properties: {
+    category: { type: "string", enum: categories },
+    status: { type: "string", enum: statuses },
+    cursor: { type: "string", minLength: 1, maxLength: 4096 }
+  } },
+  outputSchema: { type: "object" },
+  annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }
+};
+export async function listDocuments(env, identity, input, api) {
+  if (!archiveEnabled(env, identity.role) || !/^acct_[A-Za-z0-9_-]{1,120}$/.test(identity.account ?? "")) return fail("document_archive_unavailable");
+  if (!input || typeof input !== "object" || Array.isArray(input) || !Object.keys(input).every((key) => ["category", "status", "cursor"].includes(key))) return fail("invalid_request");
+  const { category, status, cursor } = input;
+  if (category !== void 0 && (typeof category !== "string" || !categories.includes(category)) || status !== void 0 && (typeof status !== "string" || !statuses.includes(status)) || cursor !== void 0 && (typeof cursor !== "string" || !cursor || cursor.length > 4096)) return fail("invalid_request");
+  try {
+    const url = new URL("https://praxis.indiolibanes.dev/api/praxis/v1/documents");
+    if (typeof cursor === "string") url.searchParams.set("cursor", cursor);
+    const handler = api ?? (await import("../web/praxis/documents-api.mjs")).documentsApi;
+    const response = await handler(new Request(url), env, identity, "documents");
+    if (response.status !== 200) return fail("document_archive_unavailable");
+    const page = await response.json();
+    if (!Array.isArray(page.items)) return fail("document_archive_unavailable");
+    const items = page.items.filter((item) => (!category || item.category === category) && (!status || item.status === status)).map((item) => ({ id: item.id, name: item.name, category: item.category, status: item.status, size: item.size, created: item.created }));
+    return { items, cursor: typeof page.cursor === "string" ? page.cursor : null };
+  } catch {
+    return fail("document_archive_unavailable");
+  }
+}

@@ -31,6 +31,7 @@ const ownerHarness = publicKey => `
     if (url.startsWith('https://www.googleapis.com/drive/v3/files/synthetic-folder?')) {
       return Response.json({id:'synthetic-folder',mimeType:'application/vnd.google-apps.folder',ownedByMe:true,shared:false,trashed:false,appProperties:{praxisArchive:'v1'}});
     }
+    if (url.startsWith('https://www.googleapis.com/drive/v3/files?')) return Response.json({files:[]});
     if (url.startsWith('https://www.googleapis.com/upload/drive/v3/files?')) {
       const chunks = Buffer.from(await init.body.arrayBuffer()).toString('latin1').split('\\r\\n\\r\\n');
       const metadata = JSON.parse(chunks[1].split('\\r\\n')[0]);
@@ -226,7 +227,7 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
     const handshake=await rpc('initialize',{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'local-test',version:'1'}});
     assert.equal(handshake.serverInfo.name,'praxis-mcp');
     const {tools}=await rpc('tools/list',{});
-    assert.equal(tools.length,36);
+    assert.equal(tools.length,37);
     const archive = tools.find(tool => tool.name === archiveToolName);
     assert.deepEqual(archive._meta.securitySchemes,[{type:'oauth2',scopes:[documentWrite]}]);
     assert.deepEqual((await rpc('tools/call',{name:archiveToolName,arguments:{} })).structuredContent,
@@ -263,6 +264,10 @@ test('OAuth discovery, real provider exchange and MCP authorization', async () =
       text:'# Synthetic Person\n\n## Skills\n- Writing',confirmed:true}},docsGrant.access_token);
     assert.equal(fromText.structuredContent.item?.name,'Synthetic Role.docx',JSON.stringify(fromText.structuredContent));
     assert.ok(!JSON.stringify(saved).includes(documentArgs.content_base64));
+    const listed = await rpc('tools/call',{name:'praxis_list_documents',arguments:{}},docsGrant.access_token);
+    assert.equal(listed.isError,false,JSON.stringify(listed.structuredContent));
+    assert.ok(Array.isArray(listed.structuredContent.items));
+    assert.equal((await rpc('tools/call',{name:'praxis_list_documents',arguments:{}},memberGrant.access_token)).isError,true);
     await db.prepare("UPDATE praxis_accounts SET role='member' WHERE id='acct_owner'").run();
     assert.ok(!(await rpc('tools/list',{},docsGrant.access_token)).tools.some(tool=>tool.name===archiveToolName));
     assert.equal((await rpc('tools/call',{name:archiveToolName,arguments:{}},docsGrant.access_token)).isError,true);
