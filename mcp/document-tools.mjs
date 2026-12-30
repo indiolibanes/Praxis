@@ -1,6 +1,6 @@
 // Generated from mcp/document-tools.mts by scripts/mail-runtime.mjs.
 import { strToU8, zipSync } from "fflate";
-import { readResume } from "../web/praxis/radar-api.mjs";
+import { documentFolder, documentType, readDocument, validDocumentName } from "../web/praxis/document-files.mjs";
 export const documentWrite = "praxis:documents:write";
 export const archiveToolName = "praxis_archive_document";
 const maxBytes = 5 * 1024 * 1024;
@@ -11,7 +11,7 @@ const categories = ["resume", "cover-letter", "other"];
 const statuses = ["draft", "sent", "archive"];
 export const archiveDefinition = {
   name: archiveToolName,
-  description: "Archive one original PDF or DOCX in the private Praxis Google Drive archive after explicit owner confirmation. Only use the actual file bytes supplied by the owner or generated for them, never a link, reference, or reconstructed file. Compute the SHA-256 from the original bytes. This does not submit an application. A successful response contains a document receipt, not the file. Do not automatically retry after an ambiguous failure; inspect the Documents view first.",
+  description: "Archive one original file of any type, up to 5 MiB, in the matching folder of the private Praxis Google Drive archive after explicit owner confirmation. Only use the actual file bytes supplied by the owner or generated for them, never a link, reference, or reconstructed file. Compute the SHA-256 from the original bytes. This does not submit an application. A successful response contains a document receipt, not the file. Do not automatically retry after an ambiguous failure; inspect the Documents view first.",
   inputSchema: { type: "object", additionalProperties: false, required: fields, properties: {
     name: { type: "string", minLength: 1, maxLength: 140 },
     category: { type: "string", enum: categories },
@@ -39,9 +39,8 @@ export async function archiveDocument(env, identity, input, api) {
   if (!archiveEnabled(env, identity.role) || !/^acct_[A-Za-z0-9_-]{1,120}$/.test(identity.account ?? "")) return fail("document_archive_unavailable");
   if (!input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).length !== fields.length || !Object.keys(input).every((key) => fields.includes(key))) return fail("invalid_document");
   const { name, category, status, content_base64, sha256, confirmed } = input;
-  if (confirmed !== true || typeof name !== "string" || !name || name.length > 140 || /[\u0000-\u001f\u007f/\\]/.test(name) || typeof category !== "string" || !categories.includes(category) || typeof status !== "string" || !statuses.includes(status) || typeof sha256 !== "string" || !/^[a-f0-9]{64}$/.test(sha256) || typeof content_base64 !== "string" || !content_base64 || content_base64.length > maxBase64 || content_base64.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(content_base64)) return fail("invalid_document");
-  const mime = /\.pdf$/i.test(name) ? "application/pdf" : /\.docx$/i.test(name) ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document" : null;
-  if (!mime) return fail("invalid_document");
+  if (confirmed !== true || typeof name !== "string" || !validDocumentName(name) || typeof category !== "string" || !categories.includes(category) || typeof status !== "string" || !statuses.includes(status) || typeof sha256 !== "string" || !/^[a-f0-9]{64}$/.test(sha256) || typeof content_base64 !== "string" || !content_base64 || content_base64.length > maxBase64 || content_base64.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(content_base64)) return fail("invalid_document");
+  const mime = documentType(name);
   try {
     const decoded = atob(content_base64);
     if (decoded.length > maxBytes) return fail("document_too_large");
@@ -61,7 +60,7 @@ export async function archiveDocument(env, identity, input, api) {
       body: bytes
     });
     try {
-      await readResume(request.clone());
+      await readDocument(request.clone());
     } catch {
       return fail("invalid_document");
     }
@@ -76,7 +75,7 @@ export async function archiveDocument(env, identity, input, api) {
     if (response.status !== 201) return fail("document_archive_unavailable");
     const { item } = await response.json();
     if (!item || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(item.id ?? "") || item.name !== name || item.category !== category || item.status !== status || item.size !== bytes.length || typeof item.created !== "string" || !Number.isFinite(Date.parse(item.created))) return fail("document_archive_unavailable");
-    return { item: { id: item.id, name, category, status, size: bytes.length, created: item.created }, sha256: digest };
+    return { item: { id: item.id, name, category, status, folder: documentFolder(category, name), size: bytes.length, created: item.created }, sha256: digest };
   } catch {
     return fail("document_archive_unavailable");
   }
@@ -130,7 +129,7 @@ export async function saveResumeText(env, identity, input, api) {
 export const listToolName = "praxis_list_documents";
 export const listDefinition = {
   name: listToolName,
-  description: "List the documents stored in the private Praxis Google Drive archive: id, name, category, status, size and upload date. Returns metadata only, never file contents. Use it to confirm an upload or to check before retrying one. Filters apply to the returned page; when cursor is not null there are more documents.",
+  description: "List the documents stored in the private Praxis Google Drive archive: id, name, category, status, folder, size and upload date. Returns metadata only, never file contents. Use it to confirm an upload or to check before retrying one. Filters apply to the returned page; when cursor is not null there are more documents.",
   inputSchema: { type: "object", additionalProperties: false, properties: {
     category: { type: "string", enum: categories },
     status: { type: "string", enum: statuses },
@@ -152,7 +151,7 @@ export async function listDocuments(env, identity, input, api) {
     if (response.status !== 200) return fail("document_archive_unavailable");
     const page = await response.json();
     if (!Array.isArray(page.items)) return fail("document_archive_unavailable");
-    const items = page.items.filter((item) => (!category || item.category === category) && (!status || item.status === status)).map((item) => ({ id: item.id, name: item.name, category: item.category, status: item.status, size: item.size, created: item.created }));
+    const items = page.items.filter((item) => (!category || item.category === category) && (!status || item.status === status)).map((item) => ({ id: item.id, name: item.name, category: item.category, status: item.status, folder: item.folder, size: item.size, created: item.created }));
     return { items, cursor: typeof page.cursor === "string" ? page.cursor : null };
   } catch {
     return fail("document_archive_unavailable");

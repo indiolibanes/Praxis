@@ -40,7 +40,7 @@ test('archive sends exact validated bytes to the shared Documents API and return
 });
 test('invalid inputs, mismatched hash and storage errors fail closed', async () => {
   const noCall=()=>assert.fail('unexpected archive request');
-  for (const bad of [{...input,confirmed:false},{...input,url:'https://example.test'},{...input,name:'../synthetic.pdf'},{...input,name:'synthetic.txt'},
+  for (const bad of [{...input,confirmed:false},{...input,url:'https://example.test'},{...input,name:'../synthetic.pdf'},{...input,name:'..'},
     {...input,status:'submitted'},{...input,content_base64:'https://example.test'},{...input,content_base64:'a'.repeat(documentRequestLimit)}])
     assert.deepEqual(await archiveDocument(env,owner,bad,noCall),{error:'invalid_document'});
   assert.deepEqual(await archiveDocument(env,owner,{...input,sha256:'0'.repeat(64)},noCall),{error:'checksum_mismatch'});
@@ -75,6 +75,7 @@ test('DOCX original is sent byte-for-byte using the shared private Drive adapter
     assert.equal(init.headers.get('Authorization'),'Bearer synthetic-access');
     if (url.pathname === '/drive/v3/files/synthetic-folder') return Response.json({id:'synthetic-folder',
       mimeType:'application/vnd.google-apps.folder',ownedByMe:true,shared,trashed:false,appProperties:{praxisArchive:'v1'}});
+    if (url.pathname === '/drive/v3/files') return Response.json(init.method === 'POST' ? {id:'synthetic-subfolder'} : {files:[]});
     assert.equal(url.pathname,'/upload/drive/v3/files');
     const data = Buffer.from(await init.body.arrayBuffer());
     const boundary = init.headers.get('Content-Type').split('boundary=')[1];
@@ -84,7 +85,7 @@ test('DOCX original is sent byte-for-byte using the shared private Drive adapter
     const start = data.indexOf('\r\n\r\n',metadataEnd)+4;
     const end = data.lastIndexOf('\r\n--'+boundary);
     assert.deepEqual(data.subarray(start,end),docx);
-    assert.deepEqual(metadata.parents,['synthetic-folder']);
+    assert.deepEqual(metadata.parents,['synthetic-subfolder']);
     assert.equal(metadata.appProperties.praxisArchiveAccount,'acct_owner');
     assert.equal(metadata.mimeType,'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
     uploads++;
@@ -120,7 +121,7 @@ test('resume text becomes a valid DOCX archived as a draft', async () => {
 });
 
 test('listing returns filtered metadata only and stays owner-only', async () => {
-  const item={id:'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',name:'synthetic.pdf',category:'resume',status:'draft',size:18,created:'2026-12-01T00:00:00Z',extra:'never return'};
+  const item={id:'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',name:'synthetic.pdf',category:'resume',status:'draft',folder:'Currículos',size:18,created:'2026-12-01T00:00:00Z',extra:'never return'};
   const api=async (request,configuration,identity,path)=>{
     assert.equal(request.method,'GET'); assert.equal(path,'documents');
     assert.equal(new URL(request.url).searchParams.get('cursor'),'next');
