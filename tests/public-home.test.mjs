@@ -12,7 +12,7 @@ const call = (path, { method = 'GET', host = 'https://praxis.indiolibanes.dev', 
 };
 
 test('only the bare root, its styles, script, mark and fonts are public', async () => {
-  for (const [path, file] of [['/', '/home/'], ['/home/home.css', '/home/home.css'], ['/home/home.js', '/home/home.js'], ['/home/mark.svg', '/home/mark.svg'],
+  for (const [path, file] of [['/', '/home/'], ['/privacy', '/home/privacy'], ['/terms', '/home/terms'], ['/home/home.css', '/home/home.css'], ['/home/home.js', '/home/home.js'], ['/home/mark.svg', '/home/mark.svg'],
     ['/home/fonts.css', '/home/fonts.css'], ['/assets/font-atkinson-regular.woff', '/assets/font-atkinson-regular.woff']]) {
     const { response, served } = await call(path);
     assert.equal(response.status, 200);

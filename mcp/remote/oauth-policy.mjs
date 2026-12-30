@@ -1,4 +1,5 @@
 // Generated from mcp/remote/oauth-policy.mts by scripts/mail-runtime.mjs.
+import { archiveToolName, documentWrite, listToolName, textToolName } from "../document-tools.mjs";
 import { financialRead, financialWrite, watchdogToolScopes } from "../watchdog-tools.mjs";
 import { applicationRead, applicationWrite, applicationMerge, opportunityManage, applicationToolScopes } from "../application-tools.mjs";
 export const origin = "https://praxis-mcp.horologiarius.com";
@@ -16,7 +17,7 @@ const chatgptAppRedirect = /^https:\/\/chatgpt\.com\/connector\/oauth\/[A-Za-z0-
 export const localClientRedirect = "http://127.0.0.1:8765/callback";
 export const read = "praxis:opportunities:read";
 export const write = "praxis:opportunities:write";
-export const scopes = [read, write, applicationRead, applicationWrite, applicationMerge, opportunityManage, financialRead, financialWrite];
+export const scopes = [read, write, applicationRead, applicationWrite, applicationMerge, opportunityManage, financialRead, financialWrite, documentWrite];
 export const connectionScopes = [read, write, applicationRead, applicationWrite].join(" ");
 const registeredRedirects = [chatgptRedirect, claudeRedirect, antigravityRedirect, antigravityRemoteRedirect, localClientRedirect];
 export const knownRedirect = (value) => registeredRedirects.includes(value) || typeof value === "string" && chatgptAppRedirect.test(value);
@@ -33,7 +34,10 @@ export const toolScopes = new Map([
   ["praxis_upsert_opportunities", write],
   ["praxis_collect_openings", write],
   ...applicationToolScopes,
-  ...watchdogToolScopes
+  ...watchdogToolScopes,
+  [archiveToolName, documentWrite],
+  [textToolName, documentWrite],
+  [listToolName, documentWrite]
 ]);
 export const epoch = (env) => env.PRAXIS_OAUTH_GRANT_EPOCH || "praxis-registration-v1";
 export const oauthJSON = (error, status = 400) => Response.json({ error }, {

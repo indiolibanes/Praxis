@@ -53,6 +53,41 @@ test('archive fails closed and rejects invalid files and identifiers', async () 
   assert.equal((await documentsApi(request('documents'), env, null, 'documents')).status, 403);
   assert.equal((await documentsApi(request('documents'), env, { ...owner, role: 'reader' }, 'documents')).status, 403);
   assert.equal((await documentsApi(request('documents', 'POST', 'not a PDF'), env, owner, 'documents')).status, 400);
-  assert.equal((await documentsApi(request('documents', 'POST', '%PDF-' + 'x'.repeat(5 * 1024 * 1024)), env, owner, 'documents')).status, 413);
+  assert.equal((await documentsApi(request('documents', 'POST', '%PDF-' + 'x'.repeat(30_000_000)), env, owner, 'documents')).status, 413);
   assert.equal((await documentsApi(request('documents'), env, owner, 'documents/../acct_example')).status, 404);
+});
+
+
+test('Drive opt-in is owner-only and never falls back to R2', async () => {
+  const env = { PRAXIS_DOCUMENTS_BACKEND: 'drive', PRAXIS_RADAR_RESUMES: bucket() };
+  assert.equal((await documentsApi(request('documents'), env, owner, 'documents')).status, 503);
+  assert.equal((await documentsApi(request('documents', 'POST', '%PDF-1.7 synthetic'), env, member, 'documents')).status, 201);
+  assert.equal((await (await documentsApi(request('documents'), env, member, 'documents')).json()).items.length, 1);
+  assert.equal((await documentsApi(request('documents'), env, null, 'documents')).status, 403);
+});
+
+
+test('mirror IDs are owner GET only, and members never access the Drive reader', async () => {
+  const env = { PRAXIS_DOCUMENTS_BACKEND: 'drive', PRAXIS_DRIVE_MIRROR: 'true', PRAXIS_RADAR_RESUMES: bucket() };
+  const path = 'documents/drive-synthetic-file';
+  assert.equal((await documentsApi(request(path, 'DELETE'), env, owner, path)).status, 404);
+  assert.equal((await documentsApi(request(path), env, member, path)).status, 404);
+  assert.equal((await documentsApi(request(path), { ...env, PRAXIS_DRIVE_MIRROR: 'false' }, owner, path)).status, 404);
+  // Authorized shape reaches the unavailable Drive adapter instead of R2.
+  assert.equal((await documentsApi(request(path), env, owner, path)).status, 503);
+});
+
+test('any file type is stored byte for byte and placed in its folder', async () => {
+  const env = { PRAXIS_RADAR_RESUMES: bucket() };
+  for (const [name, folder, category] of [['backup.zip', 'Compactados', 'resume'], ['photo.PNG', 'Imagens', 'other'],
+    ['cv.pdf', 'Currículos', 'resume'], ['note.md', 'Cartas', 'cover-letter'], ['data.bin', 'Outros', 'other']]) {
+    const upload = new Request(url + 'documents', { method: 'POST', body: '%PDF- synthetic ' + name,
+      headers: { ...headers, 'X-Praxis-Filename': name, 'X-Praxis-Category': category } });
+    const { item } = await (await documentsApi(upload, env, owner, 'documents')).json();
+    assert.equal(item.folder, folder, name);
+    const path = 'documents/' + item.id;
+    const download = await documentsApi(request(path), env, owner, path);
+    assert.equal(download.headers.get('Content-Type'), 'application/octet-stream');
+    assert.equal(await download.text(), '%PDF- synthetic ' + name);
+  }
 });

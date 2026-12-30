@@ -9,7 +9,7 @@ const entries = [
   ['shared/praxis-handoff-core.mjs', 'browser/praxis-handoff-core.ts', 'ui/tsconfig.json'],
   ['shared/praxis-resume-assist.mjs', 'browser/praxis-resume-assist.ts', 'ui/tsconfig.json'],
   ['web/praxis/functions/_middleware.js', 'web/praxis/functions/_middleware.mts', 'tsconfig.domain.json'],
-  ...['application-tools', 'stdio', 'tools', 'watchdog-tools',
+  ...['application-tools', 'document-tools', 'stdio', 'tools', 'watchdog-tools',
     'remote/consent-page', 'remote/curator-inbox', 'remote/daily-feed', 'remote/oauth-policy', 'remote/replay', 'remote/worker']
     .map(name => ['mcp/' + name + '.mjs', 'mcp/' + name + '.mts', 'tsconfig.mcp.json']),
 ];
@@ -31,3 +31,4 @@ test('the Pages and MCP entry points and shared runtimes are generated from chec
   }
   assert.ok(outputs.get('mcp/stdio.mjs').startsWith('#!/usr/bin/env node\n'));
 });
+

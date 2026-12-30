@@ -87,7 +87,7 @@ await Promise.all([
   copyFile(resolve(site, 'index.html'), resolve(output, 'index.html')),
   copyFile(resolve(site, 'index.html'), resolve(output, 'app.html')),
   copyFile(resolve(site, 'index.html'), resolve(output, 'webmail.html')),
-  ...['index.html', 'home.css', 'home.js'].map(name => copyFile(resolve(site, 'home', name), resolve(output, 'home', name))),
+  ...['index.html', 'privacy.html', 'terms.html', 'home.css', 'home.js'].map(name => copyFile(resolve(site, 'home', name), resolve(output, 'home', name))),
   copyFile(resolve(root, 'docs/assets/praxis-mark.svg'), resolve(output, 'home/mark.svg')),
   copyFile(resolve(site, 'index.html'), resolve(output, 'subscriptions.html')),
   ...['gmail', 'icloud', 'outlook'].map(provider =>
@@ -105,7 +105,7 @@ await Promise.all([
       .replace(/viewBox="0 0 24 24"([^>]*)>/, 'viewBox="-5 -5 34 34"$1><circle cx="12" cy="12" r="16.5" fill="#7a12c4" stroke="#e9c75b" stroke-width="1"/>'))),
   ]),
   build({
-    stdin: { contents: "@import './fonts.css';\n@import './shell.css';\n@import '../share/src/styles/praxis-workspace.css';\n@import './resume.css';\n@import './mail.css';\n@import './watchdog.css';\n@import './career-menu.css';\n@import './identity.css';" + matchWidths + '\n' + areaWeights, loader: 'css', resolveDir: site },
+    stdin: { contents: "@import './fonts.css';\n@import './shell.css';\n@import '../share/src/styles/praxis-workspace.css';\n@import './resume.css';\n@import './mail.css';\n@import './watchdog.css';\n@import './career-menu.css';\n@import './documents.css';\n@import './identity.css';" + matchWidths + '\n' + areaWeights, loader: 'css', resolveDir: site },
     bundle: true,
     external: ['/assets/*'],
     outfile: resolve(output, 'assets/praxis.css'),

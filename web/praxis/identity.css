@@ -208,3 +208,32 @@ html:not([data-mail-view]) .praxis-workspace .praxis-career-menu > summary { pad
 .praxis-workspace [data-praxis-nav] a[href="/?view=updates"] > span[aria-hidden]::before { mask-image: url('/assets/nav-apps.svg'); }
 .praxis-workspace [data-praxis-nav] a[href="/webmail"] > span[aria-hidden]::before { mask-image: url('/assets/nav-mail.svg'); }
 .praxis-workspace [data-praxis-nav] a[href="/?view=integrations"] > span[aria-hidden]::before { mask-image: url('/assets/nav-integrations.svg'); }
+
+/* Menu tiles. The hidden text glyph is still a grid item, so centre with flex:
+   a two-row grid pushed every drawn icon above the middle of its tile. */
+html:not([data-mail-view]) .praxis-workspace [data-praxis-nav] :is(a, summary) { gap: .5rem; }
+html:not([data-mail-view]) .praxis-workspace [data-praxis-nav] :is(a, summary) > span[aria-hidden] {
+  display: flex; align-items: center; justify-content: center; line-height: 0;
+  width: 3.25rem; height: 3.25rem; border-radius: 1.15rem;
+  background: var(--nx-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nx-gold, #e9c75b) 28%, transparent);
+}
+html:not([data-mail-view]) .praxis-workspace [data-praxis-nav] :is(a, summary) > span[aria-hidden]::before { width: 24px; height: 24px; flex: none; }
+html:not([data-mail-view]) .praxis-workspace [data-praxis-nav] :is(a, summary):hover > span[aria-hidden] {
+  background: var(--nx-soft-hover);
+  box-shadow: inset 0 0 0 1px var(--nx-gold, #e9c75b);
+}
+html:not([data-mail-view]) .praxis-workspace [data-praxis-nav] a[aria-current] > span[aria-hidden],
+html:not([data-mail-view]) .praxis-workspace .praxis-career-menu:has([aria-current]) > summary > span[aria-hidden] {
+  background: linear-gradient(145deg, #9b2ad8, var(--nx-purple));
+  color: #fff;
+  box-shadow: inset 0 0 0 2px var(--nx-gold, #e9c75b), 0 8px 18px -8px rgb(122 18 196 / .7);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-mail-view]) .praxis-workspace [data-praxis-nav] :is(a, summary) > span[aria-hidden] { transition: transform var(--duration-fast) var(--motion-standard), box-shadow var(--duration-fast) var(--motion-standard); }
+  html:not([data-mail-view]) .praxis-workspace [data-praxis-nav] :is(a, summary):hover > span[aria-hidden] { transform: translateY(-2px); }
+}
+@media (forced-colors: active) {
+  html:not([data-mail-view]) .praxis-workspace [data-praxis-nav] :is(a, summary) > span[aria-hidden] { border: 1px solid CanvasText; }
+  html:not([data-mail-view]) .praxis-workspace [data-praxis-nav] a[aria-current] > span[aria-hidden] { outline: 2px solid Highlight; }
+}
