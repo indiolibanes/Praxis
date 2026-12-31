@@ -33,9 +33,13 @@ async function readWord(file: File) {
   return Array.from(doc.getElementsByTagNameNS('*','t'), node => node.textContent).join(' ').slice(0, 100_000);
 }
 
+export async function readResumeText(file: File) {
+  if (file.size > 30_000_000 || !/\.(pdf|docx)$/i.test(file.name)) throw new TypeError('Unsupported résumé');
+  return /\.pdf$/i.test(file.name) ? readPdf(file) : readWord(file);
+}
+
 export async function resumeSkills(file: File) {
-  const read = /\.pdf$/i.test(file.name) ? readPdf : readWord;
-  const text = (await read(file)).normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
+  const text = (await readResumeText(file)).normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
   const catalog: [RegExp, string][] = [
     [/\bnr[-\s]?10\b/, 'NR-10'], [/\bnr[-\s]?35\b/, 'NR-35'], [/\bsep\b/, 'SEP'],
     [/\bcomandos eletricos\b/, 'Comandos elétricos'], [/\bmanutencao industrial\b/, 'Manutenção industrial'],

@@ -113,6 +113,8 @@ export async function guardShare(context: AccessContext, accessPlugin: AccessPlu
           // Standalone members write their own records; on Share only the owner writes.
           const writer = role === 'owner' || (standalone && role === 'member');
           const ownerFeedWrite = opportunityWrite && ((request.method === 'PATCH' && /^\/api\/praxis-opportunities\/v1\/opportunities\/[a-zA-Z0-9_-]{1,128}$/.test(pathname)) || (request.method === 'POST' && /^\/api\/praxis-opportunities\/v1\/opportunities\/[a-zA-Z0-9_-]{1,128}\/(?:confirm-application|decision)$/.test(pathname))) && writer && env.PRAXIS_OPPORTUNITIES_OWNER_WRITE === 'true';
+          const freelanceWrite = standalone && role === 'owner' && request.method === 'POST'
+            && env.PRAXIS_FREELANCE_QUEUE_ENABLED === 'true' && env.PRAXIS_OPPORTUNITIES_OWNER_WRITE === 'true' && /^\/api\/praxis\/v1\/freelance\/(?:intake|day|decision)$/.test(pathname);
           const ownerLifecycleWrite = request.method === 'POST' && pathname === '/api/praxis/v1/lifecycle'
             && writer && env.PRAXIS_APPLICATIONS_OWNER_WRITE === 'true';
           const draftSuggestion = standalone && writer && request.method === 'POST'
@@ -138,7 +140,7 @@ export async function guardShare(context: AccessContext, accessPlugin: AccessPlu
           const financialWrite = standalone && writer && env.PRAXIS_WATCHDOG_ENABLED === 'true'
             && pathname.startsWith(watchdogPrefix)
             && watchdogWrite(request.method, pathname.slice(watchdogPrefix.length).replace(/\/$/,''));
-          if (!reading && readOnly && !ownerFeedWrite && !ownerLifecycleWrite && !draftSuggestion && !profileWrite && !documentsWrite
+          if (!reading && readOnly && !ownerFeedWrite && !freelanceWrite && !ownerLifecycleWrite && !draftSuggestion && !profileWrite && !documentsWrite
             && !ownerRadarSync && !radarWrite && !ownerAccountsWrite && !mailWrite && !financialWrite && !labWrite && !mailLinkWrite) return denied(405, 'read_only');
           if (!reading && !writer) return denied(403, 'write_denied');
           if (env.PRAXIS_ENABLED !== 'true' || !env.PRAXIS_DB) return denied(503, 'service_unavailable');

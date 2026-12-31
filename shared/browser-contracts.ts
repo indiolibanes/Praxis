@@ -1,5 +1,6 @@
 // JSON shapes consumed by the standalone shell. Keep these independent of runtime globals.
 export interface Session {
+  freelance?: boolean;
   watchdog?: boolean;
   mailLinks?: boolean;
   updates?: boolean;

@@ -291,3 +291,24 @@ test('the standalone Limits flag never grants writes on production Share', async
     assert.equal((await response.json()).error, 'read_only');
   }
 });
+
+test('freelance writes require both opt-in flags, the standalone owner and same origin', async () => {
+  const db = d1();
+  try {
+    await inviteAccount(db, 'acct_owner', { email: 'member@example.test' });
+    const bindings = { PRAXIS_FREELANCE_QUEUE_ENABLED:'true', PRAXIS_OPPORTUNITIES_OWNER_WRITE:'true' };
+    for (const action of ['intake', 'day', 'decision']) {
+      const path = '/api/praxis/v1/freelance/' + action;
+      const request = { db, path, method:'POST', bindings };
+      await expectDispatch(standalone(request), standaloneOptions, 200);
+      await expectDispatch(standalone({ ...request, email:'member@example.test' }), standaloneOptions, 405);
+      await expectDispatch(standalone({ ...request, browserOrigin:prod }), standaloneOptions, 403);
+      await expectDispatch(standalone({ ...request, bindings:{...bindings, PRAXIS_FREELANCE_QUEUE_ENABLED:undefined} }), standaloneOptions, 405);
+      await expectDispatch(standalone({ ...request, bindings:{...bindings, PRAXIS_OPPORTUNITIES_OWNER_WRITE:'false'} }), standaloneOptions, 405);
+      await expectDispatch(fixture({path, method:'POST', bindings}), praxis, 405);
+    }
+    await expectDispatch(standalone({db, path:'/api/praxis/v1/freelance/send', method:'POST', bindings}), standaloneOptions, 405);
+  } finally {
+    db.sql.close();
+  }
+});
