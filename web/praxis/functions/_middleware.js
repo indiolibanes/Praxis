@@ -77,7 +77,7 @@ export async function onRequest(context) {
             ...personalRadarEnabled(env, identity) ? { personalRadar: true } : {},
             ...env.PRAXIS_MAIL_LINKS_ENABLED === "true" && env.PRAXIS_WEBMAIL_ENABLED === "true" ? { mailLinks: true } : {},
             ...env.PRAXIS_WATCHDOG_ENABLED === "true" ? { watchdog: true } : {},
-            ...role === "owner" && env.PRAXIS_OPPORTUNITIES_OWNER_WRITE === "true" ? { freelance: true } : {},
+            ...role === "owner" && env.PRAXIS_FREELANCE_QUEUE_ENABLED === "true" && env.PRAXIS_OPPORTUNITIES_OWNER_WRITE === "true" ? { freelance: true } : {},
             ...env.PRAXIS_UPDATES_ENABLED === "true" ? { updates: true } : {}
           });
         }

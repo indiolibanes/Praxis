@@ -21,7 +21,7 @@ async function driveResume(env, account, id) {
 
 export async function freelanceApi(request, env, identity, path, lookupResume = driveResume) {
   if (identity?.role !== 'owner' || !/^acct_[A-Za-z0-9_-]{1,120}$/.test(identity.account || '')) return feedJson({ error: 'account_required' }, 403);
-  if (!env.PRAXIS_DB || env.PRAXIS_OPPORTUNITIES_OWNER_WRITE !== 'true') return feedJson({ error: 'service_unavailable' }, 503);
+  if (!env.PRAXIS_DB || env.PRAXIS_FREELANCE_QUEUE_ENABLED !== 'true' || env.PRAXIS_OPPORTUNITIES_OWNER_WRITE !== 'true') return feedJson({ error: 'service_unavailable' }, 503);
   const db = env.PRAXIS_DB, account = identity.account;
   try {
     if (path === 'freelance' && request.method === 'GET') return feedJson(await listFreelance(db, account));

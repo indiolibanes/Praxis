@@ -35,7 +35,10 @@ is performed by Praxis. Approval is internal and never represents delivery.
   claims of expertise. Edit facts, scope and price; save and explicitly approve
   that revision. Open the original posting and submit personally on Upwork.
   Record actual submission separately with explicit confirmation.
-- The panel is visible only to the owner when opportunity writes are enabled.
+- Explicitly opt in with `PRAXIS_FREELANCE_QUEUE_ENABLED=true` in Pages production
+  and the remote Worker after applying migration 0016. The panel and endpoints
+  also require `PRAXIS_OPPORTUNITIES_OWNER_WRITE=true` and the owner role.
+  Existing sessions and installations are unchanged until opted in.
   Budget and Connects are informational, not verified live. There are no
   automated external discovery sources yet; an approved Upwork integration is
   a separate phase. Workana, Fiverr and 99Freelas are not registered.
@@ -44,5 +47,5 @@ is performed by Praxis. Approval is internal and never represents delivery.
 
 Synthetic tests cover URL validation, canonical deduplication, daily limit,
 rollover, account isolation, selected-document requirement, stale revisions,
-and distinct approval/submission transitions. Production OAuth, migration and
+distinct approval/submission transitions, and fail-closed feature activation. Production OAuth, migration and
 browser validation require the canonical deployment environment.

@@ -9,11 +9,13 @@ const request = (path, body) => new Request('https://example.invalid/api/praxis/
 const intake = {platform:'upwork',url:'https://www.upwork.com/jobs/~1234567890',title:'Synthetic UX writing',brief:'Write interface copy for a synthetic project.',source:'official_alert'};
 test('API fails closed on owner, feature flag, Drive lookup and stale revision', async () => {
   const db = d1({schema:['0016_freelance_queue.sql']});
-  const env = {PRAXIS_DB:db, PRAXIS_OPPORTUNITIES_OWNER_WRITE:'true'};
+  const env = {PRAXIS_DB:db, PRAXIS_FREELANCE_QUEUE_ENABLED:'true', PRAXIS_OPPORTUNITIES_OWNER_WRITE:'true'};
   const call = (path, body, who = identity, lookup = async () => null, config = env) =>
     freelanceApi(request(path,body), config, who, path, lookup);
   assert.equal((await call('freelance',undefined,{role:'member',account})).status,403);
   assert.equal((await call('freelance',undefined,identity,undefined,{PRAXIS_DB:db})).status,503);
+  assert.equal((await call('freelance',undefined,identity,undefined,{PRAXIS_DB:db,PRAXIS_OPPORTUNITIES_OWNER_WRITE:'true'})).status,503);
+  assert.equal((await call('freelance',undefined,identity,undefined,{PRAXIS_DB:db,PRAXIS_FREELANCE_QUEUE_ENABLED:'true'})).status,503);
   assert.equal((await call('freelance/intake',intake)).status,201);
   assert.equal((await call('freelance/intake',intake)).status,200);
   const {items} = await (await call('freelance')).json();

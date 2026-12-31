@@ -8,10 +8,12 @@ export async function runDailyFeed(env, scheduledTime = Date.now(), collect = co
   if (env.PRAXIS_DAILY_FEED !== "true" || !env.PRAXIS_APPLICATIONS_DB || !env.PRAXIS_MCP_OWNER_EMAIL || !dailyFeedDue(scheduledTime)) return;
   const owner = await resolveAccount(env.PRAXIS_APPLICATIONS_DB, env.PRAXIS_MCP_OWNER_EMAIL, env.PRAXIS_MCP_OWNER_EMAIL);
   if (owner?.role !== "owner") return;
-  try {
-    await prepareFreelanceDay(env.PRAXIS_APPLICATIONS_DB, owner.id, new Date(scheduledTime));
-  } catch {
-    console.warn("praxis freelance queue unavailable");
+  if (env.PRAXIS_FREELANCE_QUEUE_ENABLED === "true") {
+    try {
+      await prepareFreelanceDay(env.PRAXIS_APPLICATIONS_DB, owner.id, new Date(scheduledTime));
+    } catch {
+      console.warn("praxis freelance queue unavailable");
+    }
   }
   const result = await collect(env.PRAXIS_APPLICATIONS_DB, owner.id, { now: new Date(scheduledTime) });
   console.log("praxis daily feed", JSON.stringify(result));

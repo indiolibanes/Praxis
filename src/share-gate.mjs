@@ -90,7 +90,7 @@ export async function guardShare(context, accessPlugin, { collection, api = fals
         if (api && collection === "praxis") {
           const writer = role === "owner" || standalone && role === "member";
           const ownerFeedWrite = opportunityWrite && (request.method === "PATCH" && /^\/api\/praxis-opportunities\/v1\/opportunities\/[a-zA-Z0-9_-]{1,128}$/.test(pathname) || request.method === "POST" && /^\/api\/praxis-opportunities\/v1\/opportunities\/[a-zA-Z0-9_-]{1,128}\/(?:confirm-application|decision)$/.test(pathname)) && writer && env.PRAXIS_OPPORTUNITIES_OWNER_WRITE === "true";
-          const freelanceWrite = standalone && role === "owner" && request.method === "POST" && env.PRAXIS_OPPORTUNITIES_OWNER_WRITE === "true" && /^\/api\/praxis\/v1\/freelance\/(?:intake|day|decision)$/.test(pathname);
+          const freelanceWrite = standalone && role === "owner" && request.method === "POST" && env.PRAXIS_FREELANCE_QUEUE_ENABLED === "true" && env.PRAXIS_OPPORTUNITIES_OWNER_WRITE === "true" && /^\/api\/praxis\/v1\/freelance\/(?:intake|day|decision)$/.test(pathname);
           const ownerLifecycleWrite = request.method === "POST" && pathname === "/api/praxis/v1/lifecycle" && writer && env.PRAXIS_APPLICATIONS_OWNER_WRITE === "true";
           const draftSuggestion = standalone && writer && request.method === "POST" && pathname === "/api/praxis/v1/draft-suggestion" && env.PRAXIS_APPLICATIONS_OWNER_WRITE === "true";
           const profileWrite = standalone && writer && request.method === "PUT" && ["/api/praxis/v1/me/profile", "/api/praxis/v1/me/photo", "/api/praxis/v1/me/resume"].includes(pathname);
