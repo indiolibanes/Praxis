@@ -1,5 +1,5 @@
 // Generated from mcp/remote/daily-feed.mts by scripts/mail-runtime.mjs.
-import { prepareFreelanceDay } from "../../src/freelance-queue.mjs";
+import { prepareFreelanceDay } from "../../web/praxis/freelance-queue.mjs";
 import { collectDailyFeed } from "../../src/daily-feed.mjs";
 import { resolveAccount } from "../../src/accounts.mjs";
 export const dailyFeedDue = (time) => [11, 13, 15].includes(new Date(time).getUTCHours()) && new Date(time).getUTCMinutes() < 5;

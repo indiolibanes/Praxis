@@ -1,5 +1,5 @@
 import { feedBody, feedJson } from '../../src/feed-http.mjs';
-import { importFreelance, listFreelance, prepareFreelanceDay, changeFreelance } from '../../src/freelance-queue.mjs';
+import { importFreelance, listFreelance, prepareFreelanceDay, changeFreelance } from './freelance-queue.mjs';
 import { driveDocumentsBucket } from './documents-drive.mjs';
 
 const validResumeId = /^(?:[a-f0-9-]{36}|drive-[A-Za-z0-9_-]{1,200})$/;

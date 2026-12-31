@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { d1 } from './sqlite-d1.mjs';
-import { upworkPosting, importFreelance, prepareFreelanceDay, listFreelance, changeFreelance } from '../src/freelance-queue.mjs';
+import { upworkPosting, importFreelance, prepareFreelanceDay, listFreelance, changeFreelance } from '../web/praxis/freelance-queue.mjs';
 const schema = ['0016_freelance_queue.sql'];
 const owner = 'acct_synthetic_owner', other = 'acct_synthetic_other';
 const today = new Date('2026-12-31T12:00:00Z'), tomorrow = new Date('2027-01-01T12:00:00Z');

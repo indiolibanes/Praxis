@@ -1,4 +1,4 @@
-import { prepareFreelanceDay } from '../../src/freelance-queue.mjs';
+import { prepareFreelanceDay } from '../../web/praxis/freelance-queue.mjs';
 import { collectDailyFeed } from '../../src/domain/daily-feed';
 import { resolveAccount } from '../../src/domain/accounts';
 import type { Database } from '../../src/persistence-types';
