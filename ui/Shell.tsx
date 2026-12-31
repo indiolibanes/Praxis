@@ -15,7 +15,7 @@ import { Install } from './Install';
 // Hydrate the static fallback, including its formatting text nodes.
 const line = (spaces: number) => '\n' + ' '.repeat(spaces);
 
-const Navigation = memo(function Navigation({ watch, mail, updates }: { updates: boolean; mail: string | undefined; watch?: typeof import('./Watchdog') | undefined }) {
+const Navigation = memo(function Navigation({ watch, mail, updates, freelance }: { updates: boolean; freelance?: boolean | undefined; mail: string | undefined; watch?: typeof import('./Watchdog') | undefined }) {
   const [expanded, setExpanded] = useState(false);
   const [narrow, setNarrow] = useState(false);
   useLayoutEffect(() => {
@@ -65,6 +65,7 @@ const Navigation = memo(function Navigation({ watch, mail, updates }: { updates:
       {line(10)}<summary><span aria-hidden="true">✦</span>Vagas</summary>
       {line(10)}<div className="praxis-career-links">
         {line(12)}<a href="/?view=opportunities">Oportunidades</a>
+        {freelance && <>{line(12)}<a href="/?view=freelance" aria-current={view === 'freelance' ? 'page' : undefined}>{params.get('lang') === 'en' ? 'Freelance queue' : params.get('lang') === 'it' ? 'Coda freelance' : 'Fila freelance'}</a></>}
         {line(12)}<a href="/?view=applications">Candidaturas</a>
         {line(12)}<a href="/?view=radar" data-praxis-radar="" hidden>Radar Pessoal</a>
         {line(12)}<a href="/?view=history">Histórico de candidaturas</a>
@@ -90,7 +91,7 @@ const params = new URLSearchParams(location.search);
 const requested = params.get('view') || 'overview';
 // Unrecognized views have always opened the overview.
 const view = ['history', 'knowledge', 'documents', 'integrations', 'applications', 'opportunities',
-  'limits', 'accounts', 'resume', 'radar', 'mail', 'updates'].includes(requested) ? requested : 'overview';
+  'limits', 'accounts', 'resume', 'radar', 'mail', 'updates', 'freelance'].includes(requested) ? requested : 'overview';
 const selected = params.get('app');
 // Self-service writes follow the role, not the global readOnly flag: an owner or member edits their own profile,
 // photo and résumé; a reader or an unknown role gets no write control (owner decision, stage 6).
@@ -113,6 +114,7 @@ function Shell({ host }: { host: HTMLElement }) {
     section: HTMLElement;
     applicationRoutes: typeof import('./ApplicationRoutes') | undefined;
     opportunities: typeof import('./Opportunities') | undefined;
+    freelance: typeof import('./FreelanceQueue') | undefined;
     limits: typeof import('./LimitsLab') | undefined;
     accounts: typeof import('./Accounts') | undefined;
     resume: typeof import('./Resume') | undefined;
@@ -178,19 +180,20 @@ function Shell({ host }: { host: HTMLElement }) {
     const sessionRequest = getVaultSession();
     const routeModule = isApplications ? import('./ApplicationRoutes') : Promise.resolve(undefined);
     const opportunitiesModule = view === 'opportunities' ? import('./Opportunities') : Promise.resolve(undefined);
+    const freelanceModule = view === 'freelance' ? import('./FreelanceQueue') : Promise.resolve(undefined);
     const limitsModule = view === 'limits' ? import('./LimitsLab') : Promise.resolve(undefined);
     const accountsModule = view === 'accounts' ? import('./Accounts') : Promise.resolve(undefined);
     const resumeModule = view === 'resume' ? import('./Resume') : Promise.resolve(undefined);
     const updatesModule = view === 'updates' ? import('./Updates') : Promise.resolve(undefined);
     const radarModule = radar ? import('./Radar') : Promise.resolve(undefined);
-    Promise.all([sessionRequest, data, detailRequest, routeModule, opportunitiesModule, limitsModule, accountsModule, resumeModule, radarModule, updatesModule]).then(
-      async ([session, items, detail, applicationRoutes, opportunities, limits, accounts, resume, module, updates]) => {
+    Promise.all([sessionRequest, data, detailRequest, routeModule, opportunitiesModule, limitsModule, accountsModule, resumeModule, radarModule, updatesModule, freelanceModule]).then(
+      async ([session, items, detail, applicationRoutes, opportunities, limits, accounts, resume, module, updates, freelance]) => {
         if (!session.roles.praxis) throw { code: 'collection_denied' };
         if (session.updates) {
           setUpdates(true);
           if (view === 'updates') document.title = 'Atualizações · Praxis';
         }
-        const base = { session, items, section, applicationRoutes, opportunities, limits, accounts, resume, updates, detail };
+        const base = { session, items, section, applicationRoutes, opportunities, limits, accounts, resume, updates, freelance, detail };
         if (module && session.personalRadar === true && session.roles.praxis === 'member') {
           document.title = 'Radar Pessoal · Praxis';
           host.querySelector('[data-praxis-radar]')!.setAttribute('aria-current', 'page');
@@ -223,7 +226,7 @@ function Shell({ host }: { host: HTMLElement }) {
       {line(4)}
     </header>
     {line(4)}<div className="praxis-body">
-      {line(6)}<Navigation mail={mail?.heading} watch={watch} updates={updates} />
+      {line(6)}<Navigation mail={mail?.heading} watch={watch} updates={updates} freelance={page?.session.freelance} />
       {line(6)}<p data-praxis-message="" role="status" hidden={(!!mail || !!watch) && !error}>{error || notice || (page ? '' : 'Consultando a Praxis…')}</p>
       {line(6)}<div data-praxis-actions="" hidden={radar || !error}><a href="/cdn-cgi/access/logout">Renovar sessão</a> · <a href="">Tentar novamente</a></div>
       {line(6)}<section data-praxis-results="" lang={mail?.lang} className={page?.radarPage ? 'praxis-radar' : undefined} aria-label="Conteúdo da Praxis">
@@ -236,6 +239,9 @@ function Shell({ host }: { host: HTMLElement }) {
             access={page.session.mailLinks ? writer(page.session) ? 'writer' : 'reader' : undefined} detail={page.detail} section={page.section} fail={fail} />}
           {page.opportunities && <page.opportunities.Opportunities selected={params.get('opportunity')}
             history={params.get('history') === '1'} section={page.section} fail={fail} onWritable={setWritable} />}
+          {page.freelance && (page.session.freelance && page.session.roles.praxis === 'owner'
+            ? <page.freelance.FreelanceQueue section={page.section} />
+            : <p>Fila freelance indisponível para esta conta.</p>)}
           {page.limits && (writer(page.session) ? <page.limits.LimitsLab section={page.section} />
             : <page.limits.LimitsReadOnly section={page.section} />)}
           {page.accounts && <page.accounts.Accounts section={page.section} writer={writer(page.session)} fail={fail} />}

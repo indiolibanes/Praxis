@@ -1,4 +1,5 @@
 // Generated from web/praxis/functions/_middleware.mts by scripts/mail-runtime.mjs.
+import { freelanceApi } from "../freelance-api.mjs";
 import { documentsApi } from "../documents-api.mjs";
 import { mailLinksApi } from "../mail-links-api.mjs";
 import { limitsApi } from "../limits-api.mjs";
@@ -59,6 +60,7 @@ export async function onRequest(context) {
         if (!apiRoute) return denied(404, "not_found");
         const area = apiRoute[1];
         const path = apiRoute[2];
+        if (area === "praxis" && (path === "freelance" || path.startsWith("freelance/"))) return freelanceApi(request, env, share, path);
         if (area === "praxis" && (path === "documents" || path.startsWith("documents/"))) return documentsApi(request, env, identity, path);
         if (area === "praxis-radar") return radarApi(request, env, identity, path);
         if (area === "praxis-mail-links") return mailLinksApi(request, env, identity);
@@ -75,6 +77,7 @@ export async function onRequest(context) {
             ...personalRadarEnabled(env, identity) ? { personalRadar: true } : {},
             ...env.PRAXIS_MAIL_LINKS_ENABLED === "true" && env.PRAXIS_WEBMAIL_ENABLED === "true" ? { mailLinks: true } : {},
             ...env.PRAXIS_WATCHDOG_ENABLED === "true" ? { watchdog: true } : {},
+            ...role === "owner" && env.PRAXIS_OPPORTUNITIES_OWNER_WRITE === "true" ? { freelance: true } : {},
             ...env.PRAXIS_UPDATES_ENABLED === "true" ? { updates: true } : {}
           });
         }
