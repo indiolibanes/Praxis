@@ -1,4 +1,5 @@
 name = "praxis-mail-gateway"
+# The Worker also bundles modules from ../../src, so its Workers Builds watch paths must include src/*.
 main = "worker.mjs"
 compatibility_date = "2026-12-11"
 workers_dev = false
