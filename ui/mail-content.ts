@@ -9,7 +9,7 @@ export function renderMailContent(
   html: string,
   { inline, external = false, original = false }: { inline: (cid: string) => string | null | undefined; external?: boolean; original?: boolean },
 ) {
-  const nodes = mailNodes(html);
+  const nodes = mailNodes(html, { received: true });
   let blocked = false;
   let embeddedImages = 0;
   let remoteImages = 0;

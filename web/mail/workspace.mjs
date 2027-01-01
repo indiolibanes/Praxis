@@ -9,7 +9,7 @@ import { simpleParser } from "mailparser";
 import nodemailer from "nodemailer";
 import { bodyLimit, pageSize } from "./config.mjs";
 import { attachmentName, maxMailFileBytes, rasterImageType } from "../../src/mail-attachments.mjs";
-import { contentId, mailNodes, serializeMail } from "../../src/mail-html.mjs";
+import { contentId, mailNodes, maxReceivedHtml, maxRenderedHtml, serializeMail } from "../../src/mail-html.mjs";
 import { validMailHostname } from "../../src/mail-providers.mjs";
 import { folderChanged, maxMessageBytes, missingMessage, WebmailError } from "../../src/webmail-contract.mjs";
 const seen = "\\Seen";
@@ -194,15 +194,15 @@ async function messageContent(client, action, query) {
   }
   const source = parsed.text || (parsed.html ? convert(parsed.html, {
     wordwrap: false,
-    limits: { maxInputLength: bodyLimit + 1, maxDepth: 75 },
-    selectors: [{ selector: "img", format: "skip" }, { selector: "a", options: { ignoreHref: true } }]
+    limits: { maxInputLength: maxReceivedHtml, maxDepth: 100 },
+    selectors: [{ selector: "img", format: "skip" }, { selector: "a", options: { hideLinkHrefIfSameAsText: true } }]
   }) : "");
-  const html = serializeMail(mailNodes(parsed.html));
+  const html = serializeMail(mailNodes(parsed.html, { received: true }));
   return {
     ...basic,
     text: source.slice(0, bodyLimit),
-    ...html && html.length <= bodyLimit ? { html } : {},
-    truncated: source.length > bodyLimit || parsed.html?.length > bodyLimit || html.length > bodyLimit,
+    ...html && html.length <= maxRenderedHtml ? { html } : {},
+    truncated: source.length > bodyLimit || parsed.html?.length > maxReceivedHtml || html.length > maxRenderedHtml,
     attachments: files.map((file, index) => {
       const imageType = previewImage(file);
       return {

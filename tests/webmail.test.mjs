@@ -353,3 +353,15 @@ test('iCloud preset verifies and persists safely in the existing mailbox schema'
     await new Promise(resolve => server.close(resolve));
   }
 });
+
+test('a heavy received message keeps its link and button', () => {
+  const href = 'https://example.com/match?token=' + 'a'.repeat(900);
+  const filler = '<!-- ' + 'x'.repeat(200 * 1024) + ' -->';
+  const open = '<table><tbody><tr><td>'.repeat(10), close = '</td></tr></tbody></table>'.repeat(10);
+  const html = filler + open + `<a href="${href}" style="background:#428ceb;color:#000000"><button>View score</button></a>` + close;
+  assert.deepEqual(mailNodes(html), [], 'composed mail keeps the narrow limit');
+  const out = serializeMail(mailNodes(html, { received: true }));
+  assert.ok(out.includes(`href="${href}"`));
+  assert.ok(out.includes('background-color:#428ceb'));
+  assert.ok(out.includes('View score</a>'));
+});
