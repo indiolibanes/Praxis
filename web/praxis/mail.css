@@ -275,6 +275,7 @@ html[data-mail-view] body {
 .mail-rich-content pre { white-space: pre-wrap; }
 .mail-rich-content img { display: inline-block; vertical-align: middle; max-width: 100%; height: auto; }
 .mail-rich-content a { color: var(--nx-link); text-decoration: underline; }
+.mail-rich-content img.mail-image-plate { background: #fff; padding: .4rem .6rem; border-radius: .6rem; box-sizing: border-box; }
 /* A link its sender painted is a button: give it back its shape. */
 .mail-rich-content a[style*="background-color"], .mail-rich-content td[style*="background-color"] > a:only-child { display: inline-block; padding: .7rem 1.2rem; border-radius: .65rem; font-weight: 700; text-align: center; text-decoration: none; }
 .mail-rich-content table { border-collapse: collapse; max-width: 100%; }
