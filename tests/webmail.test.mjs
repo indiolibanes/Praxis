@@ -365,3 +365,9 @@ test('a heavy received message keeps its link and button', () => {
   assert.ok(out.includes('background-color:#428ceb'));
   assert.ok(out.includes('View score</a>'));
 });
+
+test('text the sender hid stays hidden in a received message', () => {
+  const html = '<div style="display: none !important">Preview line</div>' +
+    '<span style="max-height:0;overflow:hidden">Another</span><p style="display:block">Body</p>';
+  assert.equal(serializeMail(mailNodes(html, { received: true })), '<p>Body</p>');
+});

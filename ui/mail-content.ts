@@ -47,6 +47,11 @@ export function renderMailContent(
         image.referrerPolicy = 'no-referrer';
         image.loading = 'lazy';
         image.decoding = 'async';
+        // A dark logo drawn for a white page disappears on the dark theme, so logo-sized
+        // images that sit directly on it get a light plate.
+        if (!original && !ground) image.addEventListener('load', () => {
+          if (image.naturalWidth >= 80 && image.naturalHeight >= 16 && image.height <= 140) image.classList.add('mail-image-plate');
+        });
         image.src = src;
       }
       const fitted = original ? { styling: node.styling, ground } : themeColors(node.tag, node.styling, ground);

@@ -47,6 +47,15 @@ function url(value: unknown, image: boolean) {
   }
 }
 
+// Preview lines and other text the sender hid. Styles are rebuilt here, so without this
+// they would become visible at the top of the message.
+function concealed(value = '') {
+  const style = value.toLowerCase().replace(/\s*!important/g, '');
+  const has = (pattern: string) => new RegExp('(^|;)\\s*' + pattern + '\\s*(;|$)').test(style);
+  return has('display\\s*:\\s*none') || has('visibility\\s*:\\s*hidden') ||
+    (has('max-height\\s*:\\s*0(px)?') && has('overflow\\s*:\\s*hidden'));
+}
+
 function safeStyles(value = '') {
   const result: Record<string,string> = {};
   for (const declaration of value.split(';').slice(0, 32)) {
@@ -74,6 +83,7 @@ export function mailNodes(html: string, { outgoingCids, received = false }: {out
       }
       const tag = node.tagName;
       if (!tag || depth >= maxDepth || discard.has(tag) || node.namespaceURI !== 'http://www.w3.org/1999/xhtml') continue;
+      if (received && concealed(node.attrs?.find(attr => attr.name === 'style')?.value)) continue;
       if (!tags.has(tag)) {
         result.push(...visit(node.childNodes ?? [], depth + 1));
         continue;

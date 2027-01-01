@@ -37,6 +37,11 @@ function url(value, image) {
     return null;
   }
 }
+function concealed(value = "") {
+  const style = value.toLowerCase().replace(/\s*!important/g, "");
+  const has = (pattern) => new RegExp("(^|;)\\s*" + pattern + "\\s*(;|$)").test(style);
+  return has("display\\s*:\\s*none") || has("visibility\\s*:\\s*hidden") || has("max-height\\s*:\\s*0(px)?") && has("overflow\\s*:\\s*hidden");
+}
 function safeStyles(value = "") {
   const result = {};
   for (const declaration of value.split(";").slice(0, 32)) {
@@ -60,6 +65,7 @@ export function mailNodes(html, { outgoingCids, received = false } = {}) {
       }
       const tag = node.tagName;
       if (!tag || depth >= maxDepth || discard.has(tag) || node.namespaceURI !== "http://www.w3.org/1999/xhtml") continue;
+      if (received && concealed(node.attrs?.find((attr) => attr.name === "style")?.value)) continue;
       if (!tags.has(tag)) {
         result.push(...visit(node.childNodes ?? [], depth + 1));
         continue;
