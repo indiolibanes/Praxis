@@ -2,8 +2,10 @@
 import { parseFragment } from "parse5";
 import { validMailHostname } from "./mail-providers.mjs";
 export const maxMailHtml = 64 * 1024;
+export const maxReceivedHtml = 1024 * 1024;
+export const maxRenderedHtml = 256 * 1024;
 const tags = new Set("a b blockquote br code div em h1 h2 h3 h4 hr i img li ol p pre s small span strong sub sup table tbody td th thead tr u ul".split(" "));
-const discard = /* @__PURE__ */ new Set(["applet", "audio", "button", "embed", "form", "iframe", "input", "math", "object", "script", "select", "style", "svg", "template", "textarea", "video"]);
+const discard = /* @__PURE__ */ new Set(["applet", "audio", "embed", "form", "iframe", "input", "math", "object", "script", "select", "style", "svg", "template", "textarea", "video"]);
 const voidTags = /* @__PURE__ */ new Set(["br", "hr", "img"]);
 const styles = {
   color: /^(?:#[\da-f]{3}(?:[\da-f]{3})?|rgb\(\d{1,3}, ?\d{1,3}, ?\d{1,3}\)|black|white|gray|red|blue|green|purple|navy|teal|maroon|orange)$/i,
@@ -40,12 +42,14 @@ function safeStyles(value = "") {
   for (const declaration of value.split(";").slice(0, 32)) {
     const [key, val, extra] = declaration.split(":").map((part) => part.trim().toLowerCase());
     if (extra === void 0 && Object.hasOwn(styles, key) && styles[key].test(val)) result[key] = val;
+    else if (extra === void 0 && key === "background" && styles["background-color"].test(val)) result["background-color"] ??= val;
   }
   return result;
 }
-export function mailNodes(html, { outgoingCids } = {}) {
-  if (typeof html !== "string" || html.length > maxMailHtml) return [];
-  let remaining = 4e3;
+export function mailNodes(html, { outgoingCids, received = false } = {}) {
+  if (typeof html !== "string" || html.length > (received ? maxReceivedHtml : maxMailHtml)) return [];
+  let remaining = received ? 2e4 : 4e3;
+  const maxDepth = received ? 100 : 32;
   function visit(nodes, depth) {
     const result = [];
     for (const node of nodes) {
@@ -55,7 +59,7 @@ export function mailNodes(html, { outgoingCids } = {}) {
         continue;
       }
       const tag = node.tagName;
-      if (!tag || depth >= 32 || discard.has(tag) || node.namespaceURI !== "http://www.w3.org/1999/xhtml") continue;
+      if (!tag || depth >= maxDepth || discard.has(tag) || node.namespaceURI !== "http://www.w3.org/1999/xhtml") continue;
       if (!tags.has(tag)) {
         result.push(...visit(node.childNodes ?? [], depth + 1));
         continue;

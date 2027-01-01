@@ -71,7 +71,7 @@ declare module 'node:tls' {
 declare module 'html-to-text' {
   export function convert(input: string, options: {
     wordwrap: false; limits: { maxInputLength: number; maxDepth?: number };
-    selectors: { selector: string; format?: 'skip'; options?: { ignoreHref: true } }[];
+    selectors: { selector: string; format?: 'skip'; options?: { ignoreHref?: true; hideLinkHrefIfSameAsText?: true } }[];
   }): string;
 }
 
