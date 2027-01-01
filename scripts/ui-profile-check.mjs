@@ -49,6 +49,8 @@ const sleep = page => page.evaluate(() => new Promise(done => requestAnimationFr
 async function record(origin, scenario) {
   const page = await browser.newPage({ locale: 'pt-BR', reducedMotion: 'reduce' });
   page.setDefaultTimeout(9000);
+  // The server clock is pinned above; the page dates resume entries, so it needs the same instant.
+  await page.clock.setSystemTime(new Date(clock));
   const requests = [], assets = [], errors = [], observations = [], dialogs = [];
   let accept = false;
   page.on('dialog', async d => {
